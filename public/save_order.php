@@ -100,7 +100,7 @@ try {
             continue; // Skip invalid weights
 
         // Lock Product Row !
-        $stmt = $conn->prepare("SELECT id, name, price, buy_price, stock, category_id, unit, is_package FROM products WHERE id = ? FOR UPDATE");
+        $stmt = $conn->prepare("SELECT id, name, price, buy_price, stock, category_id, unit, is_package, status FROM products WHERE id = ? FOR UPDATE");
         $stmt->bind_param("i", $pid);
         $stmt->execute();
         $res = $stmt->get_result();
@@ -110,6 +110,10 @@ try {
         }
 
         $product = $res->fetch_assoc();
+        if (($product['status'] ?? 'active') !== 'active') {
+            throw new Exception("Produk [" . $product['name'] . "] sedang nonaktif dan tidak dapat dipesan.");
+        }
+
         $is_pkg = (bool)$product['is_package'];
         $real_price = floatval($product['price']);
         $real_buy_price = floatval($product['buy_price']);
@@ -117,7 +121,7 @@ try {
         if ($is_pkg) {
             // Get package components and lock them
             $comp_stmt = $conn->prepare("
-                SELECT pi.product_id, pi.quantity, p.name, p.stock 
+                SELECT pi.product_id, pi.quantity, p.name, p.stock, p.status 
                 FROM package_items pi
                 JOIN products p ON pi.product_id = p.id
                 WHERE pi.package_id = ?
@@ -132,6 +136,9 @@ try {
 
             $components_list = [];
             while ($comp = $comp_res->fetch_assoc()) {
+                if (($comp['status'] ?? 'active') !== 'active') {
+                    throw new Exception("Komponen [" . $comp['name'] . "] dari paket [" . $product['name'] . "] sedang nonaktif.");
+                }
                 $req_comp_qty = floatval($comp['quantity']) * $reqWeight;
                 $current_comp_stock = floatval($comp['stock']);
                 if ($current_comp_stock < $req_comp_qty) {

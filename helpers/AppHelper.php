@@ -201,7 +201,7 @@ class AppHelper {
 
     public static function getPackageStock($conn, $package_id) {
         $stmt = $conn->prepare("
-            SELECT pi.quantity, p.stock 
+            SELECT pi.quantity, p.stock, p.status 
             FROM package_items pi
             JOIN products p ON pi.product_id = p.id
             WHERE pi.package_id = ?
@@ -214,6 +214,9 @@ class AppHelper {
         }
         $min_stock = null;
         while ($row = $res->fetch_assoc()) {
+            if (($row['status'] ?? 'active') !== 'active') {
+                return 0; // Inactive component means package cannot be formed/sold
+            }
             $qty = floatval($row['quantity']);
             $stock = floatval($row['stock']);
             if ($qty <= 0) continue;
@@ -230,7 +233,7 @@ class AppHelper {
             SELECT pi.product_id, pi.quantity, p.name, p.price, p.stock, p.unit, p.image 
             FROM package_items pi
             JOIN products p ON pi.product_id = p.id
-            WHERE pi.package_id = ?
+            WHERE pi.package_id = ? AND p.status = 'active'
             ORDER BY p.name ASC
         ");
         $stmt->bind_param("i", $package_id);

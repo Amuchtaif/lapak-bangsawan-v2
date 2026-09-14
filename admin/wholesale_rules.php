@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_rule'])) {
 }
 
 // Fetch Categories from Products (as requested)
-$cat_res = $conn->query("SELECT DISTINCT c.name FROM products p JOIN categories c ON p.category_id = c.id ORDER BY c.name ASC");
+$cat_res = $conn->query("SELECT DISTINCT c.name FROM products p JOIN categories c ON p.category_id = c.id WHERE p.status = 'active' ORDER BY c.name ASC");
 $available_categories = [];
 while ($row = $cat_res->fetch_assoc()) {
     $available_categories[] = $row['name'];

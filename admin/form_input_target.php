@@ -64,7 +64,7 @@ SELECT
 FROM products p
 LEFT JOIN categories c ON p.category_id = c.id
 LEFT JOIN weekly_sales_targets wst ON p.id = wst.product_id AND wst.start_date = '$selected_date'
-
+WHERE p.status = 'active'
 ORDER BY p.stock DESC, p.name ASC
 ";
 

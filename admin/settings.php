@@ -32,6 +32,20 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
     if (empty($error_msg)) {
         if ($conn->query($sql)) {
+            // Save Price Reminder Settings (Section 11.4)
+            if (isset($_POST['price_reminder_start_time'])) {
+                $st_time = mysqli_real_escape_string($conn, $_POST['price_reminder_start_time']);
+                $conn->query("INSERT INTO site_settings (setting_key, setting_value) VALUES ('price_reminder_start_time', '$st_time') ON DUPLICATE KEY UPDATE setting_value = '$st_time'");
+            }
+            if (isset($_POST['price_reminder_warning_time'])) {
+                $warn_time = mysqli_real_escape_string($conn, $_POST['price_reminder_warning_time']);
+                $conn->query("INSERT INTO site_settings (setting_key, setting_value) VALUES ('price_reminder_warning_time', '$warn_time') ON DUPLICATE KEY UPDATE setting_value = '$warn_time'");
+            }
+            if (isset($_POST['price_reminder_urgent_time'])) {
+                $urg_time = mysqli_real_escape_string($conn, $_POST['price_reminder_urgent_time']);
+                $conn->query("INSERT INTO site_settings (setting_key, setting_value) VALUES ('price_reminder_urgent_time', '$urg_time') ON DUPLICATE KEY UPDATE setting_value = '$urg_time'");
+            }
+
             $success_msg = "Pengaturan berhasil disimpan.";
             // Refresh user data
             $user['full_name'] = $full_name;
@@ -145,6 +159,47 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                                         Password</label>
                                     <input type="password" name="confirm_password" placeholder="Ulangi password baru"
                                         class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 focus:ring-primary focus:border-primary">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SECTION 11.4: PENGATURAN PENGINGAT UPDATE HARGA -->
+                        <div class="pt-6 border-t border-slate-200 dark:border-slate-800">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="material-icons-round text-primary text-xl">schedule</span>
+                                <h3 class="text-base font-bold text-slate-900 dark:text-white">Pengaturan Pengingat Update Harga</h3>
+                            </div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Atur jadwal dan ambang batas waktu status reminder update harga harian pada dashboard admin.</p>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                        Jam Mulai Reminder
+                                    </label>
+                                    <input type="time" name="price_reminder_start_time" 
+                                        value="<?php echo htmlspecialchars(get_setting('price_reminder_start_time', '06:00')); ?>" 
+                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 focus:ring-primary focus:border-primary">
+                                    <span class="text-[11px] text-slate-400 mt-1.5 block">Mulai muncul status <em>Perlu Update</em> (default: 06:00)</span>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                        Jam Status Peringatan
+                                    </label>
+                                    <input type="time" name="price_reminder_warning_time" 
+                                        value="<?php echo htmlspecialchars(get_setting('price_reminder_warning_time', '08:00')); ?>" 
+                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 focus:ring-primary focus:border-primary">
+                                    <span class="text-[11px] text-amber-500 mt-1.5 block">Status berubah menjadi <em>Peringatan</em> (default: 08:00)</span>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                        Jam Status Mendesak
+                                    </label>
+                                    <input type="time" name="price_reminder_urgent_time" 
+                                        value="<?php echo htmlspecialchars(get_setting('price_reminder_urgent_time', '10:00')); ?>" 
+                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 focus:ring-primary focus:border-primary">
+                                    <span class="text-[11px] text-red-500 mt-1.5 block">Status berubah menjadi <em>Mendesak</em> (default: 10:00)</span>
                                 </div>
                             </div>
                         </div>

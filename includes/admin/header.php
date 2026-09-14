@@ -33,7 +33,7 @@
                 class="relative p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors focus:outline-none">
                 <span class="material-icons-round">notifications</span>
                 <?php
-                $total_notif = (isset($empty_stock_count) ? $empty_stock_count : 0) + (isset($low_stock_count) ? $low_stock_count : 0) + (isset($unread_msg_count) ? $unread_msg_count : 0);
+                $total_notif = (isset($empty_stock_count) ? $empty_stock_count : 0) + (isset($low_stock_count) ? $low_stock_count : 0) + (isset($unread_msg_count) ? $unread_msg_count : 0) + (!empty($price_notif_needed) ? 1 : 0);
                 if ($total_notif > 0):
                     ?>
                     <span
@@ -57,6 +57,24 @@
 
                 <div class="max-h-[300px] overflow-y-auto">
                     <?php if ($total_notif > 0): ?>
+
+                        <!-- Daily Price Reminder Section -->
+                        <?php if (!empty($price_notif_needed)): ?>
+                            <div class="px-4 py-2 text-xs font-semibold text-blue-600 uppercase tracking-wider bg-blue-50/50 dark:bg-blue-900/10">
+                                Update Harga Harian
+                            </div>
+                            <a href="<?= BASE_URL ?>admin/daily-price-update" class="block px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors border-b border-slate-100 dark:border-slate-800/50">
+                                <div class="flex gap-3 items-center">
+                                    <div class="size-8 rounded-lg bg-blue-100 dark:bg-blue-900/50 text-blue-600 flex items-center justify-center shrink-0">
+                                        <span class="material-icons-round text-lg">price_change</span>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm font-medium text-slate-900 dark:text-white">Harga Belum Diupdate</p>
+                                        <p class="text-xs text-slate-400">Perbarui harga pasar hari ini</p>
+                                    </div>
+                                </div>
+                            </a>
+                        <?php endif; ?>
 
                         <!-- Empty Stock Section -->
                         <?php if (isset($empty_stock_count) && $empty_stock_count > 0): ?>

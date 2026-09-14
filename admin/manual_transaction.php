@@ -68,13 +68,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_transaction']))
             if ($p_id == 0 || $qty <= 0)
                 continue;
 
-            $prod_q = $conn->query("SELECT p.name, p.price, p.buy_price, p.stock, p.is_package, c.name as category_name 
+            $prod_q = $conn->query("SELECT p.name, p.price, p.buy_price, p.stock, p.is_package, p.status, c.name as category_name 
                                     FROM products p 
                                     LEFT JOIN categories c ON p.category_id = c.id 
                                     WHERE p.id=$p_id FOR UPDATE");
             if ($prod_q->num_rows == 0)
                 throw new Exception("Produk ID $p_id tidak ditemukan.");
             $prod_data = $prod_q->fetch_assoc();
+            if (($prod_data['status'] ?? 'active') !== 'active')
+                throw new Exception("Produk {$prod_data['name']} sedang nonaktif dan tidak dapat ditransaksikan.");
 
             $is_pkg = (bool)$prod_data['is_package'];
 

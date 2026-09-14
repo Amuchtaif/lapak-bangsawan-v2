@@ -29,7 +29,7 @@ $cat_id = $product['category_id'];
 $similar_query = "SELECT products.*, categories.name as category_name 
                   FROM products 
                   LEFT JOIN categories ON products.category_id = categories.id 
-                  WHERE products.category_id = '$cat_id' AND products.id != '$product_id' 
+                  WHERE products.category_id = '$cat_id' AND products.id != '$product_id' AND products.status = 'active' 
                   ORDER BY RAND() LIMIT 4";
 $similar_products = $conn->query($similar_query);
 

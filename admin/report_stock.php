@@ -46,6 +46,7 @@ LEFT JOIN (
       AND o.status = 'completed'
     GROUP BY product_id
 ) sales ON p.id = sales.product_id
+WHERE p.status = 'active'
 ORDER BY wst.target_qty_kg DESC, p.name ASC
 ";
 

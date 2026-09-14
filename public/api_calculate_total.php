@@ -20,7 +20,7 @@ foreach ($input['items'] as $item) {
         $stmt = $conn->prepare("SELECT p.price, c.name as category_name 
                                 FROM products p 
                                 LEFT JOIN categories c ON p.category_id = c.id 
-                                WHERE p.id = ?");
+                                WHERE p.id = ? AND p.status = 'active'");
         $stmt->bind_param("i", $pid);
         $stmt->execute();
         $res = $stmt->get_result();
