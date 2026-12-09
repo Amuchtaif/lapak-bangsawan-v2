@@ -1,0 +1,46 @@
+# Daftar path yang TIDAK pernah dikirim ke hosting (deploy tidak pernah menghapus file server).
+# Diproses oleh .github/scripts/deploy_manifest.py:
+#   "/a/b" = relatif ke root proyek; akhiran "/" = folder; tanpa "/" = nama di level mana pun;
+#   "*" dan "?" tidak melewati "/".
+
+# --- Metadata repo & tooling (tidak dibutuhkan di server) ---
+/.git/
+/.github/
+/.gitignore
+/composer.json
+/composer.lock
+/compress_assets.php
+
+# --- Konfigurasi & rahasia khusus server (dikelola manual di hosting) ---
+/config/database.php
+/config/database.local.php
+/config/biteship.php
+.env
+.env.*
+# .htaccess root & .user.ini/php.ini sering diubah cPanel (PHP handler/versi); jaga versi server
+/.htaccess
+.user.ini
+php.ini
+
+# --- Milik cPanel / hosting ---
+/.well-known/
+/cgi-bin/
+error_log
+
+# --- Folder subdomain (situs lain di dalam public_html) ---
+/*.lapakbangsawan.com/
+
+# --- Data runtime milik server ---
+/uploads/
+/data/
+*.log
+
+# --- Dump / backup database (jangan pernah ada di webroot) ---
+/db/*.sql
+*.sql.gz
+*.dump
+
+# --- Catatan / dokumen dev ---
+/FITUR_PROJEK.md
+/MIGRATION_GUIDE.md
+/quick_update_harga_harian_lengkap.md
