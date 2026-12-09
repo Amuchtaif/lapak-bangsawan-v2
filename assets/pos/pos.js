@@ -248,7 +248,7 @@
       var stock = pcs ? 'Stok ' + fmtNum(Math.floor(p.stock), 0) + ' ' + esc(unitLabel(p)) : 'Stok ' + fmtNum(p.stock, 2) + ' kg';
       var badge = it ? '<span class="badge num">' + (pcs ? it.qty + ' ' + esc(unitLabel(p)) : fmtKg(toBase(p, it.qty)) + ' kg') + '</span>' : '';
       h += '<button type="button" class="card' + (i === S.hi ? ' sel' : '') + (out ? ' out' : '') + '" data-act="card" data-id="' + p.id + '" data-i="' + i + '"' +
-        (out ? ' disabled aria-disabled="true"' : '') + '><span class="name">' + esc(p.name) + '</span><span class="meta num">' + meta + '</span>' +
+        (out ? ' disabled aria-disabled="true"' : '') + ' title="' + esc(p.name) + '"><span class="name">' + esc(p.name) + '</span><span class="meta num">' + meta + '</span>' +
         (out ? '<span class="badge badge-out">Habis</span>' : '<span class="meta num">' + stock + '</span>') + badge + '</button>';
     });
     grid.innerHTML = h;

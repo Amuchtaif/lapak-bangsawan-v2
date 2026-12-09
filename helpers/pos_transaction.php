@@ -630,17 +630,33 @@ function pos_lock_products(mysqli $conn, array $ids): array
         return [];
     }
     $in = implode(',', array_map('intval', $ids));
+    // Kunci hanya baris products (tanpa JOIN), lalu nama kategori dibaca terpisah tanpa kunci.
+    // Dulu "FOR UPDATE OF p" (sintaks MySQL 8) — gagal di MariaDB (XAMPP lokal 10.4). Perilaku kunci sama.
     $res = $conn->query(
-        "SELECT p.id, p.name, p.price, p.buy_price, p.stock, p.unit, p.is_package, p.status, c.name AS category_name
+        "SELECT p.id, p.name, p.price, p.buy_price, p.stock, p.unit, p.is_package, p.status, p.category_id
          FROM products p
-         LEFT JOIN categories c ON c.id = p.category_id
          WHERE p.id IN ($in)
          ORDER BY p.id
-         FOR UPDATE OF p"
+         FOR UPDATE"
     );
     $out = [];
+    $catIds = [];
     while ($r = $res->fetch_assoc()) {
         $out[(int) $r['id']] = $r;
+        if ($r['category_id'] !== null) {
+            $catIds[(int) $r['category_id']] = true;
+        }
+    }
+    $catNames = [];
+    if ($catIds) {
+        $cres = $conn->query('SELECT id, name FROM categories WHERE id IN (' . implode(',', array_keys($catIds)) . ')');
+        while ($c = $cres->fetch_assoc()) {
+            $catNames[(int) $c['id']] = $c['name'];
+        }
+    }
+    foreach ($out as $id => $r) {
+        $out[$id]['category_name'] = $r['category_id'] !== null ? ($catNames[(int) $r['category_id']] ?? null) : null;
+        unset($out[$id]['category_id']);
     }
     return $out;
 }
