@@ -146,7 +146,12 @@ $current_page = basename($_SERVER['PHP_SELF'], ".php");
         }
 
         const updateBadge = () => {
-            const cart = JSON.parse(localStorage.getItem('cart')) || [];
+            // Data keranjang rusak / bukan array -> dianggap kosong (tanpa error).
+            let cart = [];
+            try {
+                const parsed = JSON.parse(localStorage.getItem('cart'));
+                if (Array.isArray(parsed)) cart = parsed;
+            } catch (e) { cart = []; }
             const badge = document.getElementById('cart-badge-header');
             if (badge) {
                 if (cart.length > 0) badge.classList.remove('hidden');

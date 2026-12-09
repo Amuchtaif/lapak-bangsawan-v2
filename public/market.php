@@ -129,6 +129,11 @@ $best_sellers = $conn->query($best_seller_query);
             },
         }
     </script>
+    <style>
+        /* Email di footer (shared) tidak muat di lebar tablet (768-~830px) dan melebarkan halaman sehingga tombol fixed
+           bergeser keluar layar. Boleh dipatahkan agar tidak ada overflow horizontal. */
+        footer span { overflow-wrap: anywhere; }
+    </style>
 </head>
 
 <body
@@ -136,7 +141,7 @@ $best_sellers = $conn->query($best_seller_query);
 
     <!-- Toast Notification -->
     <div id="toast"
-        class="fixed bottom-6 right-6 z-[100] transition-all duration-300 opacity-0 invisible translate-y-4">
+        class="fixed right-4 sm:right-6 bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] z-[100] max-w-[calc(100vw-2rem)] transition-all duration-300 opacity-0 invisible translate-y-4">
         <div
             class="bg-slate-900 dark:bg-card-dark text-white px-5 py-4 rounded-xl shadow-2xl flex items-center gap-4 border border-white/10">
             <div class="bg-green-500/20 p-2 rounded-full text-green-400">
@@ -152,6 +157,14 @@ $best_sellers = $conn->query($best_seller_query);
             </a>
         </div>
     </div>
+
+    <!-- Floating Cart Button: tampil hanya bila keranjang berisi (lihat updateCartFab) -->
+    <a id="cart-fab" href="<?= BASE_URL ?>cart" aria-label="Lihat keranjang"
+        class="fixed right-4 sm:right-6 bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] z-[90] size-14 rounded-full bg-primary text-white shadow-lg shadow-slate-900/20 flex items-center justify-center transition-all duration-300 motion-reduce:transition-none hover:bg-primary/90 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 opacity-0 invisible translate-y-4 pointer-events-none">
+        <span class="material-symbols-outlined !text-[28px]" aria-hidden="true">shopping_cart</span>
+        <span id="cart-fab-count" aria-hidden="true"
+            class="absolute -top-1 -right-1 min-w-[22px] h-[22px] px-1 rounded-full bg-white text-primary dark:bg-slate-900 dark:text-white text-[11px] font-bold leading-none flex items-center justify-center ring-2 ring-primary tabular-nums">0</span>
+    </a>
 
     <?php include ROOT_PATH . "includes/public_header.php"; ?>
 
@@ -702,6 +715,16 @@ $best_sellers = $conn->query($best_seller_query);
             totalPriceDisplay.innerText = new Intl.NumberFormat('id-ID').format(total);
         }
 
+        // Baca keranjang dengan aman: data rusak / bukan array -> [] (tanpa error).
+        function readCart() {
+            try {
+                const cart = JSON.parse(localStorage.getItem('cart'));
+                return Array.isArray(cart) ? cart : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
         function addToCart(btn) {
             const article = btn.closest('article');
             const id = article.dataset.id;
@@ -713,7 +736,7 @@ $best_sellers = $conn->query($best_seller_query);
             const weight = parseFloat(article.querySelector('.weight-display').innerText);
             const totalPrice = unitPrice * weight;
 
-            let cart = JSON.parse(localStorage.getItem('cart')) || [];
+            const cart = readCart(); // data rusak -> mulai dari [] lalu simpan array valid
 
             cart.push({
                 product_id: id,
@@ -729,11 +752,12 @@ $best_sellers = $conn->query($best_seller_query);
 
             localStorage.setItem('cart', JSON.stringify(cart));
             updateCartBadge();
+            updateCartFab();
             showToast();
         }
 
         function updateCartBadge() {
-            let cart = JSON.parse(localStorage.getItem('cart')) || [];
+            const cart = readCart();
             const badge = document.getElementById('cart-badge-header');
             if (cart.length > 0) {
                 badge.classList.remove('hidden');
@@ -751,8 +775,27 @@ $best_sellers = $conn->query($best_seller_query);
             }, 3000);
         }
 
+        // Floating button keranjang: tampil selama ada item, sembunyi bila kosong (tidak terlihat & tidak bisa difokus).
+        function updateCartFab() {
+            const n = readCart().length;
+            const fab = document.getElementById('cart-fab');
+            if (!fab) return;
+            const show = n > 0;
+            document.getElementById('cart-fab-count').textContent = n > 99 ? '99+' : String(n);
+            fab.setAttribute('aria-label', show ? 'Lihat keranjang, ' + n + ' produk' : 'Lihat keranjang');
+            fab.classList.toggle('opacity-0', !show);
+            fab.classList.toggle('invisible', !show);
+            fab.classList.toggle('translate-y-4', !show);
+            fab.classList.toggle('pointer-events-none', !show);
+            // Ruang bawah agar tombol tidak menutupi footer/konten terakhir.
+            document.body.style.paddingBottom = show ? 'calc(5.5rem + env(safe-area-inset-bottom, 0px))' : '';
+        }
+        window.addEventListener('storage', updateCartFab);
+        window.addEventListener('pageshow', updateCartFab); // kembali dari halaman lain / bfcache
+
         // Initialize
         updateCartBadge();
+        updateCartFab();
 
         // Custom Select Logic
         document.querySelectorAll('.custom-select-wrapper').forEach(wrapper => {
