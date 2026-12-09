@@ -36,7 +36,6 @@
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* diabaikan */ } }
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* diabaikan */ } }
   function icon(id, cls) { return '<svg class="ico ' + (cls || '') + '" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
-  var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
 
   // ---------- state ----------
   var S = {
@@ -381,8 +380,8 @@
     var html = '<div class="dlg"><div class="dlg-title"><div><h3 id="__ID__">' + esc(p.name) + '</h3><div class="small muted num">' +
       (p.short_code ? esc(p.short_code) + ' · ' : '') + fmtRp(p.price) + '/' + esc(unitLabel(p)) + ' · ' + stockTxt + '</div></div>' +
       '<button type="button" class="icon-btn" data-w="close" aria-label="Tutup">' + icon('i-close') + '</button></div>' +
-      '<div class="display" id="w-disp"><label class="sr-only" for="w-in">Jumlah dalam ' + (pcs ? esc(unitLabel(p)) : 'ons') + '</label>' +
-      '<input id="w-in" type="text" autocomplete="off" inputmode="' + (coarse ? 'none' : (pcs ? 'numeric' : 'decimal')) + '" placeholder="0" aria-describedby="w-eq w-err">' +
+      '<div class="display" id="w-disp"><span class="sr-only" id="w-lbl">Jumlah dalam ' + (pcs ? esc(unitLabel(p)) : 'ons') + '</span>' +
+      '<div class="val" id="w-in" role="status" aria-live="polite" aria-labelledby="w-lbl" aria-describedby="w-eq w-err"></div>' +
       '<span class="unit">' + (pcs ? esc(unitLabel(p)) : 'ons') + '</span></div>' +
       '<p class="equiv num" id="w-eq" aria-live="polite"></p><p class="err-text" id="w-err" role="alert" hidden></p>' +
       '<div class="quick">' + quicks.map(function (q) { return '<button type="button" class="btn num" data-w="quick" data-v="' + q[0] + '">' + q[1] + '</button>'; }).join('') + '</div>' +
@@ -394,10 +393,9 @@
         ? '<button type="button" class="btn btn-lg btn-danger-outline" data-w="del">Hapus item</button><button type="button" class="btn btn-primary btn-lg" data-w="ok" id="w-ok">Simpan perubahan</button>'
         : '<button type="button" class="btn btn-lg" data-w="close">Batal <kbd class="kbd-dark kbd-hint">Esc</kbd></button><button type="button" class="btn btn-primary btn-lg" data-w="ok" id="w-ok">Tambah <kbd class="kbd-hint">Enter</kbd></button>') +
       '</div></div>';
-    var entry = openModal({ html: html, focus: '#w-in', focusSearch: true });
+    var entry = openModal({ html: html, focusSearch: true });
+    // Kolom jumlah hanya tampilan (bukan input): keyboard sistem tidak pernah muncul; nilai berubah lewat numpad dialog.
     var dlg = entry.dlg, input = $('#w-in', dlg);
-    input.value = text;
-    if (coarse) input.readOnly = false;
 
     function update() {
       var v = qtyNum(text), rem = remaining(), bad = false, msg = '';
@@ -414,7 +412,7 @@
       $('#w-disp', dlg).classList.toggle('bad', bad);
       $('#w-ok', dlg).disabled = !(v > 0) || bad || (!pcs && v < 0.1);
       $$('[data-w="quick"]', dlg).forEach(function (btn) { btn.disabled = Number(btn.dataset.v) > rem + 1e-9; });
-      if (input.value !== text) input.value = text;
+      if (input.textContent !== text) input.textContent = text;
     }
     function submit() {
       var v = qtyNum(text);
@@ -431,12 +429,11 @@
       if (w === 'close') closeModal(entry);
       else if (w === 'ok') submit();
       else if (w === 'del') { closeModal(entry, { focusSearch: true }); removeItem(p.id); }
-      else if (w === 'quick') { text = String(b.dataset.v); update(); input.focus(); }
-      else if (w === 'key') { text = sanitizeQty(text + b.dataset.k, pcs); update(); input.focus(); }
-      else if (w === 'bs') { text = text.slice(0, -1); update(); input.focus(); }
+      else if (w === 'quick') { text = String(b.dataset.v); update(); dlg.focus(); }
+      else if (w === 'key') { text = sanitizeQty(text + b.dataset.k, pcs); update(); dlg.focus(); }
+      else if (w === 'bs') { text = text.slice(0, -1); update(); dlg.focus(); }
     });
     dlg.addEventListener('mousedown', function (e) { if (e.target.closest('.pad button')) e.preventDefault(); });
-    input.addEventListener('input', function () { text = sanitizeQty(input.value, pcs); update(); });
     entry.onEnter = submit;
     update();
     return entry;
@@ -459,8 +456,8 @@
       '<div class="big-row"><span class="lbl">TOTAL</span><span class="v32 num">' + fmtRp(T) + '</span></div>' +
       '<div class="seg" role="group" aria-label="Metode pembayaran"><button type="button" data-p="m-cash" aria-pressed="false">Tunai</button><button type="button" data-p="m-transfer" aria-pressed="false">Transfer</button></div>' +
       '<div id="p-cash" style="display:flex;flex-direction:column;gap:12px">' +
-      '<p class="field-label"><label for="p-in">Uang diterima</label></p>' +
-      '<div class="display" id="p-disp"><span class="unit">Rp</span><input id="p-in" type="text" autocomplete="off" inputmode="' + (coarse ? 'none' : 'numeric') + '" placeholder="0" aria-describedby="p-field-err"></div>' +
+      '<p class="field-label" id="p-lbl">Uang diterima</p>' +
+      '<div class="display" id="p-disp"><span class="unit">Rp</span><div class="val" id="p-in" role="status" aria-live="polite" aria-labelledby="p-lbl" aria-describedby="p-field-err"></div></div>' +
       '<p class="field-err" id="p-field-err" role="alert" hidden></p>' +
       '<div class="quick">' + sug.map(function (v, i) { return '<button type="button" class="btn num" data-p="sug" data-v="' + v + '">' + (i === 0 ? 'Uang pas' : nf0.format(v)) + '</button>'; }).join('') + '</div>' +
       '<div class="pad">' + ['7', '8', '9', '4', '5', '6', '1', '2', '3', '000', '0', 'bs'].map(function (k) {
@@ -471,7 +468,7 @@
       '<div class="alert" id="p-alert" role="alert" hidden></div>' +
       '<div class="actions"><button type="button" class="btn btn-lg" data-p="close" id="p-cancel">Batal <kbd class="kbd-dark kbd-hint">Esc</kbd></button>' +
       '<button type="button" class="btn btn-primary btn-lg" data-p="save" id="p-save">Simpan <kbd class="kbd-hint">F9</kbd></button></div></div>';
-    var entry = openModal({ html: html, cls: 'w-pay', focus: '#p-in', focusSearch: true });
+    var entry = openModal({ html: html, cls: 'w-pay', focusSearch: true });
     var dlg = entry.dlg, input = $('#p-in', dlg);
     entry.locked = function () { return busy; };
 
@@ -493,12 +490,12 @@
       $('#p-cancel', dlg).disabled = busy;
       $$('[data-p="close"]', dlg).forEach(function (b) { b.disabled = busy; });
       $$('[data-p="sug"],[data-p="key"],[data-p="bs"]', dlg).forEach(function (b) { b.disabled = busy; });
-      input.disabled = busy;
+      input.setAttribute('aria-busy', String(busy));
       var shown = recv === '' ? '' : nf0.format(Number(recv));
-      if (input.value !== shown) input.value = shown;
+      if (input.textContent !== shown) input.textContent = shown;
     }
     function setRecv(v) { recv = String(v).replace(/\D/g, '').replace(/^0+/, '').slice(0, 9); $('#p-field-err', dlg).hidden = true; showAlert(''); update(); }
-    function setMethod(m) { if (busy) return; method = m; S.cart.payment_method = m; persist(); showAlert(''); update(); if (m === 'cash') input.focus(); else $('#p-save', dlg).focus(); }
+    function setMethod(m) { if (busy) return; method = m; S.cart.payment_method = m; persist(); showAlert(''); update(); if (m === 'cash') dlg.focus(); else $('#p-save', dlg).focus(); }
 
     async function save() {
       if ($('#p-save', dlg).disabled || busy) return;
@@ -540,12 +537,11 @@
       else if (a === 'm-cash') setMethod('cash');
       else if (a === 'm-transfer') setMethod('transfer');
       else if (a === 'sug') { setRecv(b.dataset.v); }
-      else if (a === 'key') { setRecv(recv + b.dataset.k); input.focus(); }
-      else if (a === 'bs') { setRecv(recv.slice(0, -1)); input.focus(); }
+      else if (a === 'key') { setRecv(recv + b.dataset.k); dlg.focus(); }
+      else if (a === 'bs') { setRecv(recv.slice(0, -1)); dlg.focus(); }
       else if (a === 'save') save();
     });
     dlg.addEventListener('mousedown', function (e) { if (e.target.closest('.pad button')) e.preventDefault(); });
-    input.addEventListener('input', function () { setRecv(input.value); });
     entry.onEnter = save; entry.onF9 = save;
     update();
     return entry;
