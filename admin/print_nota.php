@@ -18,9 +18,32 @@ if (!$order_result || $order_result->num_rows == 0) {
 
 $order = $order_result->fetch_assoc();
 
-// Fetch order items
-$items_q = "SELECT * FROM order_items WHERE order_id=$oid";
-$items_result = $conn->query($items_q);
+// Label qty per baris, mengikuti aturan satuan POS (helpers/pos_transaction.php pos_is_weight):
+//   paket (is_package=1)            → "N paket"
+//   berat (unit = kg, bukan paket)  → "0.00 kg" (2 desimal)
+//   selain itu (pcs)                → "N pcs" (bilangan bulat)
+// Jika produk sudah dihapus (product_unit NULL), fallback ke "kg" seperti perilaku lama.
+function nota_qty_label(array $item): string
+{
+    $qty = (float) $item['weight'];
+    if ((int) ($item['product_is_package'] ?? 0) === 1) {
+        return (int) round($qty) . ' paket';
+    }
+    $unit = $item['product_unit'] ?? null;
+    if ($unit === null || $unit === 'kg') {
+        return number_format($qty, 2, '.', '') . ' kg';
+    }
+    return (int) round($qty) . ' pcs';
+}
+
+// Fetch order items (dengan satuan produk saat ini; LEFT JOIN agar item produk terhapus tetap tampil)
+$items_stmt = $conn->prepare("SELECT oi.*, p.unit AS product_unit, p.is_package AS product_is_package
+                              FROM order_items oi
+                              LEFT JOIN products p ON p.id = oi.product_id
+                              WHERE oi.order_id = ?");
+$items_stmt->bind_param("i", $oid);
+$items_stmt->execute();
+$items_result = $items_stmt->get_result();
 
 // Calculate product subtotal
 $product_subtotal = 0;
@@ -187,8 +210,10 @@ $size = $_GET['size'] ?? '58mm';
 
         .item-block { margin-bottom: 4px; }
         .item-name { font-weight: 900; font-size: 11px; }
-        .item-qty { font-size: 10px; }
-        .item-price { font-size: 10px; text-align: right; font-weight: 900; }
+        /* Baris item: qty boleh turun baris di spasi (bukan di tengah angka); harga tetap satu baris. */
+        .item-block .r-row-flex { word-break: normal; }
+        .item-qty { font-size: 10px; min-width: 0; }
+        .item-price { font-size: 10px; text-align: right; font-weight: 900; white-space: nowrap; flex-shrink: 0; }
 
         .total-label { font-size: 11px; }
         .total-val { font-size: 11px; font-weight: 900; }
@@ -353,7 +378,7 @@ $size = $_GET['size'] ?? '58mm';
             <div class="item-block">
                 <div class="item-name"><?= htmlspecialchars($item['product_name']) ?></div>
                 <div class="r-row-flex">
-                    <span class="item-qty"><?= $item['weight'] ?> <?= ($item['unit'] ?? 'kg') ?> x Rp<?= number_format($item['price_per_kg'], 0, ',', '.') ?></span>
+                    <span class="item-qty"><?= htmlspecialchars(nota_qty_label($item)) ?> x Rp<?= number_format($item['price_per_kg'], 0, ',', '.') ?></span>
                     <span class="item-price">Rp<?= number_format($item['subtotal'], 0, ',', '.') ?></span>
                 </div>
             </div>
