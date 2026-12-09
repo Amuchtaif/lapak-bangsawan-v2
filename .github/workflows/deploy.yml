@@ -178,7 +178,7 @@ jobs:
         if: env.MODE == 'deploy' && env.MIGRATE == 'true'
         run: |
           # Backup DB (mysqldump) lalu phinx migrate -e production. Berhenti tanpa DDL bila baseline (phinxlog) belum ada.
-          ssh deploy-target "set -e; cd '${DEPLOY_PATH}'; test -f db/deploy_migrate.php || { echo 'db/deploy_migrate.php tidak ditemukan' >&2; exit 2; }; ${PHP_BIN} db/deploy_migrate.php --backup"
+          ssh deploy-target "set -e; cd '${DEPLOY_PATH}'; test -f db/deploy_backup_migrate.sh || { echo 'db/deploy_backup_migrate.sh tidak ditemukan' >&2; exit 2; }; bash db/deploy_backup_migrate.sh '${PHP_BIN}'"
 
       - name: Bersihkan kunci
         if: always()
