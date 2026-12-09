@@ -50,6 +50,7 @@
   };
   function newCart() { return { items: [], customer_id: null, manual_discount: 0, payment_method: 'cash', idempotency_key: null }; }
 
+  S.images = boot.images || {};
   if (boot.catalog) {
     S.products = boot.catalog.products || [];
     S.rules = boot.catalog.wholesale_rules || [];
@@ -250,11 +251,12 @@
     var h = '';
     S.view.forEach(function (p, i) {
       var out = !(p.stock > 0), pcs = isPcs(p), it = findItem(p.id);
-      var meta = (p.short_code ? esc(p.short_code) + ' · ' : '') + fmtRp(p.price) + '/' + esc(unitLabel(p));
+      var meta = fmtRp(p.price) + '/' + esc(unitLabel(p)); // short code tidak ditampilkan di kartu (tetap bisa dicari/di-scan)
       var stock = pcs ? 'Stok ' + fmtNum(Math.floor(p.stock), 0) + ' ' + esc(unitLabel(p)) : 'Stok ' + fmtNum(p.stock, 2) + ' kg';
       var badge = it ? '<span class="badge num">' + (pcs ? it.qty + ' ' + esc(unitLabel(p)) : fmtKg(toBase(p, it.qty)) + ' kg') + '</span>' : '';
-      h += '<button type="button" class="card' + (i === S.hi ? ' sel' : '') + (out ? ' out' : '') + '" data-act="card" data-id="' + p.id + '" data-i="' + i + '"' +
-        (out ? ' disabled aria-disabled="true"' : '') + ' title="' + esc(p.name) + '"><span class="name">' + esc(p.name) + '</span><span class="meta num">' + meta + '</span>' +
+      var img = S.images[p.id] ? '<img class="card-img" src="' + esc(BASE + encodeURI(S.images[p.id])) + '" alt="" loading="lazy" decoding="async">' : '';
+      h += '<button type="button" class="card' + (img ? ' has-img' : '') + (i === S.hi ? ' sel' : '') + (out ? ' out' : '') + '" data-act="card" data-id="' + p.id + '" data-i="' + i + '"' +
+        (out ? ' disabled aria-disabled="true"' : '') + ' title="' + esc(p.name) + '">' + img + '<span class="name">' + esc(p.name) + '</span><span class="meta num">' + meta + '</span>' +
         (out ? '<span class="badge badge-out">Habis</span>' : '<span class="meta num">' + stock + '</span>') + badge + '</button>';
     });
     grid.innerHTML = h;

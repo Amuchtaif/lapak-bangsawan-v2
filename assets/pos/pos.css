@@ -88,6 +88,18 @@ kbd{font-family:inherit;font-size:12px;font-weight:500;padding:1px 6px;border-ra
 .card>.name,.card>.meta,.card>.badge-out{flex:none}
 .card.sel{box-shadow:0 0 0 2px var(--primary)}
 .card.out{background:var(--disabled-bg);border-style:dashed}
+/* Kartu dengan gambar produk sebagai latar: gambar penuh + gradasi gelap di bawah agar teks terbaca. */
+.card.has-img{overflow:hidden;justify-content:flex-end;min-height:132px;background:#1e293b;border-color:transparent}
+.card-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.card.has-img::before{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(to top,rgba(15,23,42,.92) 0%,rgba(15,23,42,.72) 42%,rgba(15,23,42,.12) 100%)}
+.card.has-img>.name,.card.has-img>.meta,.card.has-img>.badge{position:relative;z-index:2}
+.card.has-img>.badge:not(.badge-out){position:absolute}
+.card.has-img>.name{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.card.has-img>.meta{color:rgba(255,255,255,.9);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.card.has-img:hover:not(:disabled){border-color:transparent}
+.card.has-img:active:not(:disabled){background:#1e293b;filter:brightness(.95)}
+.card.has-img.out{background:#334155;border-style:solid}
+.card.has-img.out .card-img{filter:grayscale(1);opacity:.45}
 .badge{position:absolute;top:10px;right:10px;font-size:12px;font-weight:600;padding:2px 6px;border-radius:6px;background:var(--info-bg);color:var(--primary)}
 .badge-out{position:static;align-self:flex-start;margin-top:4px;background:#e2e8f0;color:var(--text)}
 .empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:40px 16px;color:var(--text-2)}

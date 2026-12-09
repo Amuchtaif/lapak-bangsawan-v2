@@ -36,11 +36,25 @@ if ($cust_res) {
     }
 }
 
+// Gambar produk untuk latar kartu (peta id => path relatif). Query terpisah supaya katalog/API tidak berubah;
+// hanya path di assets/ yang filenya ada yang dipakai.
+$images = [];
+$img_res = $conn->query("SELECT id, image FROM products WHERE status = 'active' AND image IS NOT NULL AND image <> ''");
+if ($img_res) {
+    while ($im = $img_res->fetch_assoc()) {
+        $path = ltrim(str_replace('\\', '/', (string) $im['image']), '/');
+        if (strpos($path, 'assets/') === 0 && strpos($path, '..') === false && is_file(ROOT_PATH . $path)) {
+            $images[(int) $im['id']] = $path;
+        }
+    }
+}
+
 $boot = [
     'base_url' => BASE_URL,
     'user' => $cashier,
     'catalog' => $catalog,
     'customers' => $customers,
+    'images' => (object) $images,
 ];
 $asset_ver = @filemtime(ROOT_PATH . 'assets/pos/pos.js') ?: 1;
 $css_ver = @filemtime(ROOT_PATH . 'assets/pos/pos.css') ?: 1;
