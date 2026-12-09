@@ -75,7 +75,7 @@ $json_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON
 
 <div id="app">
     <header class="pos-header">
-        <div class="brand">Lapak Bangsawan <span>· Kasir</span></div>
+        <div class="brand"><img class="brand-logo" src="<?= BASE_URL ?>assets/images/logo-laba-sm.webp" alt="Logo Lapak Bangsawan" width="32" height="32" decoding="async"><span class="brand-name">Lapak Bangsawan <span class="sub">· Kasir</span></span></div>
         <div class="conn" id="conn" role="status"><span class="dot"></span><span class="conn-t" id="conn-t">Online</span></div>
         <div class="spacer"></div>
         <div class="user" title="<?= htmlspecialchars($cashier) ?>"><?= htmlspecialchars($cashier) ?></div>

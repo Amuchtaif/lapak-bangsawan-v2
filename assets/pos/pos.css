@@ -48,8 +48,9 @@ kbd{font-family:inherit;font-size:12px;font-weight:500;padding:1px 6px;border-ra
 /* ---------- kerangka ---------- */
 #app{height:100dvh;display:flex;flex-direction:column;background:var(--bg)}
 .pos-header{height:56px;flex:none;display:flex;align-items:center;gap:8px;padding:0 8px 0 16px;background:#fff;border-bottom:1px solid var(--border);min-width:0}
-.brand{font-weight:600;white-space:nowrap}
-.brand span{color:var(--text-2);font-weight:500}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap;flex:none}
+.brand-logo{width:32px;height:32px;flex:none;object-fit:contain;display:block}
+.brand .sub{color:var(--text-2);font-weight:500}
 .conn{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-2);margin-left:8px;white-space:nowrap}
 .conn.off{color:var(--warn-text)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--success)}
@@ -226,8 +227,13 @@ table.sc td:first-child{width:104px;font-weight:600}
 }
 @media (max-width:767.98px){
   .conn .conn-t{display:none}
+  .brand .sub{display:none}
   .overlay{align-items:flex-end;padding:0}
   .dialog,.dialog.w-pay,.dialog.w-sm{width:100%;border-radius:16px 16px 0 0;max-height:100dvh}
   .products{padding:12px}
+}
+@media (max-width:479.98px){
+  .brand-name{display:none}
+  .user{max-width:96px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
