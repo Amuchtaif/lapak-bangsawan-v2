@@ -8,7 +8,7 @@ require_once dirname(__DIR__) . "/config/init.php";
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Lapak Bangsawan - Tentang Kami</title>
-    <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png" type="image/x-icon">
+    <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <link href="https://fonts.googleapis.com" rel="preconnect" />
     <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap"
@@ -75,8 +75,8 @@ require_once dirname(__DIR__) . "/config/init.php";
                 <div
                     class="absolute inset-0 bg-gradient-to-tr from-primary/20 to-transparent rounded-2xl transform rotate-3 scale-105">
                 </div>
-                <img src="<?= BASE_URL ?>assets/images/logo.jpeg" sizes="60%" alt="Fresh Produce Market"
-                    class="relative rounded-2xl shadow-2xl w-full object-cover h-[400px]">
+                <img src="<?= BASE_URL ?>assets/images/logo-laba.webp" alt="Logo Lapak Bangsawan"
+                    class="relative w-full object-contain h-[400px] drop-shadow-2xl">
             </div>
         </div>
 

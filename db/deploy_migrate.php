@@ -62,7 +62,13 @@ if ($mode === '--status') {
 
 if ($mode === '--baseline') {
     // --fake: catat migrasi sebagai selesai tanpa menjalankan up(). Hanya untuk skema yang sudah ada.
-    exit(run($phinx . ' migrate' . $cfg . ' --fake --no-interaction'));
+    // Wajib dengan target (versi terakhir yang skemanya SUDAH ada), agar migrasi baru tidak ikut di-fake.
+    $target = $args[1] ?? '';
+    if (!preg_match('/^\d{14}$/', $target)) {
+        fwrite(STDERR, "Pakai: php db/deploy_migrate.php --baseline YYYYMMDDHHMMSS (versi terakhir yang skemanya sudah ada)\n");
+        exit(2);
+    }
+    exit(run($phinx . ' migrate' . $cfg . ' --fake -t ' . $target . ' --no-interaction'));
 }
 
 // --backup

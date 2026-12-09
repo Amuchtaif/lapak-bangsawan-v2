@@ -39,7 +39,7 @@ if (isset($_POST['username'])) {
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Lapak Bangsawan - Login</title>
-    <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png" type="image/x-icon">
+    <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <link href="https://fonts.googleapis.com" rel="preconnect" />
     <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -111,7 +111,7 @@ if (isset($_POST['username'])) {
             <!-- 1. Mobile Logo Content (Visible only on small screens) -->
             <div class="lg:hidden w-full p-8 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
                 <div class="flex h-20 w-20 items-center justify-center rounded-3xl bg-white dark:bg-slate-700 p-1 shadow-2xl ring-1 ring-slate-200 dark:ring-slate-600">
-                    <img src="../assets/images/logo.jpeg" alt="Logo" class="w-full h-full object-cover rounded-2xl">
+                    <img src="../assets/images/logo-laba-sm.webp" alt="Logo Lapak Bangsawan" class="w-full h-full object-contain">
                 </div>
                 <h1 class="mt-4 text-xl font-black tracking-tight text-slate-900 dark:text-white uppercase">Lapak Bangsawan</h1>
             </div>
@@ -197,7 +197,7 @@ if (isset($_POST['username'])) {
                 <!-- Branding -->
                 <div class="relative z-10 flex items-center gap-4">
                     <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 p-1 shadow-xl">
-                        <img src="../assets/images/logo.jpeg" alt="Logo" class="w-full h-full object-cover rounded-xl">
+                        <img src="../assets/images/logo-laba-sm.webp" alt="Logo Lapak Bangsawan" class="w-full h-full object-contain">
                     </div>
                     <div>
                         <h1 class="text-xl font-black tracking-tight text-white leading-tight uppercase">Lapak</h1>

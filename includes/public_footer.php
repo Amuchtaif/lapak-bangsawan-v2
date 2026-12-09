@@ -5,7 +5,7 @@
                 <div class="md:col-span-2 flex flex-col gap-4">
                     <div class="flex items-center gap-2 text-[#111318] dark:text-white">
                         <div class="size-8">
-                            <img src="<?= BASE_URL ?>assets/images/logo.jpeg" alt="Logo">
+                            <img src="<?= BASE_URL ?>assets/images/logo-laba-sm.webp" alt="Logo Lapak Bangsawan" class="w-full h-full object-contain">
                         </div>
                         <span class="text-lg font-bold">Lapak Bangsawan</span>
                     </div>

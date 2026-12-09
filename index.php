@@ -1,5 +1,5 @@
 <?php
 require_once 'config/init.php';
-header("Location: " . BASE_URL . "home");
+header("Location: " . BASE_URL . "market");
 exit;
 ?>

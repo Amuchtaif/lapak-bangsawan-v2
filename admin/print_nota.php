@@ -123,25 +123,71 @@ $size = $_GET['size'] ?? '58mm';
             font-weight: 700;
             font-size: 12px;
             line-height: 1.3;
+            min-height: 100vh;
         }
 
         /* ===== PRINT CONTROLS (screen only) ===== */
         .print-controls {
-            position: fixed;
+            position: sticky;
             top: 0; left: 0; right: 0;
             z-index: 100;
             background: linear-gradient(135deg, #0d59f2 0%, #0b4ecf 100%);
             color: white;
             padding: 12px 24px;
+            padding-top: max(12px, env(safe-area-inset-top));
+            box-shadow: 0 4px 20px rgba(13, 89, 242, 0.25);
+        }
+
+        .print-controls-inner {
+            max-width: 1200px;
+            margin: 0 auto;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
-            box-shadow: 0 4px 20px rgba(13, 89, 242, 0.3);
+            gap: 16px;
         }
-        .print-controls .left { display: flex; align-items: center; gap: 12px; }
-        .print-controls .right { display: flex; align-items: center; gap: 8px; }
-        .print-controls h3 { font-weight: 700; font-size: 14px; font-family: Arial, sans-serif; }
+
+        .controls-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .controls-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .header-title {
+            font-weight: 700;
+            font-size: 14px;
+            font-family: Arial, sans-serif;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .size-selector {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .size-label {
+            font-size: 11px;
+            opacity: 0.8;
+            font-family: Arial, sans-serif;
+            white-space: nowrap;
+        }
+
+        .size-pills {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
 
         .btn {
             display: inline-flex;
@@ -156,36 +202,98 @@ $size = $_GET['size'] ?? '58mm';
             transition: all 0.15s;
             text-decoration: none;
             font-family: Arial, sans-serif;
+            white-space: nowrap;
         }
         .btn-print { background: white; color: #0d59f2; }
         .btn-print:hover { background: #e0e7ff; }
         .btn-back { background: rgba(255,255,255,0.15); color: white; }
         .btn-back:hover { background: rgba(255,255,255,0.25); }
         .btn-size {
-            background: rgba(255,255,255,0.1);
-            color: rgba(255,255,255,0.7);
+            background: rgba(255,255,255,0.12);
+            color: rgba(255,255,255,0.85);
             padding: 6px 12px;
             font-size: 11px;
+            border-radius: 6px;
         }
-        .btn-size:hover { background: rgba(255,255,255,0.2); color: white; }
-        .btn-size.active { background: white; color: #0d59f2; }
+        .btn-size:hover { background: rgba(255,255,255,0.22); color: white; }
+        .btn-size.active { background: white; color: #0d59f2; font-weight: 700; }
 
         /* ===== RECEIPT WRAPPER (screen) ===== */
         .receipt-wrapper {
             display: flex;
             justify-content: center;
-            padding: 80px 16px 40px;
+            padding: 24px 16px 48px;
         }
 
         .receipt {
             background: white;
             box-shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.04);
+            max-width: 100%;
         }
 
         /* Size variants for SCREEN preview */
         .receipt.size-58mm { width: 48mm; padding: 2mm; }
         .receipt.size-80mm { width: 72mm; padding: 3mm; }
         .receipt.size-a4   { width: 700px; padding: 40px; font-size: 13px; }
+
+        @media (max-width: 768px) {
+            .receipt.size-a4 {
+                width: 100%;
+                max-width: 700px;
+                padding: 20px 16px;
+            }
+        }
+
+        /* Mobile adjustments for header controls */
+        @media (max-width: 640px) {
+            .print-controls {
+                padding: 10px 12px;
+                padding-top: max(10px, env(safe-area-inset-top));
+            }
+
+            .print-controls-inner {
+                flex-direction: column;
+                gap: 8px;
+                align-items: stretch;
+            }
+
+            .controls-left {
+                width: 100%;
+                justify-content: flex-start;
+                gap: 10px;
+            }
+
+            .title-prefix {
+                display: none;
+            }
+
+            .header-title {
+                font-size: 13px;
+                flex: 1;
+            }
+
+            .controls-right {
+                width: 100%;
+                justify-content: space-between;
+                gap: 8px;
+                padding-top: 6px;
+                border-top: 1px solid rgba(255, 255, 255, 0.15);
+            }
+
+            .btn {
+                padding: 6px 12px;
+                font-size: 12px;
+            }
+
+            .btn-size {
+                padding: 5px 10px;
+                font-size: 11px;
+            }
+
+            .receipt-wrapper {
+                padding: 16px 12px 36px;
+            }
+        }
 
         /* ===== RECEIPT CONTENT ===== */
         .r-center { text-align: center; }
@@ -295,22 +403,30 @@ $size = $_GET['size'] ?? '58mm';
 <body>
     <!-- Print Controls Bar -->
     <div class="print-controls" id="print-controls">
-        <div class="left">
-            <a href="javascript:void(0)" onclick="window.close()" class="btn btn-back">
-                <span class="material-icons-round" style="font-size:18px">close</span>
-                Tutup
-            </a>
-            <h3>Cetak Nota #<?= htmlspecialchars($order_number) ?></h3>
-        </div>
-        <div class="right">
-            <span style="font-size:11px;opacity:0.7;margin-right:4px;font-family:Arial;">Ukuran:</span>
-            <a href="?id=<?= $oid ?>&size=58mm" class="btn btn-size <?= $size === '58mm' ? 'active' : '' ?>">58mm</a>
-            <a href="?id=<?= $oid ?>&size=80mm" class="btn btn-size <?= $size === '80mm' ? 'active' : '' ?>">80mm</a>
-            <a href="?id=<?= $oid ?>&size=a4" class="btn btn-size <?= $size === 'a4' ? 'active' : '' ?>">A4</a>
-            <button onclick="window.print(); window.onafterprint = () => window.close();" class="btn btn-print">
-                <span class="material-icons-round" style="font-size:18px">print</span>
-                Cetak
-            </button>
+        <div class="print-controls-inner">
+            <div class="controls-left">
+                <a href="javascript:void(0)" onclick="window.close()" class="btn btn-back">
+                    <span class="material-icons-round" style="font-size:18px">close</span>
+                    Tutup
+                </a>
+                <h3 class="header-title" title="Nota #<?= htmlspecialchars($order_number) ?>">
+                    <span class="title-prefix">Cetak </span>Nota #<?= htmlspecialchars($order_number) ?>
+                </h3>
+            </div>
+            <div class="controls-right">
+                <div class="size-selector">
+                    <span class="size-label">Ukuran:</span>
+                    <div class="size-pills">
+                        <a href="?id=<?= $oid ?>&size=58mm" class="btn btn-size <?= $size === '58mm' ? 'active' : '' ?>">58mm</a>
+                        <a href="?id=<?= $oid ?>&size=80mm" class="btn btn-size <?= $size === '80mm' ? 'active' : '' ?>">80mm</a>
+                        <a href="?id=<?= $oid ?>&size=a4" class="btn btn-size <?= $size === 'a4' ? 'active' : '' ?>">A4</a>
+                    </div>
+                </div>
+                <button onclick="window.print(); window.onafterprint = () => window.close();" class="btn btn-print">
+                    <span class="material-icons-round" style="font-size:18px">print</span>
+                    Cetak
+                </button>
+            </div>
         </div>
     </div>
 

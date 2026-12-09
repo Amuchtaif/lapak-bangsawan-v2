@@ -9,8 +9,8 @@ $current_page = basename($_SERVER['PHP_SELF'], ".php");
             <!-- Logo -->
             <a href="<?= BASE_URL ?>public/home" class="flex items-center gap-3 group">
                 <div
-                    class="size-11 rounded-xl overflow-hidden shadow-lg shadow-primary/10 group-hover:scale-105 transition-transform text-primary">
-                    <img src="<?= BASE_URL ?>assets/images/logo.jpeg" alt="Logo" class="w-full h-full object-cover">
+                    class="size-12 shrink-0 group-hover:scale-105 transition-transform">
+                    <img src="<?= BASE_URL ?>assets/images/logo-laba-sm.webp" alt="Logo Lapak Bangsawan" class="w-full h-full object-contain">
                 </div>
                 <div class="flex flex-col">
                     <span

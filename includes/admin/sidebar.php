@@ -6,8 +6,8 @@ $username = $_SESSION['username'] ?? 'Admin User';
     class="fixed inset-y-0 left-0 z-50 w-64 bg-surface-light dark:bg-surface-dark border-r border-slate-200 dark:border-slate-800 flex flex-col h-full transform -translate-x-full lg:translate-x-0 lg:static lg:flex transition-transform duration-300 ease-in-out">
     <a href="dashboard" class="h-16 flex items-center px-6 border-b border-slate-100 dark:border-slate-800">
         <div class="flex items-center gap-2 font-bold text-xl text-slate-800 dark:text-white">
-            <div class="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white overflow-hidden">
-                <img src="<?= BASE_URL ?>assets/images/logo.jpeg" alt="Logo" class="w-full h-full object-cover">
+            <div class="w-9 h-9 flex items-center justify-center shrink-0">
+                <img src="<?= BASE_URL ?>assets/images/logo-laba-sm.webp" alt="Logo Lapak Bangsawan" class="w-full h-full object-contain">
             </div>
             <span>Lapak<span class="text-primary">Bangsawan</span></span>
         </div>
@@ -55,6 +55,13 @@ $username = $_SESSION['username'] ?? 'Admin User';
             <span class="material-icons-round">inventory_2</span>
             Produk
         </a>
+        <a class="flex items-center justify-between px-3 py-2.5 rounded-lg <?php echo ($current_page == 'orders.php' || $current_page == 'manual_transaction.php') ? 'sidebar-active-item' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-white transition-colors'; ?>"
+            href="<?= BASE_URL ?>admin/orders">
+            <div class="flex items-center gap-3">
+                <span class="material-icons-round">shopping_bag</span>
+                Pesanan
+            </div>
+        </a>
         <a class="flex items-center gap-3 px-3 py-2.5 rounded-lg <?php echo ($current_page == 'daily-price-update.php' || $current_page == 'daily_price_update.php') ? 'sidebar-active-item' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-white transition-colors'; ?>"
             href="<?= BASE_URL ?>admin/daily-price-update">
             <span class="material-icons-round">price_change</span>
@@ -96,13 +103,6 @@ $username = $_SESSION['username'] ?? 'Admin User';
             href="<?= BASE_URL ?>admin/pos">
             <span class="material-icons-round">point_of_sale</span>
             Kasir (POS)
-        </a>
-        <a class="flex items-center justify-between px-3 py-2.5 rounded-lg <?php echo ($current_page == 'orders.php' || $current_page == 'manual_transaction.php') ? 'sidebar-active-item' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-white transition-colors'; ?>"
-            href="<?= BASE_URL ?>admin/orders">
-            <div class="flex items-center gap-3">
-                <span class="material-icons-round">shopping_bag</span>
-                Pesanan
-            </div>
         </a>
         <a class="flex items-center gap-3 px-3 py-2.5 rounded-lg <?php echo $current_page == 'customers.php' ? 'sidebar-active-item' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-white transition-colors'; ?>"
             href="<?= BASE_URL ?>admin/customers">
