@@ -121,7 +121,7 @@ jobs:
           python3 .github/scripts/deploy_manifest.py compare --local "$W/local.md5" --remote "$W/remote.md5" --out "$W"
           cat "$W/new.txt" "$W/changed.txt" > "$W/ship.txt"
           # Info: file yang ada di server tetapi tidak ada di repo (TIDAK dihapus).
-          ssh deploy-target "cd '${DEPLOY_PATH}' && find . \( -path ./uploads -o -path ./data -o -path ./.well-known -o -path ./cgi-bin -o -path ./.git -o -path './*.lapakbangsawan.com' \) -prune -o \( -type f -o -type l \) -print" > "$W/server_files.txt"
+          ssh deploy-target "cd '${DEPLOY_PATH}' && find . \( -path ./uploads -o -path ./assets/uploads -o -path ./data -o -path ./.well-known -o -path ./cgi-bin -o -path ./.git -o -path './*.lapakbangsawan.com' \) -prune -o \( -type f -o -type l \) -print" > "$W/server_files.txt"
           python3 .github/scripts/deploy_manifest.py extra --exclude .github/deploy-exclude.txt --repo "$W/files.txt" --server "$W/server_files.txt" > "$W/extra.txt"
           n_new=$(wc -l < "$W/new.txt"); n_chg=$(wc -l < "$W/changed.txt"); n_extra=$(wc -l < "$W/extra.txt")
           echo "::group::BARU ($n_new)"; cat "$W/new.txt"; echo "::endgroup::"

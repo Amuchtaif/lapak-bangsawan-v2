@@ -32,7 +32,11 @@ error_log
 
 # --- Data runtime milik server ---
 /uploads/
+/assets/uploads/
 /data/
+
+# --- Skrip utilitas yang bisa dijalankan lewat web (jangan dikirim ke produksi) ---
+/tools/
 *.log
 
 # --- Dump / backup database (jangan pernah ada di webroot) ---
