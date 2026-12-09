@@ -4,6 +4,10 @@ $header_period = isset($header_period_override) && is_array($header_period_overr
     ? $header_period_override
     : (function_exists('period_get') ? period_get() : ['year' => (int) date('Y'), 'month' => (int) date('n')]);
 $header_years = (function_exists('period_years') && isset($conn)) ? period_years($conn) : [(int) date('Y')];
+// Tutup Buku (LAPAK-CB): tandai bila tahun terpilih sudah ditutup.
+$header_year_closed = (function_exists('fiscal_year_is_closed') && isset($conn) && $conn instanceof mysqli)
+    ? fiscal_year_is_closed($conn, (int) $header_period['year'])
+    : false;
 $header_months = [
     0 => 'Semua Bulan',
     1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
@@ -51,6 +55,14 @@ $header_months = [
                     <option value="<?= (int) $hm_val ?>" <?= (int) $header_period['month'] === (int) $hm_val ? 'selected' : '' ?>><?= htmlspecialchars($hm_label) ?></option>
                 <?php endforeach; ?>
             </select>
+            <?php if ($header_year_closed): ?>
+                <span class="inline-flex items-center gap-0.5 ml-0.5 px-1.5 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold whitespace-nowrap bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border border-amber-300/60"
+                    title="Buku <?= (int) $header_period['year'] ?> sudah ditutup: pesanan &amp; biaya hanya bisa dilihat">
+                    <span class="material-icons-round text-[12px]">lock</span>
+                    <span class="hidden sm:inline">Buku ditutup</span>
+                    <span class="sm:hidden">Ditutup</span>
+                </span>
+            <?php endif; ?>
         </form>
 
         <!-- Search Bar -->

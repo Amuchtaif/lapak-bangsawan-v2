@@ -23,6 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
         exit();
     }
     $id = intval($_POST['delete_id']);
+    // Tutup Buku (LAPAK-CB): biaya di tahun yang ditutup tidak boleh dihapus (penegakan server).
+    expense_assert_editable($conn, $id);
 
     // Get image path first
     $stmt = $conn->prepare("SELECT proof_image FROM operational_expenses WHERE id = ?");
@@ -60,7 +62,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
 // Handle Form Submission (Add)
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['add_expense'])) {
     $allowed_categories = ['Pembelian Bahan Baku', 'Sewa & Utilitas', 'Gaji Karyawan', 'Marketing', 'Perlengkapan', 'Lainnya'];
-    $date = $_POST['expense_date'];
+    $date = trim((string) ($_POST['expense_date'] ?? ''));
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        $_SESSION['status_msg'] = "Tanggal transaksi tidak valid.";
+        $_SESSION['status_type'] = "error";
+        header("Location: expenses");
+        exit();
+    }
+    // Tutup Buku (LAPAK-CB): tanggal baru tidak boleh jatuh di tahun yang sudah ditutup.
+    expense_assert_editable($conn, null, $date);
     $category = trim((string) ($_POST['category'] ?? ''));
     if (!in_array($category, $allowed_categories, true)) {
         $_SESSION['status_msg'] = "Kategori pengeluaran tidak valid.";
@@ -251,6 +261,17 @@ $largest_cat_total = $largest_cat_row['total'] ?? 0;
                     </div>
                     <?php unset($_SESSION['status_msg']);
                     unset($_SESSION['status_type']); ?>
+                <?php endif; ?>
+
+                <?php if (isset($_GET['error']) && is_string($_GET['error']) && $_GET['error'] !== ''): ?>
+                    <div
+                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
+                        <span class="material-icons-round text-red-500">error</span>
+                        <div>
+                            <h3 class="font-medium text-slate-900 dark:text-white">Gagal</h3>
+                            <p class="text-sm text-slate-500 dark:text-slate-400"><?= htmlspecialchars($_GET['error'], ENT_QUOTES, 'UTF-8') ?></p>
+                        </div>
+                    </div>
                 <?php endif; ?>
 
                 <?php if ($action == 'add'): ?>
@@ -466,11 +487,20 @@ $largest_cat_total = $largest_cat_row['total'] ?? 0;
                                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                                     <?php if ($expenses_result->num_rows > 0): ?>
                                         <?php $no = $start + 1;
-                                        while ($row = $expenses_result->fetch_assoc()): ?>
+                                        while ($row = $expenses_result->fetch_assoc()):
+                                            $exp_locked = expense_is_locked($conn, (string) $row['expense_date']);
+                                            $exp_year = date('Y', strtotime($row['expense_date']));
+                                        ?>
                                             <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors group">
                                                 <td class="px-6 py-4 text-center text-slate-400 font-medium"><?= $no++ ?></td>
                                                 <td class="px-6 py-4 font-semibold text-slate-700 dark:text-slate-300">
                                                     <?= date('d M Y', strtotime($row['expense_date'])) ?>
+                                                    <?php if ($exp_locked): ?>
+                                                        <span class="mt-1 flex w-fit items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border border-amber-300/60">
+                                                            <span class="material-icons-round text-[11px]">lock</span>
+                                                            Buku <?= htmlspecialchars($exp_year) ?> ditutup
+                                                        </span>
+                                                    <?php endif; ?>
                                                 </td>
                                                 <td class="px-6 py-4">
                                                     <?php
@@ -523,6 +553,11 @@ $largest_cat_total = $largest_cat_row['total'] ?? 0;
                                                     Rp <?= number_format($row['amount'], 0, ',', '.') ?>
                                                 </td>
                                                 <td class="px-6 py-4 text-center">
+                                                    <?php if ($exp_locked): ?>
+                                                        <span class="inline-flex items-center justify-center p-2 text-slate-300 dark:text-slate-600" title="Buku <?= htmlspecialchars($exp_year) ?> ditutup · hanya lihat" aria-label="Hanya lihat">
+                                                            <span class="material-icons-round">lock</span>
+                                                        </span>
+                                                    <?php else: ?>
                                                     <form method="POST" id="delete-form-<?= $row['id'] ?>" class="hidden">
                                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                                                         <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
@@ -531,6 +566,7 @@ $largest_cat_total = $largest_cat_row['total'] ?? 0;
                                                         class="p-2 text-slate-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100">
                                                         <span class="material-icons-round">delete_outline</span>
                                                     </button>
+                                                    <?php endif; ?>
                                                 </td>
                                             </tr>
                                         <?php endwhile; ?>

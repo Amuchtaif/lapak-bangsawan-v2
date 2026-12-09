@@ -98,7 +98,10 @@ $filter_status = isset($_GET['status']) ? trim((string) $_GET['status']) : '';
 $status_sql = "";
 $status_param = null;
 if ($filter_status !== '') {
-    if ($filter_status == 'completed') {
+    if ($filter_status == 'unfinished') {
+        // Tutup Buku (LAPAK-CB): pesanan belum final (penghalang tutup buku).
+        $status_sql = " AND status NOT IN ('completed', 'cancelled', 'delivered')";
+    } elseif ($filter_status == 'completed') {
         $status_sql = " AND status IN ('completed', 'delivered')";
     } elseif ($filter_status == 'shipped') {
         $status_sql = " AND status IN ('shipped', 'confirmed')";
@@ -225,6 +228,10 @@ $orders_result = $stmt_ord->get_result();
                     $order_data = mysqli_fetch_assoc($conn->query($order_q));
                     $detail_is_locked = $order_data ? order_is_locked((string) $order_data['created_at'], $order_data['status'] ?? null) : false;
                     $detail_order_year = $order_data ? date('Y', strtotime($order_data['created_at'])) : '';
+                    // Tutup Buku (LAPAK-CB): tahun yang ditutup diberi label khusus.
+                    $detail_lock_label = ($detail_order_year !== '' && fiscal_year_is_closed($conn, (int) $detail_order_year))
+                        ? 'Buku ' . $detail_order_year . ' ditutup · hanya lihat'
+                        : 'Tahun ' . $detail_order_year . ' · hanya lihat';
 
                     // Try to join with products to get image if possible, but purely optional
                     $items_q = "SELECT order_items.*, products.image FROM order_items LEFT JOIN products ON order_items.product_id = products.id WHERE order_id=$oid";
@@ -272,7 +279,7 @@ $orders_result = $stmt_ord->get_result();
                                     <?php if ($detail_is_locked): ?>
                                         <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border border-amber-300/60 ml-2">
                                             <span class="material-icons-round text-sm">lock</span>
-                                            Tahun <?= htmlspecialchars($detail_order_year) ?> · hanya lihat
+                                            <?= htmlspecialchars($detail_lock_label) ?>
                                         </span>
                                     <?php endif; ?>
                                 </div>
@@ -522,7 +529,7 @@ $orders_result = $stmt_ord->get_result();
                                             </div>
                                         <?php elseif ($detail_is_locked): ?>
                                             <div class="p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-medium">
-                                                Pesanan tahun <?= htmlspecialchars($detail_order_year) ?> · hanya lihat. Proses pengiriman dinonaktifkan.
+                                                <?= htmlspecialchars($detail_lock_label) ?>. Proses pengiriman dinonaktifkan.
                                             </div>
                                         <?php else: ?>
                                             <!-- External Courier View -->
@@ -608,7 +615,7 @@ $orders_result = $stmt_ord->get_result();
                                 <h3 class="font-bold text-slate-900 dark:text-white mb-4">Status Pesanan</h3>
                                 <?php if ($detail_is_locked): ?>
                                     <div class="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-medium mb-3">
-                                        Tahun <?= htmlspecialchars($detail_order_year) ?> · hanya lihat
+                                        <?= htmlspecialchars($detail_lock_label) ?>
                                     </div>
                                     <div class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 text-sm text-slate-600 dark:text-slate-400">
                                         <?= htmlspecialchars(ucfirst((string) $order_data['status'])) ?>
@@ -999,6 +1006,9 @@ $orders_result = $stmt_ord->get_result();
                                         <?php while ($order = mysqli_fetch_assoc($orders_result)):
                                             $row_is_locked = order_is_locked((string) $order['created_at'], $order['status'] ?? null);
                                             $row_order_year = date('Y', strtotime($order['created_at']));
+                                            $row_lock_label = ($row_is_locked && fiscal_year_is_closed($conn, (int) $row_order_year))
+                                                ? 'Buku ' . $row_order_year . ' ditutup · hanya lihat'
+                                                : 'Tahun ' . $row_order_year . ' · hanya lihat';
                                         ?>
                                             <tr class="group hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                                 <td class="px-6 py-4">
@@ -1018,7 +1028,7 @@ $orders_result = $stmt_ord->get_result();
                                                             <?php if ($row_is_locked): ?>
                                                                 <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border border-amber-300/60">
                                                                     <span class="material-icons-round text-[11px]">lock</span>
-                                                                    Tahun <?= htmlspecialchars($row_order_year) ?> · hanya lihat
+                                                                    <?= htmlspecialchars($row_lock_label) ?>
                                                                 </span>
                                                             <?php endif; ?>
                                                         </div>

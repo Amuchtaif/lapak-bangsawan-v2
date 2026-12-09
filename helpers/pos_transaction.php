@@ -503,8 +503,12 @@ function pos_resolve_created_at(?string $raw): ?string
         pos_fail_validation('transaction_time', 'Waktu transaksi tidak boleh di masa depan.');
     }
     // LAPAK-TB L-02: semua kanal — tidak boleh mencatat ke tahun lalu (pesanan tahun lalu terkunci/view-only).
-    if ((int) $dt->format('Y') < (int) date('Y')) {
-        pos_fail_validation('transaction_time', 'Tanggal transaksi tidak boleh berasal dari tahun lalu (' . $dt->format('Y') . '). Pesanan tahun lalu hanya bisa dilihat.');
+    $txYear = (int) $dt->format('Y');
+    if ($txYear < (int) date('Y') && function_exists('fiscal_year_closed_global') && fiscal_year_closed_global($txYear)) {
+        pos_fail_validation('transaction_time', "Tahun buku $txYear sudah ditutup. Transaksi tidak dapat dicatat di tahun tersebut.");
+    }
+    if ($txYear < (int) date('Y')) {
+        pos_fail_validation('transaction_time', 'Tanggal transaksi tidak boleh berasal dari tahun lalu (' . $txYear . '). Pesanan tahun lalu hanya bisa dilihat.');
     }
     if ($ts < time() - 30 * 86400) {
         pos_fail_validation('transaction_time', 'Transaksi hanya boleh dicatat maksimal 30 hari ke belakang.');

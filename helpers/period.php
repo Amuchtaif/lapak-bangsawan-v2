@@ -146,6 +146,14 @@ if (!function_exists('order_is_locked')) {
         if ((int) $m[1] >= (int) date('Y')) {
             return false;
         }
+        // LAPAK-CB: tahun yang sudah DITUTUP mengunci semua status (tidak tergantung ORDER_LOCK_FINAL_ONLY).
+        // Dimuat on-demand agar pemanggil yang hanya require period.php (mis. api/track_order.php) tetap terkunci.
+        if (!function_exists('fiscal_year_closed_global')) {
+            require_once __DIR__ . '/fiscal_closing.php';
+        }
+        if (fiscal_year_closed_global((int) $m[1])) {
+            return true;
+        }
         if (ORDER_LOCK_FINAL_ONLY && $status !== null) {
             return in_array($status, ORDER_FINAL_STATUSES, true);
         }
@@ -193,6 +201,13 @@ if (!function_exists('order_assert_editable')) {
             return;
         }
 
+        // Pesan spesifik bila tahunnya sudah Tutup Buku; selain itu pesan umum.
+        $message = ORDER_LOCKED_MESSAGE;
+        $year = (int) substr((string) $row['created_at'], 0, 4);
+        if ($year > 0 && function_exists('fiscal_year_is_closed') && fiscal_year_is_closed($conn, $year)) {
+            $message = 'Buku ' . $year . ' sudah ditutup. Pesanan tahun ' . $year . ' hanya bisa dilihat.';
+        }
+
         if (order_lock_is_json_request()) {
             while (ob_get_level() > 0) {
                 ob_end_clean();
@@ -202,12 +217,12 @@ if (!function_exists('order_assert_editable')) {
                 header('Content-Type: application/json; charset=utf-8');
                 header('Cache-Control: no-store');
             }
-            echo json_encode(['success' => false, 'message' => ORDER_LOCKED_MESSAGE], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            echo json_encode(['success' => false, 'message' => $message], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             exit;
         }
 
         $base = defined('BASE_URL') ? BASE_URL : '/';
-        header('Location: ' . $base . 'admin/orders?error=' . urlencode(ORDER_LOCKED_MESSAGE));
+        header('Location: ' . $base . 'admin/orders?error=' . urlencode($message));
         exit;
     }
 }
