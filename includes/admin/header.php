@@ -1,20 +1,58 @@
-<?php require_once __DIR__ . "/notification_logic.php"; ?>
+<?php
+require_once __DIR__ . "/notification_logic.php";
+$header_period = isset($header_period_override) && is_array($header_period_override)
+    ? $header_period_override
+    : (function_exists('period_get') ? period_get() : ['year' => (int) date('Y'), 'month' => (int) date('n')]);
+$header_years = (function_exists('period_years') && isset($conn)) ? period_years($conn) : [(int) date('Y')];
+$header_months = [
+    0 => 'Semua Bulan',
+    1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+    5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+    9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'
+];
+?>
 <header
-    class="h-16 flex items-center justify-between px-6 bg-surface-light/80 dark:bg-surface-dark/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 z-[100] sticky top-0">
-    <div class="flex items-center gap-4 lg:hidden">
+    class="h-16 flex items-center justify-between px-3 sm:px-6 bg-surface-light/80 dark:bg-surface-dark/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 z-[100] sticky top-0 gap-2">
+    <div class="flex items-center gap-2 lg:hidden shrink-0">
         <button id="sidebar-toggle"
-            class="p-2 -ml-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">
+            class="p-2 -ml-1 sm:-ml-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">
             <span class="material-icons-round">menu</span>
         </button>
     </div>
-    <div class="hidden lg:flex items-center text-sm breadcrumbs text-slate-500">
+    <div class="hidden lg:flex items-center text-sm breadcrumbs text-slate-500 min-w-0">
         <span class="material-icons-round text-lg mr-2">home</span>
         <span class="mx-2">/</span>
-        <span class="font-medium text-slate-900 dark:text-white">
+        <span class="font-medium text-slate-900 dark:text-white truncate">
             <?php echo isset($page_title) ? $page_title : 'Dashboard'; ?>
         </span>
     </div>
-    <div class="flex items-center gap-4">
+    <div class="flex items-center gap-2 sm:gap-3 ml-auto">
+        <!-- Global Period Selector -->
+        <form method="GET" class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-lg border border-slate-200/70 dark:border-slate-700" aria-label="Pemilih Periode">
+            <?php
+            foreach ($_GET as $gk => $gv) {
+                if (in_array($gk, ['year', 'month', 'page', 'error', 'success', 'outside_unfinished'], true) || is_array($gv)) {
+                    continue;
+                }
+                echo '<input type="hidden" name="' . htmlspecialchars((string) $gk, ENT_QUOTES, 'UTF-8') . '" value="' . htmlspecialchars((string) $gv, ENT_QUOTES, 'UTF-8') . '">';
+            }
+            ?>
+            <span class="material-icons-round text-slate-400 text-base hidden sm:inline-block">calendar_month</span>
+            <select name="year" onchange="this.form.submit()" aria-label="Pilih Tahun"
+                class="bg-transparent border-0 py-1 pl-1 pr-6 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 focus:ring-0 cursor-pointer">
+                <?php foreach ($header_years as $hy): ?>
+                    <option value="<?= (int) $hy ?>" <?= (int) $header_period['year'] === (int) $hy ? 'selected' : '' ?>><?= (int) $hy ?></option>
+                <?php endforeach; ?>
+            </select>
+            <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+            <select name="month" onchange="this.form.submit()" aria-label="Pilih Bulan"
+                class="bg-transparent border-0 py-1 pl-1 pr-6 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 focus:ring-0 cursor-pointer max-w-[110px] sm:max-w-none">
+                <?php foreach ($header_months as $hm_val => $hm_label): ?>
+                    <option value="<?= (int) $hm_val ?>" <?= (int) $header_period['month'] === (int) $hm_val ? 'selected' : '' ?>><?= htmlspecialchars($hm_label) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </form>
+
         <!-- Search Bar -->
         <div class="hidden md:flex relative group">
             <span

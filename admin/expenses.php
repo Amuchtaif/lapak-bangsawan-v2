@@ -59,8 +59,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
 
 // Handle Form Submission (Add)
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['add_expense'])) {
+    $allowed_categories = ['Pembelian Bahan Baku', 'Sewa & Utilitas', 'Gaji Karyawan', 'Marketing', 'Perlengkapan', 'Lainnya'];
     $date = $_POST['expense_date'];
-    $category = $_POST['category'];
+    $category = trim((string) ($_POST['category'] ?? ''));
+    if (!in_array($category, $allowed_categories, true)) {
+        $_SESSION['status_msg'] = "Kategori pengeluaran tidak valid.";
+        $_SESSION['status_type'] = "error";
+        header("Location: expenses");
+        exit();
+    }
     $amount = str_replace(['Rp', '.', ' '], '', $_POST['amount']); // Clean currency format
     $amount = floatval($amount);
     $description = mysqli_real_escape_string($conn, $_POST['description']);
@@ -99,44 +106,71 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['add_expense'])) {
     }
 }
 
+// Active Period Filter
+$active_period = period_get();
+$period_rng = period_range($active_period);
+$active_period_label = period_label($active_period);
+$p_from_date = $period_rng['from_date'];
+$p_to_date = $period_rng['to_date'];
+
 // Pagination Logic
 $limit = isset($_GET['limit']) ? intval($_GET['limit']) : 10;
-$page = isset($_GET['page']) ? intval($_GET['page']) : 1;
+if (!in_array($limit, [5, 10, 20], true)) {
+    $limit = 10;
+}
+$page = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
 $start = ($page - 1) * $limit;
 
 // Search Logic
-$search = isset($_GET['search']) ? mysqli_real_escape_string($conn, $_GET['search']) : '';
-$where = "";
-if ($search) {
-    $where = "WHERE description LIKE '%$search%' OR category LIKE '%$search%'";
-}
+$search = isset($_GET['search']) ? trim((string) $_GET['search']) : '';
+if ($search !== '') {
+    $search_like = '%' . $search . '%';
+    $stmt_cnt = $conn->prepare("SELECT COUNT(*) as count FROM operational_expenses WHERE expense_date >= ? AND expense_date < ? AND (description LIKE ? OR category LIKE ?)");
+    $stmt_cnt->bind_param("ssss", $p_from_date, $p_to_date, $search_like, $search_like);
+    $stmt_cnt->execute();
+    $total_expenses = $stmt_cnt->get_result()->fetch_assoc()['count'] ?? 0;
+    $stmt_cnt->close();
 
-// Total records for pagination
-$total_res = $conn->query("SELECT COUNT(*) as count FROM operational_expenses $where");
-$total_expenses = mysqli_fetch_assoc($total_res)['count'];
+    $stmt_list = $conn->prepare("SELECT * FROM operational_expenses WHERE expense_date >= ? AND expense_date < ? AND (description LIKE ? OR category LIKE ?) ORDER BY expense_date DESC, created_at DESC LIMIT ?, ?");
+    $stmt_list->bind_param("ssssii", $p_from_date, $p_to_date, $search_like, $search_like, $start, $limit);
+    $stmt_list->execute();
+    $expenses_result = $stmt_list->get_result();
+} else {
+    $stmt_cnt = $conn->prepare("SELECT COUNT(*) as count FROM operational_expenses WHERE expense_date >= ? AND expense_date < ?");
+    $stmt_cnt->bind_param("ss", $p_from_date, $p_to_date);
+    $stmt_cnt->execute();
+    $total_expenses = $stmt_cnt->get_result()->fetch_assoc()['count'] ?? 0;
+    $stmt_cnt->close();
+
+    $stmt_list = $conn->prepare("SELECT * FROM operational_expenses WHERE expense_date >= ? AND expense_date < ? ORDER BY expense_date DESC, created_at DESC LIMIT ?, ?");
+    $stmt_list->bind_param("ssii", $p_from_date, $p_to_date, $start, $limit);
+    $stmt_list->execute();
+    $expenses_result = $stmt_list->get_result();
+}
 $total_pages = ceil($total_expenses / $limit);
 
-// Fetch Summary Data (Current Month)
-$current_month = date('m');
-$current_year = date('Y');
+// Total in Active Period
+$stmt_tot = $conn->prepare("SELECT COALESCE(SUM(amount), 0) as total FROM operational_expenses WHERE expense_date >= ? AND expense_date < ?");
+$stmt_tot->bind_param("ss", $p_from_date, $p_to_date);
+$stmt_tot->execute();
+$total_this_month = $stmt_tot->get_result()->fetch_assoc()['total'] ?? 0;
+$stmt_tot->close();
 
-// Total This Month
-$q_total = "SELECT SUM(amount) as total FROM operational_expenses WHERE MONTH(expense_date) = '$current_month' AND YEAR(expense_date) = '$current_year'";
-$total_this_month = mysqli_fetch_assoc($conn->query($q_total))['total'] ?? 0;
+// Total Sewa & Utilitas in Active Period
+$stmt_util = $conn->prepare("SELECT COALESCE(SUM(amount), 0) as total FROM operational_expenses WHERE category = 'Sewa & Utilitas' AND expense_date >= ? AND expense_date < ?");
+$stmt_util->bind_param("ss", $p_from_date, $p_to_date);
+$stmt_util->execute();
+$total_utilitas = $stmt_util->get_result()->fetch_assoc()['total'] ?? 0;
+$stmt_util->close();
 
-// Total Sewa & Utilitas This Month
-$q_util = "SELECT SUM(amount) as total FROM operational_expenses WHERE category = 'Sewa & Utilitas' AND MONTH(expense_date) = '$current_month' AND YEAR(expense_date) = '$current_year'";
-$total_utilitas = mysqli_fetch_assoc($conn->query($q_util))['total'] ?? 0;
-
-// Kategori Terbesar
-$q_lar = "SELECT category, SUM(amount) as total FROM operational_expenses WHERE MONTH(expense_date) = '$current_month' AND YEAR(expense_date) = '$current_year' GROUP BY category ORDER BY total DESC LIMIT 1";
-$largest_cat_row = mysqli_fetch_assoc($conn->query($q_lar));
+// Kategori Terbesar in Active Period
+$stmt_lar = $conn->prepare("SELECT category, SUM(amount) as total FROM operational_expenses WHERE expense_date >= ? AND expense_date < ? GROUP BY category ORDER BY total DESC LIMIT 1");
+$stmt_lar->bind_param("ss", $p_from_date, $p_to_date);
+$stmt_lar->execute();
+$largest_cat_row = $stmt_lar->get_result()->fetch_assoc();
+$stmt_lar->close();
 $largest_cat = $largest_cat_row['category'] ?? '-';
 $largest_cat_total = $largest_cat_row['total'] ?? 0;
-
-// Fetch Expenses List with Pagination
-$query = "SELECT * FROM operational_expenses $where ORDER BY expense_date DESC, created_at DESC LIMIT $start, $limit";
-$expenses_result = $conn->query($query);
 ?>
 
 <!DOCTYPE html>
@@ -357,7 +391,7 @@ $expenses_result = $conn->query($query);
                             <div class="flex items-start justify-between relative">
                                 <div>
                                     <p class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Total
-                                        Pengeluaran Bulan Ini</p>
+                                        Pengeluaran (<?= htmlspecialchars($active_period_label) ?>)</p>
                                     <h2 class="text-3xl font-black text-slate-900 dark:text-white">Rp
                                         <?= number_format($total_this_month, 0, ',', '.') ?>
                                     </h2>
@@ -382,9 +416,9 @@ $expenses_result = $conn->query($query);
                             <div class="flex items-start justify-between relative">
                                 <div>
                                     <p class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Kategori
-                                        Tertinggi (Global)</p>
+                                        Tertinggi (<?= htmlspecialchars($active_period_label) ?>)</p>
                                     <h2 class="text-3xl font-black text-slate-900 dark:text-white truncate max-w-[200px]">
-                                        <?= $largest_cat ?>
+                                        <?= htmlspecialchars((string) $largest_cat, ENT_QUOTES, 'UTF-8') ?>
                                     </h2>
                                     <p class="text-xs font-medium text-slate-500 mt-2">Total: Rp
                                         <?= number_format($largest_cat_total, 0, ',', '.') ?>
@@ -467,7 +501,7 @@ $expenses_result = $conn->query($query);
                                                     <span
                                                         class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold <?= $bg ?>">
                                                         <span class="material-icons-round text-xs"><?= $icon ?></span>
-                                                        <?= $cat ?>
+                                                        <?= htmlspecialchars((string) $cat, ENT_QUOTES, 'UTF-8') ?>
                                                     </span>
                                                 </td>
                                                 <td class="px-6 py-4 text-slate-500 dark:text-slate-400 max-w-xs truncate"

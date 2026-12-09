@@ -21,13 +21,21 @@ if (empty($orderNumber) || empty($phoneNumber)) {
 }
 
 // Load Config & Helper
+// Zona waktu sama dengan config/init.php (endpoint publik ini sengaja tidak memuat init: tanpa sesi/output).
+date_default_timezone_set('Asia/Jakarta');
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../helpers/BiteshipService.php';
+require_once __DIR__ . '/../helpers/period.php'; // order_is_locked (LAPAK-TB M-01) — hanya definisi fungsi, tanpa output
+try {
+    $conn->query("SET time_zone = '+07:00'");
+} catch (Throwable $e) {
+    error_log('track_order: gagal SET time_zone: ' . $e->getMessage());
+}
 
 try {
     // 2. Verifikasi Database
     // Note: Di tabel orders, kolom telepon bernama 'customer_phone'
-    $sql = "SELECT tracking_id, courier_company, status 
+    $sql = "SELECT tracking_id, courier_company, status, created_at
             FROM orders 
             WHERE order_number = ? AND customer_phone = ? 
             LIMIT 1";
@@ -89,7 +97,9 @@ try {
         }
 
         // Update DB only if status is valid and different from current status
-        if ($newLocalStatus && $newLocalStatus !== $order['status']) {
+        // LAPAK-TB M-01: pesanan terkunci (tahun lalu) hanya ditampilkan, status lokal tidak disinkronkan.
+        $isLocked = order_is_locked((string) $order['created_at'], (string) $order['status']);
+        if (!$isLocked && $newLocalStatus && $newLocalStatus !== $order['status']) {
             // Prevent reverting 'completed' if already set manually (optional safety)
             // But here we trust Biteship status more for logistics
             if ($order['status'] !== 'completed' && $order['status'] !== 'cancelled') {

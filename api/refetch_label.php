@@ -27,6 +27,9 @@ if (!$orderId) {
     sendJsonError("Invalid Order ID");
 }
 
+// LAPAK-TB: pesanan tahun sebelumnya hanya bisa dilihat (403 JSON).
+order_assert_editable($conn, $orderId);
+
 // 2. Fetch Local Order Data
 $stmt = $conn->prepare("SELECT id, biteship_order_id, tracking_id, shipping_label_url FROM orders WHERE id = ?");
 $stmt->bind_param("i", $orderId);

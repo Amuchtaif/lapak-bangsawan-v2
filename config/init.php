@@ -1,6 +1,14 @@
 <?php
 // config/init.php
 
+// 0. Zona waktu aplikasi (LAPAK-TB M-02): PHP dan sesi DB sama-sama WIB, agar tahun nomor pesanan,
+// kunci tahun lalu, dan created_at konsisten di sekitar pergantian tahun.
+if (!defined('APP_TIMEZONE')) {
+    define('APP_TIMEZONE', 'Asia/Jakarta');
+    define('APP_DB_TIME_ZONE', '+07:00');
+}
+date_default_timezone_set(APP_TIMEZONE);
+
 // 1. Define Root Path (Folder System)
 define('ROOT_PATH', dirname(__DIR__) . '/');
 
@@ -49,9 +57,19 @@ if (session_status() === PHP_SESSION_NONE) {
 // Error mysqli selalu dilempar sebagai exception (sama dengan default PHP 8.1+; dieksplisit agar tidak bergantung pada default).
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 require_once ROOT_PATH . 'config/database.php';
+// Zona waktu sesi DB (NOW(), CURRENT_TIMESTAMP, tampilan kolom TIMESTAMP) = WIB. database.php milik server tidak diubah.
+if (isset($conn) && $conn instanceof mysqli) {
+    try {
+        $conn->query("SET time_zone = '" . APP_DB_TIME_ZONE . "'");
+    } catch (Throwable $e) {
+        error_log('init: gagal SET time_zone: ' . $e->getMessage());
+    }
+}
 require_once ROOT_PATH . 'helpers/AppHelper.php'; // Load Settings Helper
 require_once ROOT_PATH . 'includes/cart_helper.php';
 require_once ROOT_PATH . 'helpers/csrf.php';
+require_once ROOT_PATH . 'helpers/period.php';        // Periode Tahun/Bulan + kunci pesanan tahun lalu (LAPAK-TB)
+require_once ROOT_PATH . 'helpers/order_number.php';  // Nomor pesanan LB-YYYY-NNNNN (LAPAK-TB)
 // Note: database.php creates $conn. It is now available globally if we include init.php.
 
 // 5. Error Reporting (Optional but good for dev)

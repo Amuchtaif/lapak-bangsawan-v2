@@ -5,12 +5,17 @@ require_once dirname(dirname(__DIR__)) . "/config/init.php";
 $page_title = "Laporan Mitra Laba";
 $current_page = "consignment_report.php";
 
-// Default to current month/year
-$month = isset($_GET['month']) ? intval($_GET['month']) : date('n');
-$year = isset($_GET['year']) ? intval($_GET['year']) : date('Y');
+$active_period = period_get();
+$period_rng = period_range($active_period);
+$month = (int) $active_period['month'];
+$year = (int) $active_period['year'];
+$p_from = $period_rng['from'];
+$p_to = $period_rng['to'];
+$available_years = period_years($conn);
 
 // Array of months for dropdown
 $months = [
+    0 => 'Semua Bulan',
     1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
     5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
     9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
@@ -43,15 +48,15 @@ $sql = "
     JOIN orders o ON oi.order_id = o.id
     WHERE p.product_type = 'consignment'
       AND o.status = 'completed'
-      AND MONTH(o.created_at) = ?
-      AND YEAR(o.created_at) = ?
+      AND o.created_at >= ?
+      AND o.created_at < ?
     GROUP BY p.id
     ORDER BY pt.name ASC, p.name ASC
 ";
 
 $stmt = $conn->prepare($sql);
 if ($stmt) {
-    $stmt->bind_param("ii", $month, $year);
+    $stmt->bind_param("ss", $p_from, $p_to);
     $stmt->execute();
     $result = $stmt->get_result();
     
@@ -147,12 +152,12 @@ if ($stmt) {
                                 <span class="material-icons-round text-slate-400 text-lg transition-transform ml-2">expand_more</span>
                             </button>
                             <div class="custom-select-options hidden absolute z-10 w-full mt-1 bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl max-h-60 overflow-y-auto">
-                                <?php for ($y = date('Y'); $y >= 2024; $y--): ?>
+                                <?php foreach ($available_years as $y): ?>
                                     <div class="custom-option px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer text-sm <?= $year == $y ? 'bg-primary/5 text-primary font-bold' : 'text-slate-600 dark:text-slate-400' ?>" 
                                          data-value="<?= $y ?>">
                                         <?= $y ?>
                                     </div>
-                                <?php endfor; ?>
+                                <?php endforeach; ?>
                             </div>
                         </div>
 

@@ -3,13 +3,22 @@ require("auth_session.php");
 require_once dirname(__DIR__) . "/config/init.php";
 require(ROOT_PATH . "includes/admin/notification_logic.php");
 
-// Revenue (Completed)
-$revenue_query = "SELECT SUM(total_amount) as r FROM orders WHERE status='completed'";
-$revenue = mysqli_fetch_assoc(mysqli_query($conn, $revenue_query))['r'] ?? 0;
+$active_period = period_get();
+$period_rng = period_range($active_period);
+$active_period_label = period_label($active_period);
+$p_from = $period_rng['from'];
+$p_to = $period_rng['to'];
 
-// Active (Pending)
-$pending_query = "SELECT COUNT(*) as c FROM orders WHERE status IN ('pending')";
-$pending_orders = mysqli_fetch_assoc(mysqli_query($conn, $pending_query))['c'];
+// Revenue (Completed) within active period
+$stmt_rev = $conn->prepare("SELECT COALESCE(SUM(total_amount), 0) as r FROM orders WHERE status='completed' AND created_at >= ? AND created_at < ?");
+$stmt_rev->bind_param("ss", $p_from, $p_to);
+$stmt_rev->execute();
+$revenue = $stmt_rev->get_result()->fetch_assoc()['r'] ?? 0;
+$stmt_rev->close();
+
+// Active / Unfinished orders (not filtered by period so pending/in-progress orders are never hidden)
+$pending_query = "SELECT COUNT(*) as c FROM orders WHERE status IN ('pending', 'confirmed', 'ready_to_ship', 'shipped')";
+$pending_orders = (int) (mysqli_fetch_assoc(mysqli_query($conn, $pending_query))['c'] ?? 0);
 
 // Total Customers
 $customer_query = "SELECT COUNT(*) as c FROM customers";
@@ -19,71 +28,112 @@ $total_customers = mysqli_fetch_assoc(mysqli_query($conn, $customer_query))['c']
 $prod_query = "SELECT COUNT(*) as c FROM products WHERE status = 'active'";
 $total_products = mysqli_fetch_assoc(mysqli_query($conn, $prod_query))['c'];
 
-// Recent Orders (with Pagination)
+// Recent Orders (with Pagination) within active period
 $recent_limit = 5;
-$recent_page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
-$recent_start = ($recent_page > 1) ? ($recent_page * $recent_limit) - $recent_limit : 0;
+$recent_page = isset($_GET['page']) ? max(1, (int) $_GET['page']) : 1;
+$recent_start = ($recent_page - 1) * $recent_limit;
 
 // Filter Recent Orders
-$recent_status_filter = isset($_GET['recent_status']) ? mysqli_real_escape_string($conn, $_GET['recent_status']) : '';
-$where_clause = "";
-if ($recent_status_filter) {
-    if ($recent_status_filter !== 'all') {
-        $where_clause = "WHERE status = '$recent_status_filter'";
-    }
+$recent_status_filter = isset($_GET['recent_status']) ? trim((string) $_GET['recent_status']) : '';
+$allowed_recent_statuses = ['pending', 'confirmed', 'ready_to_ship', 'shipped', 'delivered', 'completed', 'cancelled'];
+if ($recent_status_filter !== '' && $recent_status_filter !== 'all' && in_array($recent_status_filter, $allowed_recent_statuses, true)) {
+    $stmt_cnt = $conn->prepare("SELECT COUNT(*) as count FROM orders WHERE created_at >= ? AND created_at < ? AND status = ?");
+    $stmt_cnt->bind_param("sss", $p_from, $p_to, $recent_status_filter);
+    $stmt_cnt->execute();
+    $total_orders_count = $stmt_cnt->get_result()->fetch_assoc()['count'] ?? 0;
+    $stmt_cnt->close();
+
+    $stmt_rec = $conn->prepare("SELECT * FROM orders WHERE created_at >= ? AND created_at < ? AND status = ? ORDER BY created_at DESC LIMIT ?, ?");
+    $stmt_rec->bind_param("sssii", $p_from, $p_to, $recent_status_filter, $recent_start, $recent_limit);
+    $stmt_rec->execute();
+    $recent_orders = $stmt_rec->get_result();
+} else {
+    $stmt_cnt = $conn->prepare("SELECT COUNT(*) as count FROM orders WHERE created_at >= ? AND created_at < ?");
+    $stmt_cnt->bind_param("ss", $p_from, $p_to);
+    $stmt_cnt->execute();
+    $total_orders_count = $stmt_cnt->get_result()->fetch_assoc()['count'] ?? 0;
+    $stmt_cnt->close();
+
+    $stmt_rec = $conn->prepare("SELECT * FROM orders WHERE created_at >= ? AND created_at < ? ORDER BY created_at DESC LIMIT ?, ?");
+    $stmt_rec->bind_param("ssii", $p_from, $p_to, $recent_start, $recent_limit);
+    $stmt_rec->execute();
+    $recent_orders = $stmt_rec->get_result();
 }
-
-$total_orders_result = mysqli_query($conn, "SELECT COUNT(*) as count FROM orders $where_clause");
-$total_orders_row = mysqli_fetch_array($total_orders_result);
-$total_orders_count = $total_orders_row['count'];
 $total_pages = ceil($total_orders_count / $recent_limit);
-
-$query_recent = "SELECT * FROM orders $where_clause ORDER BY created_at DESC LIMIT $recent_start, $recent_limit";
-$recent_orders = mysqli_query($conn, $query_recent);
 
 // Monthly Revenue Analytics (Filterable)
 $period = isset($_GET['period']) ? $_GET['period'] : 'this_year';
 $revenue_data = [];
+$prev_revenue_data = [];
+$has_prev_year = false;
 $labels = [];
+$selected_year = (int) $active_period['year'];
+$prev_year = $selected_year - 1;
 
 if ($period == '7_days') {
-    // Last 7 days
+    $stmt_day = $conn->prepare("SELECT COALESCE(SUM(total_amount), 0) as total FROM orders WHERE status='completed' AND created_at >= ? AND created_at < ?");
     for ($i = 6; $i >= 0; $i--) {
         $date = date('Y-m-d', strtotime("-$i days"));
-        $q = "SELECT SUM(total_amount) as total FROM orders WHERE status='completed' AND DATE(created_at) = '$date'";
-        $res = mysqli_fetch_assoc(mysqli_query($conn, $q));
-        $revenue_data[$date] = $res['total'] ?? 0;
+        $d_from = $date . ' 00:00:00';
+        $d_to = date('Y-m-d', strtotime($date . ' +1 day')) . ' 00:00:00';
+        $stmt_day->bind_param("ss", $d_from, $d_to);
+        $stmt_day->execute();
+        $res = $stmt_day->get_result()->fetch_assoc();
+        $revenue_data[$date] = (float) ($res['total'] ?? 0);
         $labels[] = date('d M', strtotime($date));
     }
+    $stmt_day->close();
 } elseif ($period == '30_days') {
-    // Last 30 days (grouped by roughly 3-day intervals or just simplified to last 30 daily points? 
-    // UI fits 12 bars usually. Let's do last 12 days to fit UI or aggregate.
-    // Let's simplified: Last 12 days for visual clarity or modify UI to scroll. 
-    // Actually requirement says "30 days" filter. Let's do daily for last 30 days but only show chart bars if we adjust width or just 12 chunks.
-    // To keep simple and "visual": let's stick to 12 data points. 
-    // OR strictly follow "7 hari, 30 hari, tahun ini".
-    // Let's do 30 days daily.
+    $stmt_day = $conn->prepare("SELECT COALESCE(SUM(total_amount), 0) as total FROM orders WHERE status='completed' AND created_at >= ? AND created_at < ?");
     for ($i = 29; $i >= 0; $i--) {
         $date = date('Y-m-d', strtotime("-$i days"));
-        $q = "SELECT SUM(total_amount) as total FROM orders WHERE status='completed' AND DATE(created_at) = '$date'";
-        $res = mysqli_fetch_assoc(mysqli_query($conn, $q));
-        $revenue_data[$date] = $res['total'] ?? 0;
-        // Label sparse: only every 5th day
+        $d_from = $date . ' 00:00:00';
+        $d_to = date('Y-m-d', strtotime($date . ' +1 day')) . ' 00:00:00';
+        $stmt_day->bind_param("ss", $d_from, $d_to);
+        $stmt_day->execute();
+        $res = $stmt_day->get_result()->fetch_assoc();
+        $revenue_data[$date] = (float) ($res['total'] ?? 0);
         $labels[] = ($i % 5 == 0) ? date('d M', strtotime($date)) : '';
     }
+    $stmt_day->close();
 } else {
-    // This Year (Monthly)
-    $revenue_chart_query = "SELECT MONTH(created_at) as m, SUM(total_amount) as total FROM orders WHERE status='completed' AND YEAR(created_at) = YEAR(CURDATE()) GROUP BY MONTH(created_at)";
-    $revenue_chart_result = mysqli_query($conn, $revenue_chart_query);
-    $monthly_revenue = array_fill(1, 12, 0);
-    while ($row = mysqli_fetch_assoc($revenue_chart_result)) {
-        $monthly_revenue[$row['m']] = $row['total'];
+    $period = 'this_year';
+    $yr_from = sprintf('%04d-01-01 00:00:00', $selected_year);
+    $yr_to = sprintf('%04d-01-01 00:00:00', $selected_year + 1);
+    $stmt_yr = $conn->prepare("SELECT MONTH(created_at) as m, COALESCE(SUM(total_amount), 0) as total FROM orders WHERE status='completed' AND created_at >= ? AND created_at < ? GROUP BY MONTH(created_at)");
+    $stmt_yr->bind_param("ss", $yr_from, $yr_to);
+    $stmt_yr->execute();
+    $res_yr = $stmt_yr->get_result();
+    $monthly_revenue = array_fill(1, 12, 0.0);
+    while ($row = $res_yr->fetch_assoc()) {
+        $monthly_revenue[(int) $row['m']] = (float) $row['total'];
     }
+    $stmt_yr->close();
     $revenue_data = $monthly_revenue;
+
+    // Previous year comparison if data exists
+    $prev_from = sprintf('%04d-01-01 00:00:00', $prev_year);
+    $prev_to = sprintf('%04d-01-01 00:00:00', $selected_year);
+    $stmt_prev = $conn->prepare("SELECT MONTH(created_at) as m, COALESCE(SUM(total_amount), 0) as total FROM orders WHERE status='completed' AND created_at >= ? AND created_at < ? GROUP BY MONTH(created_at)");
+    $stmt_prev->bind_param("ss", $prev_from, $prev_to);
+    $stmt_prev->execute();
+    $res_prev = $stmt_prev->get_result();
+    $prev_monthly = array_fill(1, 12, 0.0);
+    while ($row = $res_prev->fetch_assoc()) {
+        $prev_monthly[(int) $row['m']] = (float) $row['total'];
+    }
+    $stmt_prev->close();
+    if (array_sum($prev_monthly) > 0) {
+        $has_prev_year = true;
+        $prev_revenue_data = $prev_monthly;
+    }
+
     $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 }
 
-$max_revenue = !empty($revenue_data) && max($revenue_data) > 0 ? max($revenue_data) : 1;
+$max_curr = !empty($revenue_data) ? max($revenue_data) : 0;
+$max_prev = ($has_prev_year && !empty($prev_revenue_data)) ? max($prev_revenue_data) : 0;
+$max_revenue = max($max_curr, $max_prev, 1);
 
 $new_prod_query = "SELECT COUNT(*) as c FROM products WHERE status = 'active' AND created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)";
 $new_prod_count = mysqli_fetch_assoc(mysqli_query($conn, $new_prod_query))['c'];
@@ -300,7 +350,7 @@ if ($today_price_batch) {
                         <div class="absolute right-0 top-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
                             <span class="material-icons-round text-6xl text-primary">payments</span>
                         </div>
-                        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Total Pendapatan</p>
+                        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Total Pendapatan <span class="text-xs font-normal text-slate-400">(<?= htmlspecialchars($active_period_label) ?>)</span></p>
                         <div class="mt-2 flex items-baseline gap-2">
                             <span class="text-3xl font-bold text-slate-900 dark:text-white">Rp
                                 <?php echo number_format($revenue, 0, ',', '.'); ?></span>
@@ -406,13 +456,25 @@ if ($today_price_batch) {
                 <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-10">
                     <div
                         class="lg:col-span-3 bg-surface-light dark:bg-surface-dark p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                        <div class="flex items-center justify-between mb-6">
-                            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Analisis Pendapatan</h2>
-                            <select onchange="window.location.href='?period='+this.value"
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                            <div>
+                                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Analisis Pendapatan</h2>
+                                <?php if ($period === 'this_year' && $has_prev_year): ?>
+                                    <div class="flex items-center gap-4 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                        <span class="inline-flex items-center gap-1.5">
+                                            <span class="w-2.5 h-2.5 rounded-sm bg-primary inline-block"></span>
+                                            <?= $selected_year ?>
+                                        </span>
+                                        <span class="inline-flex items-center gap-1.5">
+                                            <span class="w-2.5 h-2.5 rounded-sm bg-slate-300 dark:bg-slate-600 inline-block"></span>
+                                            <?= $prev_year ?> (Pembanding)
+                                        </span>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                            <select onchange="window.location.href='?year=<?= (int) $active_period['year'] ?>&month=<?= (int) $active_period['month'] ?>&period='+this.value"
                                 class="text-sm border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-lg text-slate-600 dark:text-slate-400 focus:ring-primary focus:border-primary">
-                                <option value="this_year" <?php echo $period == 'this_year' ? 'selected' : ''; ?>>Tahun
-                                    Ini
-                                </option>
+                                <option value="this_year" <?php echo $period == 'this_year' ? 'selected' : ''; ?>>Tahun <?= $selected_year ?> (Bulanan)</option>
                                 <option value="30_days" <?php echo $period == '30_days' ? 'selected' : ''; ?>>30 Hari
                                     Terakhir
                                 </option>
@@ -434,16 +496,25 @@ if ($today_price_batch) {
                             foreach ($revenue_data as $key => $total):
                                 $height_percentage = ($max_revenue > 0) ? ($total / $max_revenue) * 100 : 0;
                                 $height_percentage = $height_percentage == 0 ? 0 : max($height_percentage, 5);
-                                $formatted_total = ($total >= 1000) ? number_format($total / 1000, 1) . 'k' : $total;
-
-                                // Tooltip Value
-                                $tooltip_val = number_format($total, 0, ',', '.');
+                                $is_selected_month = ($period === 'this_year' && (int) $active_period['month'] > 0 && (int) $key === (int) $active_period['month']);
+                                $bar_color_cls = $is_selected_month ? 'bg-primary' : 'bg-primary/25 hover:bg-primary';
+                                $prev_total = ($period === 'this_year' && $has_prev_year) ? ($prev_revenue_data[$key] ?? 0) : null;
+                                $prev_height = ($prev_total !== null && $max_revenue > 0) ? ($prev_total / $max_revenue) * 100 : 0;
+                                $prev_height = $prev_height == 0 ? 0 : max($prev_height, 5);
                                 ?>
-                                <div style="height: <?php echo $height_percentage; ?>%"
-                                    class="w-full bg-primary/20 rounded-t-sm relative group cursor-pointer hover:bg-primary transition-all duration-300">
+                                <div class="w-full h-full flex items-end justify-center gap-0.5 relative group cursor-pointer">
+                                    <?php if ($prev_total !== null): ?>
+                                        <div style="height: <?php echo $prev_height; ?>%"
+                                            class="w-1/2 bg-slate-300/70 dark:bg-slate-600/70 rounded-t-sm transition-all duration-300"></div>
+                                    <?php endif; ?>
+                                    <div style="height: <?php echo $height_percentage; ?>%"
+                                        class="<?= $prev_total !== null ? 'w-1/2' : 'w-full' ?> <?= $bar_color_cls ?> rounded-t-sm transition-all duration-300"></div>
                                     <div
-                                        class="hidden group-hover:block absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs py-1 px-2 rounded shadow-lg z-10 whitespace-nowrap">
-                                        Rp <?php echo number_format($total, 0, ',', '.'); ?>
+                                        class="hidden group-hover:block absolute -top-10 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs py-1 px-2 rounded shadow-lg z-10 whitespace-nowrap">
+                                        <?= $period === 'this_year' ? $selected_year . ': ' : '' ?>Rp <?php echo number_format($total, 0, ',', '.'); ?>
+                                        <?php if ($prev_total !== null): ?>
+                                            <br><span class="text-slate-300"><?= $prev_year ?>: Rp <?php echo number_format($prev_total, 0, ',', '.'); ?></span>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                             <?php endforeach; ?>

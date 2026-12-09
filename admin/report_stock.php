@@ -2,9 +2,22 @@
 require("auth_session.php");
 require_once dirname(__DIR__) . "/config/init.php";
 
-// Set Week (Default to Today's Week)
+$active_period = period_get();
+
+// Set Week (Default to Today's Week if active period matches current year/month, else first week of active period)
 // Format YYYY-Www (ISO-8601 week date)
-$week_param = isset($_GET['week']) ? $_GET['week'] : date('Y-\WW');
+if (isset($_GET['week']) && preg_match('/^\d{4}-W\d{2}$/', $_GET['week'])) {
+    $week_param = $_GET['week'];
+} else {
+    $cur_y = (int) date('Y');
+    $cur_m = (int) date('n');
+    if ((int) $active_period['year'] === $cur_y && ($active_period['month'] === 0 || (int) $active_period['month'] === $cur_m)) {
+        $week_param = date('Y-\WW');
+    } else {
+        $ref_month = $active_period['month'] > 0 ? (int) $active_period['month'] : 1;
+        $week_param = date('o-\WW', strtotime(sprintf('%04d-%02d-04', (int) $active_period['year'], $ref_month)));
+    }
+}
 
 // Parse Week to get Monday and Sunday
 $dto = new DateTime();
@@ -20,8 +33,10 @@ $dto->modify('+6 days');
 $sunday_date = $dto->format('Y-m-d');
 
 $selected_date = $monday_date;
+$week_from = $monday_date . ' 00:00:00';
+$week_to = date('Y-m-d', strtotime($sunday_date . ' +1 day')) . ' 00:00:00';
 
-// --- 1. Complex SQL Query ---
+// --- 1. Complex SQL Query (stok saat ini TIDAK difilter periode; hanya penjualan & target berbasis tanggal) ---
 $sql = "
 SELECT 
     p.id as product_id,
@@ -35,14 +50,14 @@ SELECT
     COALESCE(sales.sold_qty, 0) as realized_qty
 FROM products p
 LEFT JOIN categories c ON p.category_id = c.id
-LEFT JOIN weekly_sales_targets wst ON p.id = wst.product_id AND wst.start_date = '$selected_date'
+LEFT JOIN weekly_sales_targets wst ON p.id = wst.product_id AND wst.start_date = ?
 LEFT JOIN (
     SELECT 
         product_id, 
         SUM(weight) as sold_qty 
     FROM order_items oi
     JOIN orders o ON oi.order_id = o.id
-    WHERE DATE(o.created_at) BETWEEN '$monday_date' AND '$sunday_date' 
+    WHERE o.created_at >= ? AND o.created_at < ?
       AND o.status = 'completed'
     GROUP BY product_id
 ) sales ON p.id = sales.product_id
@@ -50,7 +65,10 @@ WHERE p.status = 'active'
 ORDER BY wst.target_qty_kg DESC, p.name ASC
 ";
 
-$result = $conn->query($sql);
+$stmt_stock = $conn->prepare($sql);
+$stmt_stock->bind_param("sss", $selected_date, $week_from, $week_to);
+$stmt_stock->execute();
+$result = $stmt_stock->get_result();
 
 $products_data = [];
 $summary = [

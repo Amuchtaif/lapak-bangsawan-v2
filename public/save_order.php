@@ -210,27 +210,19 @@ try {
     $grand_total = $final_product_total + $shipping_cost;
     $weight_total_grams = getCartTotalWeight($verified_items); // Logic uses verified units
 
-    // 7. Generate Order ID & Number
-    // Use manual ID increment to be consistent with old code preference? Or Auto Increment?
-    // Old code typically did manual MAX(id)+1. We can stick to that or let DB handle it.
-    // For safety in transaction, let DB Auto Increment handle ID usually.
-    // But if you rely on specific ID logic:
-    $max_res = $conn->query("SELECT MAX(id) as m FROM orders");
-    $max_row = $max_res->fetch_assoc();
-    $next_id = ($max_row['m']) ? intval($max_row['m']) + 1 : 1;
-
-    $date_prefix = date('Ymd');
-    $random_suffix = strtoupper(substr(md5(uniqid()), 0, 4));
-    $order_number = "LB-$date_prefix-$random_suffix";
+    // 7. Generate Order Number (LAPAK-TB)
+    // ID memakai AUTO_INCREMENT + insert_id (L-03: dulu MAX(id)+1, bisa bentrok saat checkout bersamaan).
+    // created_at diisi eksplisit dengan waktu yang SAMA dengan yang menentukan tahun nomor pesanan (M-02).
+    $created_at = date('Y-m-d H:i:s');
+    $order_number = next_order_number($conn, $created_at);
 
     // 8. Insert Order Header
     $status = 'pending';
 
-    $stmt = $conn->prepare("INSERT INTO orders (id, order_number, customer_id, customer_name, customer_phone, customer_address, destination_area_id, destination_latitude, destination_longitude, total_amount, shipping_cost, status, payment_method, order_token, order_notes, courier_company, courier_type, weight_total) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt = $conn->prepare("INSERT INTO orders (order_number, customer_id, customer_name, customer_phone, customer_address, destination_area_id, destination_latitude, destination_longitude, total_amount, shipping_cost, status, payment_method, order_token, order_notes, courier_company, courier_type, weight_total, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
 
     $stmt->bind_param(
-        "issssssdddsssssssi",
-        $next_id,
+        "ssssssdddsssssssis",
         $order_number,
         $cust_id,
         $name,
@@ -247,14 +239,15 @@ try {
         $order_notes,
         $courier_company,
         $courier_type,
-        $weight_total_grams
+        $weight_total_grams,
+        $created_at
     );
 
     if (!$stmt->execute()) {
         throw new Exception("Gagal membuat pesanan: " . $stmt->error);
     }
 
-    $order_id = $next_id; // or $conn->insert_id if we used auto increment
+    $order_id = (int) $conn->insert_id;
 
     // 9. Insert Order Items & Deduct Stock
     foreach ($verified_items as $item) {

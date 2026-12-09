@@ -135,6 +135,11 @@ $username = $_SESSION['username'] ?? 'Admin User';
             <span class="material-icons-round">history_toggle_off</span>
             Riwayat Harga
         </a>
+        <a class="flex items-center gap-3 px-3 py-2.5 rounded-lg <?php echo strpos($_SERVER['PHP_SELF'], 'reports/annual_export.php') !== false ? 'sidebar-active-item' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-white transition-colors'; ?>"
+            href="<?= BASE_URL ?>admin/reports/annual_export?year=<?= (int) (function_exists('period_get') ? period_get()['year'] : date('Y')) ?>">
+            <span class="material-icons-round">file_download</span>
+            Ekspor Laporan Tahunan
+        </a>
         <div class="pt-4 pb-2 px-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Manajemen</div>
         <a class="flex items-center gap-3 px-3 py-2.5 rounded-lg <?php echo $current_page == 'wholesale_rules.php' ? 'sidebar-active-item' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-white transition-colors'; ?>"
             href="<?= BASE_URL ?>admin/wholesale_rules">

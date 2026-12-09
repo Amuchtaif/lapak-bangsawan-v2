@@ -2,15 +2,28 @@
 require("auth_session.php");
 require_once dirname(__DIR__) . "/config/init.php";
 
-// Set Date (Default to Today)
-$date_param = isset($_GET['date']) ? $_GET['date'] : date('Y-m-d');
-$selected_date = mysqli_real_escape_string($conn, $date_param);
+$active_period = period_get();
+$period_rng = period_range($active_period);
+$p_from_date = $period_rng['from_date'];
+$p_last_date = date('Y-m-d', strtotime($period_rng['to_date'] . ' -1 day'));
+$today = date('Y-m-d');
+$default_date = ($today >= $p_from_date && $today <= $p_last_date) ? $today : $p_last_date;
 
-// Derive Month and Year for the chart
-$selected_month_param = isset($_GET['month']) ? $_GET['month'] : date('Y-m', strtotime($selected_date));
-$month_parts = explode('-', $selected_month_param);
-$chart_year = $month_parts[0];
-$chart_month = $month_parts[1];
+// Set Date (Default to Today if inside active period, else last day of period)
+$date_param = isset($_GET['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date']) ? $_GET['date'] : $default_date;
+$selected_date = $date_param;
+$day_from = $selected_date . ' 00:00:00';
+$day_to = date('Y-m-d', strtotime($selected_date . ' +1 day')) . ' 00:00:00';
+
+// Derive Month and Year for the chart (support both YYYY-MM from local input and global period_get())
+if (isset($_GET['month']) && preg_match('/^(\d{4})-(\d{2})$/', $_GET['month'], $m_match)) {
+    $chart_year = (int) $m_match[1];
+    $chart_month = (int) $m_match[2];
+} else {
+    $chart_year = (int) $active_period['year'];
+    $chart_month = $active_period['month'] > 0 ? (int) $active_period['month'] : (int) date('n');
+}
+$selected_month_param = sprintf('%04d-%02d', $chart_year, $chart_month);
 
 // Fetch Daily Sales Report for the selected date
 $sql = "
@@ -20,13 +33,16 @@ SELECT
     SUM(oi.subtotal) as total_sales
 FROM order_items oi
 JOIN orders o ON oi.order_id = o.id
-WHERE DATE(o.created_at) = '$selected_date'
+WHERE o.created_at >= ? AND o.created_at < ?
   AND o.status = 'completed'
 GROUP BY oi.product_name
 ORDER BY total_sales DESC
 ";
 
-$result = $conn->query($sql);
+$stmt_daily = $conn->prepare($sql);
+$stmt_daily->bind_param("ss", $day_from, $day_to);
+$stmt_daily->execute();
+$result = $stmt_daily->get_result();
 
 $report_data = [];
 $total_day_sales = 0;
@@ -39,32 +55,41 @@ if ($result) {
         $total_day_qty += $row['total_qty'];
     }
 }
+$stmt_daily->close();
 
 // Fetch Total Orders for the day
-$sql_orders = "SELECT COUNT(*) as total_orders FROM orders WHERE DATE(created_at) = '$selected_date' AND status = 'completed'";
-$total_orders = $conn->query($sql_orders)->fetch_assoc()['total_orders'] ?? 0;
+$stmt_ord = $conn->prepare("SELECT COUNT(*) as total_orders FROM orders WHERE created_at >= ? AND created_at < ? AND status = 'completed'");
+$stmt_ord->bind_param("ss", $day_from, $day_to);
+$stmt_ord->execute();
+$total_orders = $stmt_ord->get_result()->fetch_assoc()['total_orders'] ?? 0;
+$stmt_ord->close();
 
-// Fetch Monthly Daily Sales (Entire Selected Month)
+// Fetch Monthly Daily Sales (Entire Selected Month) using half-open range
+$month_from = sprintf('%04d-%02d-01 00:00:00', $chart_year, $chart_month);
+$month_to = date('Y-m-d 00:00:00', strtotime(sprintf('%04d-%02d-01 +1 month', $chart_year, $chart_month)));
 $monthly_sales_sql = "
     SELECT 
         DATE(created_at) as sale_date,
         SUM(total_amount) as daily_total
     FROM orders 
     WHERE status = 'completed' 
-      AND MONTH(created_at) = '$chart_month'
-      AND YEAR(created_at) = '$chart_year'
+      AND created_at >= ?
+      AND created_at < ?
     GROUP BY DATE(created_at)
     ORDER BY sale_date ASC
 ";
-$monthly_result = $conn->query($monthly_sales_sql);
+$stmt_ms = $conn->prepare($monthly_sales_sql);
+$stmt_ms->bind_param("ss", $month_from, $month_to);
+$stmt_ms->execute();
+$monthly_result = $stmt_ms->get_result();
 $chart_labels = [];
 $chart_values = [];
 
 // Initialize all days of the month with 0
-$days_in_month = date('t', strtotime("$chart_year-$chart_month-01"));
+$days_in_month = (int) date('t', strtotime($month_from));
 for ($i = 1; $i <= $days_in_month; $i++) {
-    $date_str = sprintf('%s-%s-%02d', $chart_year, $chart_month, $i);
-    $chart_labels[$date_str] = $i; // Just day number for cleaner look
+    $date_str = sprintf('%04d-%02d-%02d', $chart_year, $chart_month, $i);
+    $chart_labels[$date_str] = $i;
     $chart_values[$date_str] = 0;
 }
 
@@ -75,6 +100,7 @@ if ($monthly_result) {
         }
     }
 }
+$stmt_ms->close();
 ?>
 <!DOCTYPE html>
 <html class="light" lang="id">

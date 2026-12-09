@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
         $_SESSION['status_msg'] = "Status pesanan tidak valid.";
         $_SESSION['status_type'] = "error";
     } else {
+        order_assert_editable($conn, $order_id);
         $stmt = $conn->prepare("UPDATE orders SET status = ? WHERE id = ?");
         $stmt->bind_param("si", $status, $order_id);
         if ($stmt->execute()) {
@@ -46,10 +47,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_order'])) {
         exit();
     }
     $order_id = intval($_POST['order_id'] ?? 0);
+    order_assert_editable($conn, $order_id);
     // First delete order items
-    $conn->query("DELETE FROM order_items WHERE order_id=$order_id");
+    $stmt_di = $conn->prepare("DELETE FROM order_items WHERE order_id = ?");
+    $stmt_di->bind_param("i", $order_id);
+    $stmt_di->execute();
+    $stmt_di->close();
     // Then delete order
-    if ($conn->query("DELETE FROM orders WHERE id=$order_id")) {
+    $stmt_do = $conn->prepare("DELETE FROM orders WHERE id = ?");
+    $stmt_do->bind_param("i", $order_id);
+    if ($stmt_do->execute()) {
         log_activity("DELETE_ORDER", "Menghapus pesanan #$order_id");
         $_SESSION['status_msg'] = "Order #$order_id has been deleted.";
         $_SESSION['status_type'] = "success";
@@ -57,49 +64,93 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_order'])) {
         $_SESSION['status_msg'] = "Failed to delete order.";
         $_SESSION['status_type'] = "error";
     }
+    $stmt_do->close();
     header("Location: orders");
     exit();
 }
+
+// Active Period Filter: default "Semua bulan" tahun berjalan (abaikan bulan dari session kecuali user memilih bulan di halaman ini)
+$session_period = period_get();
+$has_explicit_month = isset($_GET['month']) && is_scalar($_GET['month']) && preg_match('/^\d{1,2}$/', (string) $_GET['month']) && (int) $_GET['month'] >= 0 && (int) $_GET['month'] <= 12;
+$active_period = $has_explicit_month
+    ? $session_period
+    : ['year' => (int) (isset($_GET['year']) ? $session_period['year'] : date('Y')), 'month' => 0];
+$header_period_override = $active_period;
+
+$period_rng = period_range($active_period);
+$p_from = $period_rng['from'];
+$p_to = $period_rng['to'];
+$show_outside_unfinished = isset($_GET['outside_unfinished']) && $_GET['outside_unfinished'] === '1';
+
+// Hitung pesanan belum selesai di luar periode terpilih (M-03)
+$stmt_out = $conn->prepare("SELECT COUNT(*) as cnt FROM orders WHERE status IN ('pending', 'confirmed', 'ready_to_ship', 'shipped') AND (created_at < ? OR created_at >= ?)");
+$stmt_out->bind_param("ss", $p_from, $p_to);
+$stmt_out->execute();
+$outside_unfinished_count = (int) ($stmt_out->get_result()->fetch_assoc()['cnt'] ?? 0);
+$stmt_out->close();
 
 // Fetch Orders with Pagination & Filter
 $limit = isset($_GET['limit']) ? intval($_GET['limit']) : 10;
 if (!in_array($limit, [5, 10, 20]))
     $limit = 10;
 
-$filter_status = isset($_GET['status']) ? mysqli_real_escape_string($conn, $_GET['status']) : '';
-$where_clause = "";
-if (!empty($filter_status)) {
+$filter_status = isset($_GET['status']) ? trim((string) $_GET['status']) : '';
+$status_sql = "";
+$status_param = null;
+if ($filter_status !== '') {
     if ($filter_status == 'completed') {
-        $where_clause = "WHERE status IN ('completed', 'delivered')";
+        $status_sql = " AND status IN ('completed', 'delivered')";
     } elseif ($filter_status == 'shipped') {
-        $where_clause = "WHERE status IN ('shipped', 'confirmed')";
+        $status_sql = " AND status IN ('shipped', 'confirmed')";
     } else {
-        $where_clause = "WHERE status = '$filter_status'";
+        $status_sql = " AND status = ?";
+        $status_param = $filter_status;
     }
 }
 
-$page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
-$start = ($page > 1) ? ($page * $limit) - $limit : 0;
+$page = isset($_GET['page']) ? max(1, (int) $_GET['page']) : 1;
+$start = ($page - 1) * $limit;
+
+$period_where = $show_outside_unfinished
+    ? "status IN ('pending', 'confirmed', 'ready_to_ship', 'shipped') AND (created_at < ? OR created_at >= ?)"
+    : "created_at >= ? AND created_at < ?";
 
 // Get total records
-$total_result = $conn->query("SELECT COUNT(*) as count FROM orders $where_clause");
-$total_row = $total_result->fetch_assoc();
-$total_orders = $total_row['count'];
+if ($status_param !== null) {
+    $stmt_tot = $conn->prepare("SELECT COUNT(*) as count FROM orders WHERE $period_where $status_sql");
+    $stmt_tot->bind_param("sss", $p_from, $p_to, $status_param);
+} else {
+    $stmt_tot = $conn->prepare("SELECT COUNT(*) as count FROM orders WHERE $period_where $status_sql");
+    $stmt_tot->bind_param("ss", $p_from, $p_to);
+}
+$stmt_tot->execute();
+$total_orders = $stmt_tot->get_result()->fetch_assoc()['count'] ?? 0;
+$stmt_tot->close();
 $total_pages = ceil($total_orders / $limit);
 
-// Get counts for each status group
-$counts_query = "SELECT 
+// Get counts for each status group within active period
+$stmt_cnts = $conn->prepare("SELECT 
     COUNT(*) as all_count,
     SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) as pending_count,
     SUM(CASE WHEN status='ready_to_ship' THEN 1 ELSE 0 END) as ready_count,
     SUM(CASE WHEN status IN ('shipped', 'confirmed') THEN 1 ELSE 0 END) as shipped_count,
     SUM(CASE WHEN status IN ('completed', 'delivered') THEN 1 ELSE 0 END) as completed_count,
     SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) as cancelled_count
-FROM orders";
-$st_counts = $conn->query($counts_query)->fetch_assoc();
+FROM orders WHERE $period_where");
+$stmt_cnts->bind_param("ss", $p_from, $p_to);
+$stmt_cnts->execute();
+$st_counts = $stmt_cnts->get_result()->fetch_assoc();
+$stmt_cnts->close();
 
-$orders_query = "SELECT * FROM orders $where_clause ORDER BY created_at DESC LIMIT $start, $limit";
-$orders_result = $conn->query($orders_query);
+if ($status_param !== null) {
+    $stmt_ord = $conn->prepare("SELECT * FROM orders WHERE $period_where $status_sql ORDER BY created_at DESC LIMIT ?, ?");
+    $stmt_ord->bind_param("sssii", $p_from, $p_to, $status_param, $start, $limit);
+} else {
+    $stmt_ord = $conn->prepare("SELECT * FROM orders WHERE $period_where $status_sql ORDER BY created_at DESC LIMIT ?, ?");
+    $stmt_ord->bind_param("ssii", $p_from, $p_to, $start, $limit);
+}
+$stmt_ord->execute();
+$orders_result = $stmt_ord->get_result();
 ?>
 <!DOCTYPE html>
 <html class="light" lang="en">
@@ -172,6 +223,8 @@ $orders_result = $conn->query($orders_query);
                     $oid = intval($_GET['id']);
                     $order_q = "SELECT * FROM orders WHERE id=$oid";
                     $order_data = mysqli_fetch_assoc($conn->query($order_q));
+                    $detail_is_locked = $order_data ? order_is_locked((string) $order_data['created_at'], $order_data['status'] ?? null) : false;
+                    $detail_order_year = $order_data ? date('Y', strtotime($order_data['created_at'])) : '';
 
                     // Try to join with products to get image if possible, but purely optional
                     $items_q = "SELECT order_items.*, products.image FROM order_items LEFT JOIN products ON order_items.product_id = products.id WHERE order_id=$oid";
@@ -216,6 +269,12 @@ $orders_result = $conn->query($orders_query);
                                             Transfer Bank
                                         </span>
                                     <?php endif; ?>
+                                    <?php if ($detail_is_locked): ?>
+                                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border border-amber-300/60 ml-2">
+                                            <span class="material-icons-round text-sm">lock</span>
+                                            Tahun <?= htmlspecialchars($detail_order_year) ?> · hanya lihat
+                                        </span>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                             <div class="flex gap-2 flex-wrap">
@@ -225,14 +284,14 @@ $orders_result = $conn->query($orders_query);
                                     <span class="material-icons-round text-sm">receipt_long</span> Cetak Nota
                                 </a>
 
-                                <?php if ($order_data['status'] !== 'cancelled' && $order_data['status'] !== 'completed'): ?>
+                                <?php if (!$detail_is_locked && $order_data['status'] !== 'cancelled' && $order_data['status'] !== 'completed'): ?>
                                     <button onclick="cancelOrder(<?php echo $order_data['id']; ?>)"
                                         class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-bold transition-colors flex items-center gap-2 shadow-sm shadow-red-500/30">
                                         <span class="material-icons-round text-sm">cancel</span> Batalkan Pesanan
                                     </button>
                                 <?php endif; ?>
 
-                                <?php if ($order_data['status'] == 'ready_to_ship' && empty($order_data['biteship_order_id'])): ?>
+                                <?php if (!$detail_is_locked && $order_data['status'] == 'ready_to_ship' && empty($order_data['biteship_order_id'])): ?>
                                     <button onclick="syncBiteshipId(<?php echo $order_data['id']; ?>)"
                                         class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-bold transition-colors flex items-center gap-2 shadow-sm shadow-amber-500/30"
                                         title="Sinkronisasi ID Biteship yang hilang">
@@ -240,10 +299,12 @@ $orders_result = $conn->query($orders_query);
                                     </button>
                                 <?php endif; ?>
 
-                                <button onclick="confirmDeleteOrder(<?php echo (int) $order_data['id']; ?>)"
-                                    class="px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-sm font-bold transition-colors flex items-center gap-2">
-                                    <span class="material-icons-round text-sm">delete</span> Hapus
-                                </button>
+                                <?php if (!$detail_is_locked): ?>
+                                    <button onclick="confirmDeleteOrder(<?php echo (int) $order_data['id']; ?>)"
+                                        class="px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-sm font-bold transition-colors flex items-center gap-2">
+                                        <span class="material-icons-round text-sm">delete</span> Hapus
+                                    </button>
+                                <?php endif; ?>
                                 <a href="orders"
                                     class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-bold transition-colors flex items-center gap-2">
                                     <span class="material-icons-round text-sm">arrow_back</span>
@@ -459,6 +520,10 @@ $orders_result = $conn->query($orders_query);
                                                 <span class="material-icons-round text-lg">check_circle</span>
                                                 Pickup Otomatis / Manual
                                             </div>
+                                        <?php elseif ($detail_is_locked): ?>
+                                            <div class="p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-medium">
+                                                Pesanan tahun <?= htmlspecialchars($detail_order_year) ?> · hanya lihat. Proses pengiriman dinonaktifkan.
+                                            </div>
                                         <?php else: ?>
                                             <!-- External Courier View -->
                                             <p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
@@ -513,7 +578,7 @@ $orders_result = $conn->query($orders_query);
                                                         <span class="material-icons-round text-lg">print</span>
                                                         Cetak Label
                                                     </a>
-                                                <?php else: ?>
+                                                <?php elseif (!$detail_is_locked): ?>
                                                     <!-- Missing Label Button -->
                                                     <form method="post" action="../api/refetch_label.php" target="_blank" class="w-full">
                                                         <input type="hidden" name="id" value="<?php echo (int) $order_data['id']; ?>">
@@ -541,6 +606,14 @@ $orders_result = $conn->query($orders_query);
                             <!-- Order Status Update -->
                             <div class="bg-surface-light dark:bg-surface-dark p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm h-full flex flex-col">
                                 <h3 class="font-bold text-slate-900 dark:text-white mb-4">Status Pesanan</h3>
+                                <?php if ($detail_is_locked): ?>
+                                    <div class="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-medium mb-3">
+                                        Tahun <?= htmlspecialchars($detail_order_year) ?> · hanya lihat
+                                    </div>
+                                    <div class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 text-sm text-slate-600 dark:text-slate-400">
+                                        <?= htmlspecialchars(ucfirst((string) $order_data['status'])) ?>
+                                    </div>
+                                <?php else: ?>
                                 <form method="POST">
                                     <input type="hidden" name="order_id" value="<?php echo $order_data['id']; ?>">
                                     <input type="hidden" name="update_status" value="1">
@@ -592,6 +665,7 @@ $orders_result = $conn->query($orders_query);
                                     </div>
                                     <button type="submit" class="w-full bg-primary text-white py-2 rounded-lg font-medium hover:bg-blue-600 transition-colors shadow-sm">Perbarui Status</button>
                                 </form>
+                                <?php endif; ?>
                             </div>
                         </div>
                         <!-- Order Items -->
@@ -696,17 +770,21 @@ $orders_result = $conn->query($orders_query);
                     </div>
                 <?php else: ?>
                     <?php
-                    // Fetch payment method statistics (excluding cancelled orders)
-                    $stats_query = "
+                    // Fetch payment method statistics (excluding cancelled orders) within active period
+                    $stmt_stats = $conn->prepare("
                         SELECT 
                             payment_method,
                             COUNT(*) as order_count,
                             SUM(total_amount) as total_rupiah
                         FROM orders 
                         WHERE status != 'cancelled'
+                          AND created_at >= ?
+                          AND created_at < ?
                         GROUP BY payment_method
-                    ";
-                    $stats_result = $conn->query($stats_query);
+                    ");
+                    $stmt_stats->bind_param("ss", $p_from, $p_to);
+                    $stmt_stats->execute();
+                    $stats_result = $stmt_stats->get_result();
 
                     $cash_count = 0;
                     $cash_total = 0;
@@ -726,6 +804,42 @@ $orders_result = $conn->query($orders_query);
                         }
                     }
                     ?>
+                    <?php if (isset($_GET['error']) && $_GET['error'] !== ''): ?>
+                        <div class="bg-white dark:bg-surface-dark border border-red-200 dark:border-red-800 rounded-lg p-4 flex items-start gap-3 shadow-sm">
+                            <span class="material-icons-round text-red-500">lock</span>
+                            <div>
+                                <h3 class="font-medium text-slate-900 dark:text-white">Akses Dibatasi</h3>
+                                <p class="text-sm text-slate-500 dark:text-slate-400"><?= htmlspecialchars((string) $_GET['error'], ENT_QUOTES, 'UTF-8') ?></p>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($outside_unfinished_count > 0 && !$show_outside_unfinished): ?>
+                        <div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                            <div class="flex items-center gap-3 text-amber-800 dark:text-amber-200">
+                                <span class="material-icons-round text-amber-500">notifications_active</span>
+                                <p class="text-sm font-medium">
+                                    <strong><?= $outside_unfinished_count ?> pesanan</strong> belum selesai di luar periode ini
+                                </p>
+                            </div>
+                            <a href="orders?outside_unfinished=1"
+                                class="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm">
+                                Lihat
+                            </a>
+                        </div>
+                    <?php elseif ($show_outside_unfinished): ?>
+                        <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                            <div class="flex items-center gap-3 text-blue-800 dark:text-blue-200">
+                                <span class="material-icons-round text-blue-500">filter_alt</span>
+                                <p class="text-sm font-medium">Menampilkan pesanan belum selesai di luar periode terpilih.</p>
+                            </div>
+                            <a href="orders"
+                                class="px-3.5 py-1.5 bg-white dark:bg-slate-800 border border-blue-200 dark:border-blue-700 text-blue-700 dark:text-blue-300 rounded-lg text-xs font-bold hover:bg-blue-100/50 transition-colors">
+                                Kembali ke Periode
+                            </a>
+                        </div>
+                    <?php endif; ?>
+
                     <!-- List View -->
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
@@ -882,13 +996,16 @@ $orders_result = $conn->query($orders_query);
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-                                        <?php while ($order = mysqli_fetch_assoc($orders_result)): ?>
+                                        <?php while ($order = mysqli_fetch_assoc($orders_result)):
+                                            $row_is_locked = order_is_locked((string) $order['created_at'], $order['status'] ?? null);
+                                            $row_order_year = date('Y', strtotime($order['created_at']));
+                                        ?>
                                             <tr class="group hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                                 <td class="px-6 py-4">
                                                     <div class="flex flex-col">
                                                         <span
-                                                            class="font-medium text-slate-900 dark:text-white">#<?php echo str_pad($order['id'], 5, '0', STR_PAD_LEFT); ?></span>
-                                                        <div class="mt-1 flex">
+                                                            class="font-medium text-slate-900 dark:text-white"><?php echo !empty($order['order_number']) ? htmlspecialchars($order['order_number']) : '#' . str_pad($order['id'], 5, '0', STR_PAD_LEFT); ?></span>
+                                                        <div class="mt-1 flex flex-wrap gap-1">
                                                             <?php if (in_array(strtolower($order['payment_method'] ?? ''), ['cod', 'cash', 'tunai'])): ?>
                                                                 <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/10 uppercase tracking-wider">
                                                                     Cash
@@ -896,6 +1013,12 @@ $orders_result = $conn->query($orders_query);
                                                             <?php else: ?>
                                                                 <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/10 uppercase tracking-wider">
                                                                     Transfer
+                                                                </span>
+                                                            <?php endif; ?>
+                                                            <?php if ($row_is_locked): ?>
+                                                                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border border-amber-300/60">
+                                                                    <span class="material-icons-round text-[11px]">lock</span>
+                                                                    Tahun <?= htmlspecialchars($row_order_year) ?> · hanya lihat
                                                                 </span>
                                                             <?php endif; ?>
                                                         </div>
@@ -970,12 +1093,14 @@ $orders_result = $conn->query($orders_query);
                                                             title="Cetak Nota 58mm">
                                                             <span class="material-icons-round text-lg">print</span>
                                                         </a>
-                                                        <button
-                                                            onclick="confirmDeleteOrder(<?php echo (int) $order['id']; ?>)"
-                                                            class="inline-flex items-center justify-center rounded-lg size-8 text-xs font-medium bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/30 transition-colors shadow-sm"
-                                                            title="Hapus Pesanan">
-                                                            <span class="material-icons-round text-lg">delete</span>
-                                                        </button>
+                                                        <?php if (!$row_is_locked): ?>
+                                                            <button
+                                                                onclick="confirmDeleteOrder(<?php echo (int) $order['id']; ?>)"
+                                                                class="inline-flex items-center justify-center rounded-lg size-8 text-xs font-medium bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/30 transition-colors shadow-sm"
+                                                                title="Hapus Pesanan">
+                                                                <span class="material-icons-round text-lg">delete</span>
+                                                            </button>
+                                                        <?php endif; ?>
                                                     </div>
                                                 </td>
                                             </tr>

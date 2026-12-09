@@ -317,7 +317,8 @@ function pos_commit(mysqli $conn, array $c): array
         $customer = pos_finalize_customer($conn, $c['customer']);
 
         // created_at NULL = waktu server (NOW()). Tanggal lampau hanya dari kanal manual.
-        $orderNumber = 'LB-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        // Nomor per tahun (LB-YYYY-NNNNN) di dalam transaksi ini; tahun mengikuti tanggal pesanan (termasuk backdate).
+        $orderNumber = next_order_number($conn, $c['created_at']);
         $status = 'completed';
         $stmt = $conn->prepare(
             "INSERT INTO orders (order_number, customer_id, customer_name, customer_phone, customer_address,
@@ -500,6 +501,10 @@ function pos_resolve_created_at(?string $raw): ?string
     $ts = $dt->getTimestamp();
     if ($ts > time()) {
         pos_fail_validation('transaction_time', 'Waktu transaksi tidak boleh di masa depan.');
+    }
+    // LAPAK-TB L-02: semua kanal — tidak boleh mencatat ke tahun lalu (pesanan tahun lalu terkunci/view-only).
+    if ((int) $dt->format('Y') < (int) date('Y')) {
+        pos_fail_validation('transaction_time', 'Tanggal transaksi tidak boleh berasal dari tahun lalu (' . $dt->format('Y') . '). Pesanan tahun lalu hanya bisa dilihat.');
     }
     if ($ts < time() - 30 * 86400) {
         pos_fail_validation('transaction_time', 'Transaksi hanya boleh dicatat maksimal 30 hari ke belakang.');

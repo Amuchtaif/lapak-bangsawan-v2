@@ -19,6 +19,9 @@ if (!$order_id) {
     exit;
 }
 
+// LAPAK-TB: pesanan tahun sebelumnya hanya bisa dilihat (403 JSON).
+order_assert_editable($conn, $order_id);
+
 // 1. Fetch Order Data
 $order_query = $conn->query("SELECT * FROM orders WHERE id = $order_id LIMIT 1");
 if ($order_query->num_rows === 0) {

@@ -2,12 +2,22 @@
 require("../auth_session.php");
 require_once dirname(dirname(__DIR__)) . "/config/init.php";
 
-$start_date = $_GET['start_date'] ?? date('Y-m-01');
-$end_date = $_GET['end_date'] ?? date('Y-m-t');
+$active_period = period_get();
+$period_rng = period_range($active_period);
+$default_start = $period_rng['from_date'];
+$default_end = date('Y-m-d', strtotime($period_rng['to_date'] . ' -1 day'));
+
+$start_date = $_GET['start_date'] ?? $default_start;
+$end_date = $_GET['end_date'] ?? $default_end;
 
 // Sanitize date inputs
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $start_date)) $start_date = date('Y-m-01');
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $end_date)) $end_date = date('Y-m-t');
+if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $start_date)) $start_date = $default_start;
+if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $end_date)) $end_date = $default_end;
+
+$dt_from = $start_date . ' 00:00:00';
+$dt_to = date('Y-m-d', strtotime($end_date . ' +1 day')) . ' 00:00:00';
+$exp_from = $start_date;
+$exp_to = date('Y-m-d', strtotime($end_date . ' +1 day'));
 
 // ============================================================
 // 1. Product Revenue (Omset Produk) — from order_items subtotal
@@ -17,8 +27,8 @@ $stmt = $conn->prepare("SELECT COALESCE(SUM(oi.subtotal), 0) as total
                          FROM order_items oi 
                          JOIN orders o ON oi.order_id = o.id 
                          WHERE o.status = 'completed' 
-                         AND DATE(o.created_at) BETWEEN ? AND ?");
-$stmt->bind_param("ss", $start_date, $end_date);
+                         AND o.created_at >= ? AND o.created_at < ?");
+$stmt->bind_param("ss", $dt_from, $dt_to);
 $stmt->execute();
 $product_revenue = $stmt->get_result()->fetch_assoc()['total'];
 
@@ -41,8 +51,8 @@ $stmt = $conn->prepare("SELECT COALESCE(SUM(
                             GROUP BY order_id
                          ) item_totals ON o.id = item_totals.order_id
                          WHERE o.status = 'completed' 
-                         AND DATE(o.created_at) BETWEEN ? AND ?");
-$stmt->bind_param("ss", $start_date, $end_date);
+                         AND o.created_at >= ? AND o.created_at < ?");
+$stmt->bind_param("ss", $dt_from, $dt_to);
 $stmt->execute();
 $shipping_income = $stmt->get_result()->fetch_assoc()['total'];
 
@@ -61,9 +71,9 @@ $stmt = $conn->prepare("
         GROUP BY order_id
     ) item_totals ON o.id = item_totals.order_id
     WHERE o.status = 'completed'
-    AND DATE(o.created_at) BETWEEN ? AND ?
+    AND o.created_at >= ? AND o.created_at < ?
 ");
-$stmt->bind_param("ss", $start_date, $end_date);
+$stmt->bind_param("ss", $dt_from, $dt_to);
 $stmt->execute();
 $discount_data = $stmt->get_result()->fetch_assoc();
 $manual_discount = $discount_data['manual_discount'];
@@ -77,8 +87,8 @@ $total_discount = $manual_discount + $system_discount;
 $stmt = $conn->prepare("SELECT COALESCE(SUM(total_amount), 0) as total 
                          FROM orders 
                          WHERE status = 'completed' 
-                         AND DATE(created_at) BETWEEN ? AND ?");
-$stmt->bind_param("ss", $start_date, $end_date);
+                         AND created_at >= ? AND created_at < ?");
+$stmt->bind_param("ss", $dt_from, $dt_to);
 $stmt->execute();
 $gross_revenue = $stmt->get_result()->fetch_assoc()['total'];
 
@@ -90,8 +100,8 @@ $stmt = $conn->prepare("SELECT COALESCE(SUM(oi.weight * COALESCE(NULLIF(oi.buy_p
                          LEFT JOIN products p ON oi.product_id = p.id 
                          JOIN orders o ON oi.order_id = o.id 
                          WHERE o.status = 'completed' 
-                         AND DATE(o.created_at) BETWEEN ? AND ?");
-$stmt->bind_param("ss", $start_date, $end_date);
+                         AND o.created_at >= ? AND o.created_at < ?");
+$stmt->bind_param("ss", $dt_from, $dt_to);
 $stmt->execute();
 $hpp = $stmt->get_result()->fetch_assoc()['total'];
 
@@ -104,8 +114,8 @@ $gross_profit = $product_revenue - $total_discount - $hpp;
 // 7. Operational Expenses
 $stmt = $conn->prepare("SELECT COALESCE(SUM(amount), 0) as total 
                          FROM operational_expenses 
-                         WHERE expense_date BETWEEN ? AND ?");
-$stmt->bind_param("ss", $start_date, $end_date);
+                         WHERE expense_date >= ? AND expense_date < ?");
+$stmt->bind_param("ss", $exp_from, $exp_to);
 $stmt->execute();
 $total_expenses = $stmt->get_result()->fetch_assoc()['total'];
 
@@ -115,10 +125,10 @@ $net_profit = $gross_profit + $shipping_income - $total_expenses;
 // 9. Operational Breakdown
 $stmt = $conn->prepare("SELECT category, SUM(amount) as total 
                          FROM operational_expenses 
-                         WHERE expense_date BETWEEN ? AND ? 
+                         WHERE expense_date >= ? AND expense_date < ? 
                          GROUP BY category 
                          ORDER BY total DESC");
-$stmt->bind_param("ss", $start_date, $end_date);
+$stmt->bind_param("ss", $exp_from, $exp_to);
 $stmt->execute();
 $breakdown_res = $stmt->get_result();
 
@@ -126,8 +136,8 @@ $breakdown_res = $stmt->get_result();
 $stmt = $conn->prepare("SELECT COUNT(*) as total 
                          FROM orders 
                          WHERE status = 'completed' 
-                         AND DATE(created_at) BETWEEN ? AND ?");
-$stmt->bind_param("ss", $start_date, $end_date);
+                         AND created_at >= ? AND created_at < ?");
+$stmt->bind_param("ss", $dt_from, $dt_to);
 $stmt->execute();
 $order_count = $stmt->get_result()->fetch_assoc()['total'];
 
@@ -138,11 +148,11 @@ $stmt = $conn->prepare("SELECT oi.product_name, SUM(oi.weight) as total_weight, 
                          LEFT JOIN products p ON oi.product_id = p.id
                          JOIN orders o ON oi.order_id = o.id
                          WHERE o.status = 'completed'
-                         AND DATE(o.created_at) BETWEEN ? AND ?
+                         AND o.created_at >= ? AND o.created_at < ?
                          GROUP BY oi.product_name
                          ORDER BY total_revenue DESC
                          LIMIT 10");
-$stmt->bind_param("ss", $start_date, $end_date);
+$stmt->bind_param("ss", $dt_from, $dt_to);
 $stmt->execute();
 $top_products_res = $stmt->get_result();
 ?>

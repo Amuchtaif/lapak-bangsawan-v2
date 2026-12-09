@@ -51,8 +51,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET' && !empty($_SESSION['manual_flash'])) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_transaction'])) {
+    $raw_tx_time = trim((string) ($_POST['transaction_time'] ?? ''));
+    $tx_ts = $raw_tx_time !== '' ? strtotime($raw_tx_time) : false;
     if (!csrf_valid(csrf_request_token())) {
         $error_msg = "Sesi formulir tidak valid. Muat ulang halaman lalu coba lagi.";
+    } elseif ($raw_tx_time !== '' && $tx_ts !== false && (int) date('Y', $tx_ts) < (int) date('Y')) {
+        $error_msg = "Tanggal transaksi manual tidak boleh berasal dari tahun lalu.";
     } else {
         $payment = (isset($_POST['payment_method']) && $_POST['payment_method'] === 'transfer') ? 'transfer' : 'cash';
         try {
@@ -400,6 +404,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                                 Waktu Transaksi
                             </h2>
                             <input type="datetime-local" id="transaction_time_input" name="transaction_time"
+                                min="<?= date('Y') ?>-01-01T00:00"
                                 class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 focus:ring-primary focus:border-primary text-sm transition-all text-slate-500">
                             <p class="text-[10px] text-slate-400 mt-2">Biarkan kosong untuk menggunakan waktu saat ini (Otomatis).</p>
                         </div>

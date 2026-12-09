@@ -55,6 +55,9 @@ try {
         throw new Exception('Alasan pembatalan wajib diisi.');
     }
 
+    // LAPAK-TB: pesanan tahun sebelumnya hanya bisa dilihat (403 JSON).
+    order_assert_editable($conn, $orderId);
+
     // 2. Database Lookup
     $stmt = $conn->prepare("SELECT id, status, biteship_order_id FROM orders WHERE id = ?");
     if (!$stmt) {

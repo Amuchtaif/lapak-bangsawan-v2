@@ -33,12 +33,18 @@ if ($order['status'] !== 'pending' || $order['payment_method'] !== 'transfer') {
 $error = '';
 $success = '';
 
+// LAPAK-TB: pesanan tahun sebelumnya hanya bisa dilihat — unggah bukti bayar ditolak.
+$order_locked = order_is_locked((string) $order['created_at'], (string) $order['status']);
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['payment_proof'])) {
 
     $file = $_FILES['payment_proof'];
 
     // Validation
-    if ($file['error'] !== UPLOAD_ERR_OK) {
+    if ($order_locked) {
+        http_response_code(403);
+        $error = "Pesanan tahun sebelumnya hanya bisa dilihat. Unggah bukti bayar tidak dapat dilakukan.";
+    } elseif ($file['error'] !== UPLOAD_ERR_OK) {
         $error = "Gagal mengupload file (Error Code: " . $file['error'] . ")";
     } else {
         $allowed = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];

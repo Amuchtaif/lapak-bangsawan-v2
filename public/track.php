@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' || ($order_number && $phone)) {
                     <div class="relative group">
                         <span
                             class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors">receipt</span>
-                        <input type="text" name="order_number" required placeholder="Contoh: LB-2026..."
+                        <input type="text" name="order_number" required placeholder="Contoh: LB-2027-00001"
                             value="<?= htmlspecialchars($order_number) ?>"
                             class="w-full pl-12 pr-4 py-3.5 rounded-xl border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 focus:ring-primary focus:border-primary transition-all font-mono font-bold uppercase">
                     </div>
