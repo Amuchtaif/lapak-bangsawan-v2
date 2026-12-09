@@ -42,7 +42,7 @@
     products: [], rules: [], csrf: '', byId: new Map(), loadFailed: !boot.catalog,
     customers: boot.customers || [],
     cart: newCart(),
-    query: '', category: null, hi: 0, view: [],
+    query: '', category: null, hi: 0, view: [], scanBuf: '', scanAt: 0,
     online: navigator.onLine !== false,
     serverFlags: new Map(), recent: null,
     saving: false, success: null, restored: null, sheetOpen: false, discOpen: false,
@@ -151,28 +151,29 @@
       o.html.replace('__ID__', id) + '</div>';
     var entry = {
       el: ov, dlg: ov.firstChild, opener: document.activeElement, closable: o.closable !== false,
-      onClose: o.onClose, onEnter: o.onEnter, locked: function () { return false; }, focusSearch: !!o.focusSearch
+      onClose: o.onClose, onEnter: o.onEnter, locked: function () { return false; }
     };
     ov.addEventListener('mousedown', function (e) { if (e.target === ov && entry.closable && !entry.locked()) closeModal(entry); });
     root.appendChild(ov);
     S.modals.push(entry);
     $('#app').inert = true;
     $('#toast-root').innerHTML = ''; clearTimeout(S.toastTimer);
+    // Fokus awal hanya ke elemen non-editable (tombol/dialog); field ketik aktif hanya bila diketuk (keyboard sistem tablet).
     var first = o.focus ? entry.dlg.querySelector(o.focus) : null;
+    if (first && isEditable(first)) first = null;
     (first || entry.dlg).focus();
     return entry;
   }
-  function closeModal(entry, opts) {
+  function closeModal(entry) {
     var i = S.modals.indexOf(entry); if (i < 0) return;
     S.modals.splice(i, 1);
     entry.el.remove();
     if (entry.onClose) entry.onClose();
     if (!S.modals.length) {
       $('#app').inert = false;
+      // Jangan pernah memfokuskan kolom cari otomatis (keyboard sistem tablet akan muncul).
       if (S.success) { var b = $('#btn-print'); if (b) b.focus(); }
-      else if ((opts && opts.focusSearch) || entry.focusSearch) focusSearch();
-      else if (entry.opener && document.contains(entry.opener) && entry.opener.focus) entry.opener.focus();
-      else focusSearch();
+      else if (entry.opener && entry.opener !== document.body && document.contains(entry.opener) && entry.opener.focus && !isEditable(entry.opener)) entry.opener.focus();
     } else {
       S.modals[S.modals.length - 1].dlg.focus();
     }
@@ -185,10 +186,16 @@
     if (e.shiftKey && (document.activeElement === first || document.activeElement === dlg)) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
+  // Hanya dipanggil dari shortcut eksplisit (F2 atau "/"); tidak pernah otomatis.
   function focusSearch(select) {
     if (S.modals.length || S.success || S.sheetOpen) return;
     var q = $('#q'); if (!q) return;
     q.focus(); if (select) q.select();
+  }
+  function isEditable(el) {
+    if (!el || el.nodeType !== 1) return false;
+    var t = (el.tagName || '').toLowerCase();
+    return t === 'input' || t === 'textarea' || t === 'select' || el.isContentEditable === true;
   }
 
   // ---------- render: produk ----------
@@ -393,7 +400,7 @@
         ? '<button type="button" class="btn btn-lg btn-danger-outline" data-w="del">Hapus item</button><button type="button" class="btn btn-primary btn-lg" data-w="ok" id="w-ok">Simpan perubahan</button>'
         : '<button type="button" class="btn btn-lg" data-w="close">Batal <kbd class="kbd-dark kbd-hint">Esc</kbd></button><button type="button" class="btn btn-primary btn-lg" data-w="ok" id="w-ok">Tambah <kbd class="kbd-hint">Enter</kbd></button>') +
       '</div></div>';
-    var entry = openModal({ html: html, focusSearch: true });
+    var entry = openModal({ html: html });
     // Kolom jumlah hanya tampilan (bukan input): keyboard sistem tidak pernah muncul; nilai berubah lewat numpad dialog.
     var dlg = entry.dlg, input = $('#w-in', dlg);
 
@@ -419,7 +426,7 @@
       if (!(v > 0) || v > remaining() + 1e-9) return;
       v = pcs ? Math.floor(v) : round1(v);
       if (!v) return;
-      closeModal(entry, { focusSearch: true });
+      closeModal(entry);
       addToCart(p, v, mode);
       toast((mode === 'edit' ? 'Diperbarui: ' : 'Ditambahkan: ') + p.name + ' ' + qtyText(p, v));
     }
@@ -428,7 +435,7 @@
       var w = b.dataset.w;
       if (w === 'close') closeModal(entry);
       else if (w === 'ok') submit();
-      else if (w === 'del') { closeModal(entry, { focusSearch: true }); removeItem(p.id); }
+      else if (w === 'del') { closeModal(entry); removeItem(p.id); }
       else if (w === 'quick') { text = String(b.dataset.v); update(); dlg.focus(); }
       else if (w === 'key') { text = sanitizeQty(text + b.dataset.k, pcs); update(); dlg.focus(); }
       else if (w === 'bs') { text = text.slice(0, -1); update(); dlg.focus(); }
@@ -468,7 +475,7 @@
       '<div class="alert" id="p-alert" role="alert" hidden></div>' +
       '<div class="actions"><button type="button" class="btn btn-lg" data-p="close" id="p-cancel">Batal <kbd class="kbd-dark kbd-hint">Esc</kbd></button>' +
       '<button type="button" class="btn btn-primary btn-lg" data-p="save" id="p-save">Simpan <kbd class="kbd-hint">F9</kbd></button></div></div>';
-    var entry = openModal({ html: html, cls: 'w-pay', focusSearch: true });
+    var entry = openModal({ html: html, cls: 'w-pay' });
     var dlg = entry.dlg, input = $('#p-in', dlg);
     entry.locked = function () { return busy; };
 
@@ -516,10 +523,10 @@
       busy = false;
       if (!res) { retry = true; showAlert('Tidak ada respons dari server. Transaksi mungkin sudah tersimpan atau belum. “Coba lagi” aman: server mengenali transaksi yang sama.'); update(); return; }
       var err = json && json.error ? json.error : null, code = err ? err.code : '';
-      if (res.ok && json && json.ok) { closeModal(entry, { focusSearch: false }); onSuccess(json.data, method); return; }
-      if (res.status === 401) { closeModal(entry, { focusSearch: false }); openSessionExpired(); return; }
-      if (res.status === 403 && code === 'CSRF') { closeModal(entry, { focusSearch: false }); openCsrf(); return; }
-      if (res.status === 409 && code === 'STOCK_INSUFFICIENT') { closeModal(entry, { focusSearch: true }); onStockShort(err.details || []); return; }
+      if (res.ok && json && json.ok) { closeModal(entry); onSuccess(json.data, method); return; }
+      if (res.status === 401) { closeModal(entry); openSessionExpired(); return; }
+      if (res.status === 403 && code === 'CSRF') { closeModal(entry); openCsrf(); return; }
+      if (res.status === 409 && code === 'STOCK_INSUFFICIENT') { closeModal(entry); onStockShort(err.details || []); return; }
       if (res.status === 422) {
         var d = (err && err.details && err.details[0]) || {};
         if (d.field === 'amount_received') { var fe = $('#p-field-err', dlg); fe.hidden = false; fe.textContent = (err && err.message) || 'Uang diterima tidak valid.'; update(); }
@@ -638,7 +645,7 @@
     });
     e.dlg.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-c]'); if (!b) return;
-      closeModal(e, { focusSearch: b.dataset.c === 'ok' && okLabel !== 'Keluar' });
+      closeModal(e);
       if (b.dataset.c === 'ok') onOk();
     });
   }
@@ -654,7 +661,7 @@
   }
   function openCustomers() {
     var e = openModal({
-      cls: 'w-sm', focus: '#c-q',
+      cls: 'w-sm',
       html: '<div class="dlg"><div class="dlg-title"><h3 id="__ID__">Pelanggan</h3><button type="button" class="icon-btn" data-c="no" aria-label="Tutup">' + icon('i-close') + '</button></div>' +
         '<div class="search" style="border-color:var(--border-2)">' + icon('i-search', 'muted') + '<label class="sr-only" for="c-q">Cari pelanggan</label><input id="c-q" type="search" autocomplete="off" placeholder="Cari nama atau nomor HP"></div>' +
         '<div class="cust-list" id="c-list"></div></div>'
@@ -725,13 +732,13 @@
     var menu2 = $('#cart-menu'); if (a !== 'cart-menu' && menu2 && !menu2.hidden) { menu2.hidden = true; $('#cart-menu-btn').setAttribute('aria-expanded', 'false'); }
     switch (a) {
       case 'card': pickProduct(S.byId.get(id)); break;
-      case 'cat': S.category = t.dataset.cat || null; S.hi = 0; renderChips(); renderProducts(); focusSearch(); break;
-      case 'clear-search': $('#q').value = ''; applyQuery(); focusSearch(); break;
+      case 'cat': S.category = t.dataset.cat || null; S.hi = 0; renderChips(); renderProducts(); break;
+      case 'clear-search': $('#q').value = ''; applyQuery(); break;
       case 'edit': { var p = S.byId.get(id); if (p) openWeight(p, 'edit'); break; }
-      case 'del': removeItem(id); focusSearch(); break;
+      case 'del': removeItem(id); break;
       case 'pay': openPay(); break;
       case 'open-cart': openSheet(true); break;
-      case 'close-cart': if (S.success) break; openSheet(false); focusSearch(); break;
+      case 'close-cart': if (S.success) break; openSheet(false); break;
       case 'customers': openCustomers(); break;
       case 'cart-menu': { var m = $('#cart-menu'); m.hidden = !m.hidden; t.setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) m.querySelector('button').focus(); break; }
       case 'clear-cart': confirmDialog('Kosongkan keranjang?', 'Semua item di keranjang akan dihapus.', 'Kosongkan', clearCart); break;
@@ -745,7 +752,7 @@
         else location.href = BASE + 'admin/logout';
         break;
       case 'print': if (S.success) window.open(BASE + 'admin/print_nota?id=' + encodeURIComponent(S.success.order_id) + '&size=' + receiptSize() + '&auto_print=1', '_blank'); break;
-      case 'new-tx': S.success = null; renderSuccess(); openSheet(false); renderAll(); focusSearch(); break;
+      case 'new-tx': S.success = null; renderSuccess(); openSheet(false); renderAll(); break;
       case 'reload': location.reload(); break;
     }
   });
@@ -779,12 +786,15 @@
   disc.addEventListener('blur', function () { $('#disc-err').hidden = true; renderCart(); });
 
   document.addEventListener('keydown', function (e) {
+    if (e.isComposing || e.keyCode === 229) return; // IME sedang menyusun teks: jangan diproses sebagai shortcut/scan
     var tm = topModal(), tag = (e.target.tagName || '').toLowerCase(), inField = tag === 'input' || tag === 'textarea';
     if (e.key === 'Tab' && tm) { trapTab(e, tm.dlg); return; }
     if (e.key === 'Escape') {
       if (tm) { if (tm.closable && !tm.locked()) { e.preventDefault(); closeModal(tm); } else e.preventDefault(); return; }
-      if (S.sheetOpen && !S.success) { openSheet(false); focusSearch(); return; }
+      if (S.sheetOpen && !S.success) { openSheet(false); return; }
       var menu = $('#cart-menu'); if (menu && !menu.hidden) { menu.hidden = true; $('#cart-menu-btn').setAttribute('aria-expanded', 'false'); return; }
+      // Esc tanpa fokus di field dan tanpa dialog: kosongkan pencarian (seperti tombol X), walau buffer scan sudah kosong.
+      if (!S.success && !isEditable(e.target) && (S.scanBuf !== '' || q.value || S.query)) { e.preventDefault(); S.scanBuf = ''; q.value = ''; applyQuery(); }
       return;
     }
     if (tm) {
@@ -796,6 +806,21 @@
       if (e.key === 'Enter' && tag !== 'button' && !inField) { e.preventDefault(); $('#btn-print').click(); }
       else if ((e.key === 'n' || e.key === 'N') && !inField && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); $('[data-act="new-tx"]').click(); }
       return;
+    }
+    // Scanner barcode (HID keyboard wedge) tanpa fokus di #q: karakter cepat + Enter. Nilai dimasukkan ke #q
+    // tanpa memanggil focus() agar keyboard sistem tidak muncul.
+    if (!isEditable(e.target)) {
+      // Buffer di-reset bila jeda antar karakter >2 dtk: disengaja, untuk memisahkan satu scan dari scan/ketikan berikutnya.
+      var scanning = S.scanBuf !== '' && Date.now() - S.scanAt < 2000;
+      var printable = e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey;
+      var fill = function () { S.scanAt = Date.now(); q.value = S.scanBuf; q.dispatchEvent(new Event('input')); };
+      if (e.key === 'Enter' && scanning) { e.preventDefault(); S.scanBuf = ''; onSearchEnter(); return; }
+      if (e.key === 'Backspace' && scanning) { e.preventDefault(); S.scanBuf = S.scanBuf.slice(0, -1); fill(); return; }
+      if (printable && (scanning || (e.key !== '/' && e.key !== '?' && e.key !== ' '))) {
+        e.preventDefault();
+        if (S.sheetOpen) openSheet(false);
+        S.scanBuf = (scanning ? S.scanBuf : '') + e.key; fill(); return;
+      }
     }
     if (e.key === 'F2' || (e.key === '/' && !inField)) { e.preventDefault(); openSheet(false); focusSearch(true); }
     else if (e.key === 'F8') { e.preventDefault(); openPay(); }
@@ -809,5 +834,4 @@
   indexProducts();
   restore();
   renderAll();
-  focusSearch();
 })();
