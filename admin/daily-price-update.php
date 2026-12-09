@@ -3,6 +3,14 @@ require("auth_session.php");
 require_once dirname(__DIR__) . "/config/init.php";
 require(ROOT_PATH . "includes/admin/notification_logic.php");
 
+// CSRF: tolak POST tanpa token yang valid (tanpa memproses data).
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
+    $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+    $_SESSION['status_type'] = "error";
+    header("Location: daily-price-update");
+    exit();
+}
+
 // Handle POST: Bulk Price Update
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_all_prices'])) {
     $items = isset($_POST['items']) && is_array($_POST['items']) ? $_POST['items'] : [];
@@ -402,6 +410,7 @@ if (isset($_SESSION['latest_batch_id'])) {
 
                 <!-- Main Form for Bulk Update -->
                 <form id="bulk-price-form" method="POST" action="">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                     <input type="hidden" name="save_all_prices" value="1">
 
                     <div class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">

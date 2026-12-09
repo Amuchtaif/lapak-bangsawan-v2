@@ -1,15 +1,18 @@
 <?php
 require_once dirname(__DIR__) . "/config/init.php";
 require_once dirname(__DIR__) . "/helpers/BiteshipService.php";
+require_once dirname(__DIR__) . "/helpers/api_guard.php";
+api_require_login();
+
+// Mengubah data (menyimpan biteship_order_id): hanya POST + CSRF.
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    api_error(405, 'METHOD_NOT_ALLOWED', 'Gunakan metode POST.');
+}
+api_require_csrf();
 
 header('Content-Type: application/json');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-    // Also allow POST if needed, but GET is fine for sync usually. Let's strictly follow request which implies GET or simple call.
-    // The user said "panggil api/sync_biteship_id.php" which usually implies XHR. I'll support GET/POST.
-}
-
-$orderId = isset($_REQUEST['order_id']) ? intval($_REQUEST['order_id']) : 0;
+$orderId = isset($_POST['order_id']) ? intval($_POST['order_id']) : 0;
 
 if (!$orderId) {
     echo json_encode(['success' => false, 'message' => 'Missing Order ID']);

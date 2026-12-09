@@ -9,7 +9,10 @@ $error_msg = '';
 // Fetch current setting
 $settings = ShippingHelper::getLocalShippingSettings($conn);
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_settings'])) {
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_settings']) && !csrf_valid(csrf_request_token())) {
+    // CSRF: tolak tanpa memproses data.
+    $error_msg = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+} elseif ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_settings'])) {
     $max_distance = filter_var($_POST['max_distance_local'], FILTER_VALIDATE_FLOAT);
     $price_per_km = filter_var($_POST['price_per_km_local'], FILTER_VALIDATE_FLOAT);
     $free_distance = filter_var($_POST['free_distance_local'], FILTER_VALIDATE_FLOAT);
@@ -113,6 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_settings'])) {
                     </div>
 
                     <form action="" method="POST" class="space-y-6">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">

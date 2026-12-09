@@ -30,16 +30,28 @@ if (session_status() === PHP_SESSION_NONE) {
     ini_set('session.gc_maxlifetime', $session_lifetime);
     ini_set('session.cookie_lifetime', $session_lifetime);
     
-    // Ensure the session cookie exists for the whole domain
-    session_set_cookie_params($session_lifetime, '/');
-    
+    // Cookie session: HttpOnly, SameSite=Lax; Secure hanya jika koneksi HTTPS.
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443);
+    session_set_cookie_params([
+        'lifetime' => $session_lifetime,
+        'path' => '/',
+        'secure' => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    ini_set('session.use_strict_mode', '1');
+
     session_start();
 }
 
 // 4. Database Connection
+// Error mysqli selalu dilempar sebagai exception (sama dengan default PHP 8.1+; dieksplisit agar tidak bergantung pada default).
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 require_once ROOT_PATH . 'config/database.php';
 require_once ROOT_PATH . 'helpers/AppHelper.php'; // Load Settings Helper
 require_once ROOT_PATH . 'includes/cart_helper.php';
+require_once ROOT_PATH . 'helpers/csrf.php';
 // Note: database.php creates $conn. It is now available globally if we include init.php.
 
 // 5. Error Reporting (Optional but good for dev)

@@ -4,24 +4,48 @@ require_once dirname(__DIR__) . "/config/init.php";
 
 // Update Status
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
-    $order_id = intval($_POST['order_id']);
-    $status = mysqli_real_escape_string($conn, $_POST['status']);
-    if ($conn->query("UPDATE orders SET status='$status' WHERE id=$order_id")) {
-        log_activity("UPDATE_ORDER_STATUS", "Memperbarui status pesanan #$order_id menjadi " . ucfirst($status));
-        $_SESSION['status_msg'] = "Order status updated successfully to " . ucfirst($status) . ".";
-        $_SESSION['status_type'] = "success";
-    } else {
-        $_SESSION['status_msg'] = "Failed to update order status.";
+    $order_id = intval($_POST['order_id'] ?? 0);
+    // Status hanya boleh nilai enum orders.status; selain itu ditolak tanpa update.
+    $allowed_statuses = ['pending', 'confirmed', 'ready_to_ship', 'shipped', 'delivered', 'completed', 'cancelled'];
+    $status = $_POST['status'] ?? '';
+    if (!csrf_valid(csrf_request_token())) {
+        $_SESSION['status_msg'] = "Sesi formulir tidak valid. Muat ulang halaman lalu coba lagi.";
         $_SESSION['status_type'] = "error";
+    } elseif (!in_array($status, $allowed_statuses, true)) {
+        $_SESSION['status_msg'] = "Status pesanan tidak valid.";
+        $_SESSION['status_type'] = "error";
+    } else {
+        $stmt = $conn->prepare("UPDATE orders SET status = ? WHERE id = ?");
+        $stmt->bind_param("si", $status, $order_id);
+        if ($stmt->execute()) {
+            log_activity("UPDATE_ORDER_STATUS", "Memperbarui status pesanan #$order_id menjadi " . ucfirst($status));
+            $_SESSION['status_msg'] = "Order status updated successfully to " . ucfirst($status) . ".";
+            $_SESSION['status_type'] = "success";
+        } else {
+            $_SESSION['status_msg'] = "Failed to update order status.";
+            $_SESSION['status_type'] = "error";
+        }
     }
     header("Location: orders?action=view&id=$order_id");
     exit();
 }
 
 // Delete Order
-// Delete Order
-if (isset($_GET['action']) && $_GET['action'] == 'delete' && isset($_GET['id'])) {
-    $order_id = intval($_GET['id']);
+// Delete Order: hanya lewat POST + CSRF. Permintaan GET untuk hapus ditolak.
+if (isset($_GET['action']) && $_GET['action'] == 'delete') {
+    $_SESSION['status_msg'] = "Permintaan hapus tidak valid.";
+    $_SESSION['status_type'] = "error";
+    header("Location: orders");
+    exit();
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_order'])) {
+    if (!csrf_valid(csrf_request_token())) {
+        $_SESSION['status_msg'] = "Sesi formulir tidak valid. Muat ulang halaman lalu coba lagi.";
+        $_SESSION['status_type'] = "error";
+        header("Location: orders");
+        exit();
+    }
+    $order_id = intval($_POST['order_id'] ?? 0);
     // First delete order items
     $conn->query("DELETE FROM order_items WHERE order_id=$order_id");
     // Then delete order
@@ -83,6 +107,7 @@ $orders_result = $conn->query($orders_query);
 <head>
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <meta name="csrf-token" content="<?= htmlspecialchars(csrf_token()) ?>" />
     <title>Order Management - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png" type="image/x-icon">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
@@ -167,7 +192,7 @@ $orders_result = $conn->query($orders_query);
                                     <h3 class="font-medium text-slate-900 dark:text-white">
                                         <?php echo $_SESSION['status_type'] == 'success' ? 'Berhasil' : 'Gagal'; ?>
                                     </h3>
-                                    <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $_SESSION['status_msg']; ?>
+                                    <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo htmlspecialchars((string) $_SESSION['status_msg'], ENT_QUOTES, 'UTF-8'); ?>
                                     </p>
                                 </div>
                             </div>
@@ -215,7 +240,7 @@ $orders_result = $conn->query($orders_query);
                                     </button>
                                 <?php endif; ?>
 
-                                <button onclick="confirmDelete('orders?action=delete&id=<?php echo $order_data['id']; ?>')"
+                                <button onclick="confirmDeleteOrder(<?php echo (int) $order_data['id']; ?>)"
                                     class="px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-sm font-bold transition-colors flex items-center gap-2">
                                     <span class="material-icons-round text-sm">delete</span> Hapus
                                 </button>
@@ -490,12 +515,15 @@ $orders_result = $conn->query($orders_query);
                                                     </a>
                                                 <?php else: ?>
                                                     <!-- Missing Label Button -->
-                                                    <a href="../api/refetch_label.php?id=<?php echo $order_data['id']; ?>"
-                                                        target="_blank"
-                                                        class="w-full bg-yellow-100 hover:bg-yellow-200 text-yellow-800 font-bold py-2 px-4 rounded-lg flex items-center justify-center gap-2 transition-colors border border-yellow-200">
-                                                        <span class="material-icons-round text-lg">sync</span>
-                                                        Ambil Label
-                                                    </a>
+                                                    <form method="post" action="../api/refetch_label.php" target="_blank" class="w-full">
+                                                        <input type="hidden" name="id" value="<?php echo (int) $order_data['id']; ?>">
+                                                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token()); ?>">
+                                                        <button type="submit"
+                                                            class="w-full bg-yellow-100 hover:bg-yellow-200 text-yellow-800 font-bold py-2 px-4 rounded-lg flex items-center justify-center gap-2 transition-colors border border-yellow-200">
+                                                            <span class="material-icons-round text-lg">sync</span>
+                                                            Ambil Label
+                                                        </button>
+                                                    </form>
                                                 <?php endif; ?>
 
                                                 <a href="https://cekresi.com/?noresi=<?php echo $order_data['tracking_id']; ?>"
@@ -516,6 +544,7 @@ $orders_result = $conn->query($orders_query);
                                 <form method="POST">
                                     <input type="hidden" name="order_id" value="<?php echo $order_data['id']; ?>">
                                     <input type="hidden" name="update_status" value="1">
+                                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                                     <div class="custom-select-wrapper relative mb-4">
                                         <select name="status" class="hidden">
                                             <option value="pending" <?php echo $order_data['status'] == 'pending' ? 'selected' : ''; ?>>Pending</option>
@@ -725,7 +754,7 @@ $orders_result = $conn->query($orders_query);
                                     <?php echo $_SESSION['status_type'] == 'success' ? 'Berhasil' : 'Gagal'; ?>
                                 </h3>
                                 <p class="text-sm text-slate-500 dark:text-slate-400">
-                                    <?php echo $_SESSION['status_msg']; ?>
+                                    <?php echo htmlspecialchars((string) $_SESSION['status_msg'], ENT_QUOTES, 'UTF-8'); ?>
                                 </p>
                             </div>
                         </div>
@@ -942,7 +971,7 @@ $orders_result = $conn->query($orders_query);
                                                             <span class="material-icons-round text-lg">print</span>
                                                         </a>
                                                         <button
-                                                            onclick="confirmDelete('orders?action=delete&id=<?php echo $order['id']; ?>')"
+                                                            onclick="confirmDeleteOrder(<?php echo (int) $order['id']; ?>)"
                                                             class="inline-flex items-center justify-center rounded-lg size-8 text-xs font-medium bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/30 transition-colors shadow-sm"
                                                             title="Hapus Pesanan">
                                                             <span class="material-icons-round text-lg">delete</span>
@@ -1163,6 +1192,7 @@ $orders_result = $conn->query($orders_query);
 
             fetch('shipping_api/process_shipping.php', {
                 method: 'POST',
+                headers: { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
                 body: formData
             })
                 .then(res => res.json())
@@ -1245,6 +1275,7 @@ $orders_result = $conn->query($orders_query);
 
             fetch('../api/cancel_order.php', {
                 method: 'POST',
+                headers: { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
                 body: formData
             })
                 .then(res => res.json())
@@ -1295,6 +1326,35 @@ $orders_result = $conn->query($orders_query);
             });
         }
 
+        // Hapus pesanan: buka modal konfirmasi yang sudah ada, lalu kirim POST + CSRF (bukan GET).
+        function confirmDeleteOrder(orderId) {
+            confirmDelete('#');
+            document.getElementById('confirmDeleteBtn').onclick = function (e) {
+                e.preventDefault();
+                submitDeleteOrder(orderId);
+            };
+        }
+
+        function submitDeleteOrder(orderId) {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = 'orders';
+            const fields = {
+                delete_order: '1',
+                order_id: String(orderId),
+                csrf_token: document.querySelector('meta[name="csrf-token"]').content
+            };
+            Object.keys(fields).forEach(function (name) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                input.value = fields[name];
+                form.appendChild(input);
+            });
+            document.body.appendChild(form);
+            form.submit();
+        }
+
         function performSyncRequest(orderId) {
             Swal.fire({
                 title: 'Sedang Sinkronisasi...',
@@ -1305,7 +1365,14 @@ $orders_result = $conn->query($orders_query);
                 }
             });
 
-            fetch('../api/sync_biteship_id.php?order_id=' + orderId)
+            fetch('../api/sync_biteship_id.php', {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content,
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: 'order_id=' + encodeURIComponent(orderId)
+            })
                 .then(res => res.json())
                 .then(data => {
                     if (data.success) {

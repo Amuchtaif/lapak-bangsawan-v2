@@ -3,8 +3,22 @@ require("auth_session.php");
 require_once dirname(__DIR__) . "/config/init.php";
 
 // Delete
-if (isset($_GET['action']) && $_GET['action'] == 'delete' && isset($_GET['id'])) {
-    $id = intval($_GET['id']);
+// Hapus hanya lewat POST + token CSRF; GET tidak melakukan apa pun.
+if (isset($_GET['action']) && $_GET['action'] == 'delete') {
+    $_SESSION['status_msg'] = "Aksi hapus harus lewat form (POST).";
+    $_SESSION['status_type'] = "error";
+    header("Location: " . "messages");
+    exit();
+}
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
+    if (!csrf_valid(csrf_request_token())) {
+        $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+        $_SESSION['status_type'] = "error";
+        header("Location: " . "messages");
+        exit();
+    }
+    $id = intval($_POST['delete_id']);
     if ($conn->query("DELETE FROM messages WHERE id=$id")) {
         $_SESSION['status_msg'] = "Pesan berhasil dihapus.";
         $_SESSION['status_type'] = "success";
@@ -157,7 +171,7 @@ $result = $conn->query("SELECT * FROM messages ORDER BY created_at DESC LIMIT $s
                                                 <?php echo date('d M Y H:i', strtotime($row['created_at'])); ?>
                                             </td>
                                             <td class="px-6 py-4 text-right">
-                                                <button onclick="openDeleteModal(<?php echo $row['id']; ?>)"
+                                                <button onclick="confirmDeleteMessage(<?php echo $row['id']; ?>)"
                                                     class="inline-flex items-center justify-center p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                                                     title="Hapus Pesan">
                                                     <span class="material-icons-round text-lg">delete</span>
@@ -248,76 +262,20 @@ $result = $conn->query("SELECT * FROM messages ORDER BY created_at DESC LIMIT $s
         </div>
 
         <!-- Delete Confirmation Modal -->
-        <div id="deleteModal" class="fixed inset-0 z-50 hidden" aria-labelledby="modal-title" role="dialog"
-            aria-modal="true">
-            <!-- Backdrop -->
-            <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0"
-                id="deleteModalBackdrop"></div>
-
-            <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
-                <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-                    <!-- Modal Panel -->
-                    <div class="relative transform overflow-hidden rounded-2xl bg-white dark:bg-card-dark text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                        id="deleteModalPanel">
-                        <div class="bg-white dark:bg-card-dark px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
-                            <div class="sm:flex sm:items-start">
-                                <div
-                                    class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                                    <span class="material-icons-round text-red-600 text-xl">warning</span>
-                                </div>
-                                <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                                    <h3 class="text-base font-semibold leading-6 text-slate-900 dark:text-white"
-                                        id="modal-title">Hapus Pesan</h3>
-                                    <div class="mt-2">
-                                        <p class="text-sm text-slate-500 dark:text-slate-400">Apakah Anda yakin ingin
-                                            menghapus pesan ini? Tindakan ini tidak dapat dibatalkan.</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="bg-slate-50 dark:bg-slate-800/50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
-                            <a id="confirmDeleteBtn" href="#"
-                                class="inline-flex w-full justify-center rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:ml-3 sm:w-auto transition-all">Hapus</a>
-                            <button type="button" onclick="closeDeleteModal()"
-                                class="mt-3 inline-flex w-full justify-center rounded-lg bg-white dark:bg-slate-700 px-3 py-2 text-sm font-semibold text-slate-900 dark:text-white shadow-sm ring-1 ring-inset ring-slate-300 dark:ring-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600 sm:mt-0 sm:w-auto transition-all">Batal</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
+        <form method="POST" id="delete-form" class="hidden">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+            <input type="hidden" name="delete_id" id="delete-id-input" value="">
+        </form>
         <script>
-            const modal = document.getElementById('deleteModal');
-            const backdrop = document.getElementById('deleteModalBackdrop');
-            const panel = document.getElementById('deleteModalPanel');
-            const confirmBtn = document.getElementById('confirmDeleteBtn');
-
-            function openDeleteModal(id) {
-                confirmBtn.href = '?action=delete&id=' + id;
-                modal.classList.remove('hidden');
-                // Slight delay to allow display:block to apply before transitioning opacity
-                setTimeout(() => {
-                    backdrop.classList.remove('opacity-0');
-                    panel.classList.remove('opacity-0', 'translate-y-4', 'sm:translate-y-0', 'sm:scale-95');
-                    panel.classList.add('opacity-100', 'translate-y-0', 'sm:scale-100');
-                }, 10);
+            // Hapus pesan lewat POST (form tersembunyi + token CSRF); memakai modal konfirmasi bersama dari footer.
+            function confirmDeleteMessage(id) {
+                document.getElementById('delete-id-input').value = id;
+                confirmDelete('#');
+                document.getElementById('confirmDeleteBtn').onclick = function (e) {
+                    e.preventDefault();
+                    document.getElementById('delete-form').submit();
+                };
             }
-
-            function closeDeleteModal() {
-                backdrop.classList.add('opacity-0');
-                panel.classList.remove('opacity-100', 'translate-y-0', 'sm:scale-100');
-                panel.classList.add('opacity-0', 'translate-y-4', 'sm:translate-y-0', 'sm:scale-95');
-                setTimeout(() => {
-                    modal.classList.add('hidden');
-                }, 300); // Match transition duration
-            }
-
-            // Close on backdrop click
-            modal.addEventListener('click', (e) => {
-                if (e.target.closest('#deleteModalPanel') === null) {
-                    closeDeleteModal();
-                }
-            });
         </script>
 
 </html>

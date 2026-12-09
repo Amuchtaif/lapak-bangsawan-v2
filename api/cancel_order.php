@@ -8,6 +8,11 @@ ob_start();
 
 require_once dirname(__DIR__) . "/config/init.php";
 require_once dirname(__DIR__) . "/helpers/BiteshipService.php";
+require_once dirname(__DIR__) . "/helpers/api_guard.php";
+api_require_login();
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    api_require_csrf();
+}
 
 // RE-DISABLE errors because init.php might have turned them on
 ini_set('display_errors', 0);

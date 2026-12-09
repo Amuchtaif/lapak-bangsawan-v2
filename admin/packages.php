@@ -1,6 +1,7 @@
 <?php
 require("auth_session.php");
 require_once dirname(__DIR__) . "/config/init.php";
+require_once ROOT_PATH . "helpers/short_code.php";
 require(ROOT_PATH . "includes/admin/notification_logic.php");
 
 // Preserve filters
@@ -15,8 +16,22 @@ $query_string = !empty($filter_params) ? http_build_query($filter_params) : '';
 $filtered_redirect = "packages.php" . ($query_string ? '?' . $query_string : '');
 
 // Delete package
-if (isset($_GET['action']) && $_GET['action'] == 'delete' && isset($_GET['id'])) {
-    $id = intval($_GET['id']);
+// Hapus hanya lewat POST + token CSRF; GET tidak melakukan apa pun.
+if (isset($_GET['action']) && $_GET['action'] == 'delete') {
+    $_SESSION['status_msg'] = "Aksi hapus harus lewat form (POST).";
+    $_SESSION['status_type'] = "error";
+    header("Location: " . $filtered_redirect);
+    exit();
+}
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
+    if (!csrf_valid(csrf_request_token())) {
+        $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+        $_SESSION['status_type'] = "error";
+        header("Location: " . $filtered_redirect);
+        exit();
+    }
+    $id = intval($_POST['delete_id']);
     // Since foreign key has ON DELETE CASCADE, deleting a package from products
     // will automatically delete its components mapping in package_items!
     if ($conn->query("DELETE FROM products WHERE id=$id AND is_package=1")) {
@@ -33,6 +48,14 @@ if (isset($_GET['action']) && $_GET['action'] == 'delete' && isset($_GET['id']))
 
 $error = '';
 $success = '';
+
+// CSRF: tolak POST tanpa token yang valid (tanpa memproses data).
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
+    $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+    $_SESSION['status_type'] = "error";
+    header("Location: packages.php");
+    exit();
+}
 
 // Handle POST request
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
@@ -70,8 +93,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $conn->begin_transaction();
             try {
                 if (isset($_POST['add_package'])) {
-                    // Generate short_code
-                    $short_code = 'PKG-' . date('ymd') . '-' . rand(100, 999);
+                    // Kode otomatis: P + yymmdd + 3 digit urutan (maks. 10 karakter, unik)
+                    $short_code = generate_short_code($conn, 'P');
                     $sql = "INSERT INTO products (category_id, short_code, name, slug, description, price, buy_price, stock, unit, image, is_package, status, weight) VALUES ($category_id, '$short_code', '$name', '$slug', '$description', $price, $buy_price, $stock, '$unit', '$image_path', $is_package, '$status', 1000)";
                     if (!$conn->query($sql)) {
                         throw new Exception("Gagal menambahkan produk paket: " . $conn->error);
@@ -278,6 +301,7 @@ $packages_res = $conn->query($q);
                             <?php echo isset($edit_row) ? 'Ubah Produk Paket' : 'Tambah Produk Paket Baru'; ?>
                         </h2>
                         <form method="POST" enctype="multipart/form-data" class="flex flex-col gap-6" onsubmit="return validateForm();">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                             <?php if (isset($edit_row)): ?>
                                 <input type="hidden" name="id" value="<?php echo $edit_row['id']; ?>">
                                 <input type="hidden" name="update_package" value="1">
@@ -525,11 +549,13 @@ $packages_res = $conn->query($q);
                                                             class="p-1 text-slate-400 hover:text-primary transition-colors" title="Ubah">
                                                             <span class="material-icons-round text-lg">edit</span>
                                                         </a>
-                                                        <a href="?action=delete&id=<?php echo $row['id']; ?>"
-                                                            onclick="return confirm('Apakah Anda yakin ingin menghapus produk paket ini?');"
-                                                            class="p-1 text-slate-400 hover:text-red-500 transition-colors" title="Hapus">
-                                                            <span class="material-icons-round text-lg">delete</span>
-                                                        </a>
+                                                        <form method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus produk paket ini?');">
+                                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                                                            <input type="hidden" name="delete_id" value="<?php echo $row['id']; ?>">
+                                                            <button type="submit" class="p-1 text-slate-400 hover:text-red-500 transition-colors" title="Hapus">
+                                                                <span class="material-icons-round text-lg">delete</span>
+                                                            </button>
+                                                        </form>
                                                     </div>
                                                 </td>
                                             </tr>

@@ -77,6 +77,7 @@ while ($row = $res->fetch_assoc()) {
                 <?php endif; ?>
 
                 <form action="update.php" method="POST" enctype="multipart/form-data" class="flex flex-col gap-6">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
 
                     <!-- 1. Hero Section -->
                     <div

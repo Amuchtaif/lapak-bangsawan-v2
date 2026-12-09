@@ -1,3 +1,4 @@
 /config/database.php
 .env
 *.log
+/config/database.local.php

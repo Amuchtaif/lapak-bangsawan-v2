@@ -1,195 +1,94 @@
 <?php
 require("auth_session.php");
 require_once dirname(__DIR__) . "/config/init.php";
+require_once ROOT_PATH . "helpers/pos_transaction.php";
 
 $success_msg = "";
 $error_msg = "";
 
-// Handle Form Submission
+// Handle Form Submission. Sukses → redirect (Post/Redirect/Get) supaya refresh tidak mengulang transaksi.
+function manual_money($raw): float
+{
+    return floatval(preg_replace('/[^0-9]/', '', (string) ($raw ?? '0')));
+}
+
+/** Baris item dari form → item untuk service. Qty dikirim mentah: berat dalam ons, pcs/paket dalam pcs (service yang mengonversi). */
+function manual_build_items(): array
+{
+    $items = [];
+    foreach (($_POST['product_id'] ?? []) as $idx => $pid) {
+        $pid = intval($pid);
+        $qty = floatval($_POST['qty'][$idx] ?? 0);
+        if ($pid <= 0 || $qty <= 0) {
+            continue;
+        }
+        $items[] = ['product_id' => $pid, 'qty' => $qty];
+    }
+    return $items;
+}
+
+function manual_build_customer(): array
+{
+    $type = $_POST['customer_type'] ?? 'walk-in';
+    if ($type === 'existing') {
+        return ['customer_id' => intval($_POST['existing_customer_id'] ?? 0)];
+    }
+    if ($type === 'new') {
+        return ['new' => [
+            'name' => $_POST['new_customer_name'] ?? '',
+            'phone' => $_POST['new_customer_phone'] ?? '',
+            'address' => $_POST['new_customer_address'] ?? '',
+        ]];
+    }
+    return ['walkin_name' => $_POST['walkin_name'] ?? ''];
+}
+
+if ($_SERVER['REQUEST_METHOD'] == 'GET' && !empty($_SESSION['manual_flash'])) {
+    $flash = $_SESSION['manual_flash'];
+    unset($_SESSION['manual_flash']);
+    $new_id = (int) $flash['order_id'];
+    $success_msg = "Transaksi berhasil! ID Order: #$new_id";
+}
+
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_transaction'])) {
-    $conn->begin_transaction();
-    try {
-        // 1. Handle Customer
-        $customer_id = NULL;
-        $customer_name = "Walk-in Guest";
-        $customer_phone = "-";
-        $customer_address = "-";
-
-        $customer_type = $_POST['customer_type'] ?? 'walk-in';
-
-        if ($customer_type === 'existing') {
-            $customer_id = intval($_POST['existing_customer_id']);
-            $cust_q = $conn->query("SELECT name, phone, address FROM customers WHERE id=$customer_id");
-            if ($cust_q->num_rows == 0)
-                throw new Exception("Pelanggan tidak ditemukan.");
-            $cust_data = $cust_q->fetch_assoc();
-            $customer_name = $cust_data['name'];
-            $customer_phone = $cust_data['phone'];
-            $customer_address = $cust_data['address'];
-        } elseif ($customer_type === 'new') {
-            $customer_name = mysqli_real_escape_string($conn, $_POST['new_customer_name']);
-            $customer_phone = format_phone($_POST['new_customer_phone']);
-            $customer_address = mysqli_real_escape_string($conn, $_POST['new_customer_address']);
-
-            if (empty($customer_name) || empty($customer_phone))
-                throw new Exception("Nama dan Telepon pelanggan wajib diisi.");
-
-            // Validation: WhatsApp Phone Number Format Check
-            if (!preg_match('/^(08|628|8)\d{7,12}$/', $customer_phone)) {
-                throw new Exception("Format Nomor WhatsApp pelanggan tidak valid! Harus berupa nomor Indonesia yang benar (contoh: 08123456789) dengan panjang 9 hingga 14 angka.");
-            }
-
-            $check_phone = $conn->query("SELECT id FROM customers WHERE phone='$customer_phone'");
-            if ($check_phone->num_rows > 0) {
-                $customer_id = $check_phone->fetch_assoc()['id'];
-            } else {
-                $stmt_cust = $conn->prepare("INSERT INTO customers (name, phone, address, email) VALUES (?, ?, ?, '')");
-                $stmt_cust->bind_param("sss", $customer_name, $customer_phone, $customer_address);
-                if (!$stmt_cust->execute())
-                    throw new Exception("Gagal membuat data pelanggan baru.");
-                $customer_id = $conn->insert_id;
-            }
-        } else {
-            // Walk-in
-            $customer_name = !empty($_POST['walkin_name']) ? mysqli_real_escape_string($conn, $_POST['walkin_name']) : "Walk-in Guest";
+    if (!csrf_valid(csrf_request_token())) {
+        $error_msg = "Sesi formulir tidak valid. Muat ulang halaman lalu coba lagi.";
+    } else {
+        $payment = (isset($_POST['payment_method']) && $_POST['payment_method'] === 'transfer') ? 'transfer' : 'cash';
+        try {
+            $result = pos_create_order($conn, [
+                'idempotency_key' => $_POST['idempotency_key'] ?? '',
+                'items' => manual_build_items(),
+                'payment_method' => $payment,
+                'manual_discount' => manual_money($_POST['manual_discount'] ?? '0'),
+                'notes' => $_POST['order_notes'] ?? '',
+            ], (int) $_SESSION['user_id'], [
+                'channel' => 'manual',
+                'qty_mode' => 'ons',
+                'created_at' => $_POST['transaction_time'] ?? null,
+                'shipping_cost' => manual_money($_POST['shipping_cost'] ?? '0'),
+                'cash_exact' => $payment === 'cash',
+                'customer' => manual_build_customer(),
+            ]);
+            $_SESSION['manual_flash'] = ['order_id' => $result['order_id']];
+            header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?'));
+            exit();
+        } catch (PosException $e) {
+            $error_msg = "Error: " . $e->getMessage();
+        } catch (Throwable $e) {
+            error_log('[Manual transaction] ' . $e->getMessage());
+            $error_msg = "Error: Terjadi kesalahan di server. Transaksi dibatalkan, coba lagi.";
         }
-
-        // 2. Process Items & Calculate Total
-        $items = $_POST['items']; // Array of pointers
-        $subtotal_gross = 0;
-        $order_items_data = [];
-        $category_weights = [];
-
-        foreach ($items as $idx => $item_raw) {
-            $p_id = intval($_POST["product_id"][$idx]);
-            $qty_ons = floatval($_POST["qty"][$idx]);
-            $qty = $qty_ons / 10; // Convert ons to kg
-
-            if ($p_id == 0 || $qty <= 0)
-                continue;
-
-            $prod_q = $conn->query("SELECT p.name, p.price, p.buy_price, p.stock, p.is_package, p.status, c.name as category_name 
-                                    FROM products p 
-                                    LEFT JOIN categories c ON p.category_id = c.id 
-                                    WHERE p.id=$p_id FOR UPDATE");
-            if ($prod_q->num_rows == 0)
-                throw new Exception("Produk ID $p_id tidak ditemukan.");
-            $prod_data = $prod_q->fetch_assoc();
-            if (($prod_data['status'] ?? 'active') !== 'active')
-                throw new Exception("Produk {$prod_data['name']} sedang nonaktif dan tidak dapat ditransaksikan.");
-
-            $is_pkg = (bool)$prod_data['is_package'];
-
-            if ($is_pkg) {
-                $pkg_stock = AppHelper::getPackageStock($conn, $p_id);
-                if ($pkg_stock < $qty) {
-                    throw new Exception("Stok tidak mencukupi untuk paket {$prod_data['name']} (Sisa: $pkg_stock).");
-                }
-            } else {
-                if ($prod_data['stock'] < $qty) {
-                    throw new Exception("Stok untuk {$prod_data['name']} tidak mencukupi (Sisa: {$prod_data['stock']}).");
-                }
-            }
-
-            $line_subtotal = $prod_data['price'] * $qty;
-            $subtotal_gross += $line_subtotal;
-
-            $cat_name = $prod_data['category_name'] ?? 'Uncategorized';
-            if (!isset($category_weights[$cat_name]))
-                $category_weights[$cat_name] = 0;
-            $category_weights[$cat_name] += $qty;
-
-            $order_items_data[] = [
-                'product_id' => $p_id,
-                'name' => $prod_data['name'],
-                'price' => $prod_data['price'],
-                'buy_price' => $prod_data['buy_price'],
-                'weight' => $qty,
-                'subtotal' => $line_subtotal,
-                'is_package' => $is_pkg
-            ];
-        }
-
-        if (empty($order_items_data))
-            throw new Exception("Tidak ada item yang dipilih.");
-
-        // 3. Calculate Discounts
-        $system_discount = 0;
-        $rules_res = $conn->query("SELECT * FROM wholesale_rules WHERE is_active = 1 ORDER BY min_weight_kg DESC");
-        $rules = [];
-        while ($r = $rules_res->fetch_assoc())
-            $rules[$r['category_name']][] = $r;
-
-        foreach ($category_weights as $cat => $weight) {
-            if (isset($rules[$cat])) {
-                foreach ($rules[$cat] as $rule) {
-                    if ($weight >= $rule['min_weight_kg']) {
-                        $system_discount += ($weight * $rule['discount_per_kg']);
-                        break;
-                    }
-                }
-            }
-        }
-
-        $manual_discount = floatval(preg_replace('/[^0-9]/', '', $_POST['manual_discount'] ?? '0'));
-        $shipping_cost = floatval(preg_replace('/[^0-9]/', '', $_POST['shipping_cost'] ?? '0'));
-        $total_amount = $subtotal_gross - $system_discount - $manual_discount + $shipping_cost;
-
-        // 4. Create Order
-        $max_id = $conn->query("SELECT MAX(id) as m FROM orders")->fetch_assoc()['m'];
-        $new_id = $max_id ? $max_id + 1 : 1;
-
-        // Generate Professional Order Number
-        $date_prefix = date('Ymd');
-        $random_suffix = strtoupper(substr(md5(uniqid()), 0, 4));
-        $order_number = "LB-$date_prefix-$random_suffix";
-
-        $status = 'completed';
-        $payment_method = isset($_POST['payment_method']) && $_POST['payment_method'] === 'transfer' ? 'transfer' : 'cash';
-        $notes = isset($_POST['order_notes']) ? mysqli_real_escape_string($conn, $_POST['order_notes']) : "Transaksi Manual (Admin)";
-        $transaction_time = !empty($_POST['transaction_time']) ? $_POST['transaction_time'] : date('Y-m-d H:i:s');
-
-        $stmt_order = $conn->prepare("INSERT INTO orders (id, order_number, customer_id, customer_name, customer_phone, customer_address, total_amount, manual_discount, shipping_cost, status, payment_method, order_notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt_order->bind_param("isssisdddssss", $new_id, $order_number, $customer_id, $customer_name, $customer_phone, $customer_address, $total_amount, $manual_discount, $shipping_cost, $status, $payment_method, $notes, $transaction_time);
-
-        if (!$stmt_order->execute())
-            throw new Exception("Gagal membuat pesanan: " . $conn->error);
-
-        $stmt_item = $conn->prepare("INSERT INTO order_items (order_id, product_id, product_name, weight, price_per_kg, buy_price, subtotal) VALUES (?, ?, ?, ?, ?, ?, ?)");
-
-        foreach ($order_items_data as $item) {
-            $stmt_item->bind_param("iisdddd", $new_id, $item['product_id'], $item['name'], $item['weight'], $item['price'], $item['buy_price'], $item['subtotal']);
-            if (!$stmt_item->execute())
-                throw new Exception("Gagal menyimpan item.");
-
-            if (!empty($item['is_package'])) {
-                // Deduct from component standard products
-                $comp_res = $conn->query("SELECT product_id, quantity FROM package_items WHERE package_id = {$item['product_id']}");
-                while ($comp = $comp_res->fetch_assoc()) {
-                    $deduction = $comp['quantity'] * $item['weight'];
-                    $conn->query("UPDATE products SET stock = stock - {$deduction} WHERE id = {$comp['product_id']}");
-                }
-            } else {
-                $conn->query("UPDATE products SET stock = stock - {$item['weight']} WHERE id={$item['product_id']}");
-            }
-        }
-
-        $conn->commit();
-        $success_msg = "Transaksi berhasil! ID Order: #$new_id";
-        
-        // Log activity
-        log_activity("CREATE_ORDER", "Menambahkan pesanan manual baru #$order_number senilai Rp " . number_format($total_amount, 0, ',', '.'));
-
-    } catch (Exception $e) {
-        $conn->rollback();
-        $error_msg = "Error: " . $e->getMessage();
     }
 }
+
+// Kunci idempotensi untuk satu render form (disimpan ke orders.pos_request_key saat sukses).
+$idempotency_key = bin2hex(random_bytes(16));
 
 // Fetch Customers
 $customers = $conn->query("SELECT id, name, phone FROM customers ORDER BY name ASC");
 // Fetch Products
-$products = $conn->query("SELECT p.id, p.name, p.stock, p.price, p.short_code, p.is_package, c.name as category_name 
+$products = $conn->query("SELECT p.id, p.name, p.stock, p.price, p.short_code, p.is_package, p.unit, c.name as category_name
                           FROM products p 
                           LEFT JOIN categories c ON p.category_id = c.id 
                           WHERE p.status = 'active' ORDER BY p.name ASC");
@@ -342,8 +241,8 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                         <span class="material-icons-round text-green-500">check_circle</span>
                         <div>
                             <h3 class="font-medium text-slate-900 dark:text-white">Berhasil</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400 mb-3"><?php echo $success_msg; ?></p>
-                            <a href="print_nota?id=<?php echo $new_id; ?>&size=58mm&auto_print=1" target="_blank"
+                            <p class="text-sm text-slate-500 dark:text-slate-400 mb-3"><?php echo htmlspecialchars((string) $success_msg, ENT_QUOTES, 'UTF-8'); ?></p>
+                            <a href="print_nota?id=<?php echo (int) $new_id; ?>&size=58mm&auto_print=1" target="_blank"
                                class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all shadow-sm">
                                 <span class="material-icons-round text-sm">print</span> Cetak Nota Sekarang
                             </a>
@@ -357,13 +256,15 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                         <span class="material-icons-round text-red-500">error</span>
                         <div>
                             <h3 class="font-medium text-slate-900 dark:text-white">Gagal</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $error_msg; ?></p>
+                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo htmlspecialchars((string) $error_msg, ENT_QUOTES, 'UTF-8'); ?></p>
                         </div>
                     </div>
                 <?php endif; ?>
 
                 <form method="POST" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <input type="hidden" name="submit_transaction" value="1">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                    <input type="hidden" name="idempotency_key" value="<?= htmlspecialchars($idempotency_key) ?>">
 
                     <!-- Left Column: Customer & Products -->
                     <div class="lg:col-span-2 flex flex-col gap-6">
@@ -470,7 +371,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                                             <th class="text-left px-3 py-2 w-24">Kode</th>
                                             <th class="text-left px-3 py-2">Nama Produk</th>
                                             <th class="text-left px-3 py-2 w-32 text-right">Harga</th>
-                                            <th class="text-center px-3 py-2 w-24">Qty (ons)</th>
+                                            <th class="text-center px-3 py-2 w-24">Qty</th>
                                             <th class="text-right px-3 py-2 w-32">Subtotal</th>
                                             <th class="w-10"></th>
                                         </tr>
@@ -641,7 +542,8 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                         <option value="<?php echo $p['id']; ?>" data-price="<?php echo $p['price']; ?>"
                             data-stock="<?php echo $p['stock']; ?>"
                             data-category="<?php echo htmlspecialchars($p['category_name']); ?>"
-                            data-code="<?php echo htmlspecialchars($p['short_code']); ?>">
+                            data-code="<?php echo htmlspecialchars($p['short_code']); ?>"
+                            data-unit="<?php echo pos_is_weight($p) ? 'berat' : 'pcs'; ?>">
                             <?php echo htmlspecialchars($p['name']); ?>
                         </option>
                     <?php endforeach; ?>
@@ -654,13 +556,13 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                 <span class="font-medium price-display text-sm text-slate-500">Rp 0</span>
             </td>
 
-            <!-- Quantity Input (ons) -->
+            <!-- Quantity Input (ons untuk berat, pcs untuk pcs/paket) -->
             <td class="px-2 py-2 align-middle text-center">
                 <div class="inline-flex items-center gap-1">
                     <input type="number" name="qty[]" step="any" value="1" min="0.1"
                         class="w-16 rounded-md border-slate-200 bg-white dark:bg-slate-900 text-sm py-2 text-center focus:ring-primary focus:border-primary"
                         oninput="updateRow(this)">
-                    <span class="text-xs font-bold text-slate-500">ons</span>
+                    <span class="qty-unit text-xs font-bold text-slate-500">ons</span>
                 </div>
             </td>
 
@@ -803,12 +705,19 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
             const selectedOpt = select.options[select.selectedIndex];
             if (!selectedOpt || !selectedOpt.value) return;
 
-            const price = parseFloat(selectedOpt.getAttribute('data-price')) || 0; // price per kg
-            const qtyOns = parseFloat(qtyInput.value) || 0;
-            const qtyKg = qtyOns / 10; // Convert ons to kg for calculation
+            const isWeight = selectedOpt.getAttribute('data-unit') === 'berat';
+            const price = parseFloat(selectedOpt.getAttribute('data-price')) || 0; // per kg (berat) atau per pcs
+            const qty = parseFloat(qtyInput.value) || 0;
+            const qtyKg = isWeight ? qty / 10 : 0; // berat: ons → kg; pcs: tidak dipakai untuk bobot
             const category = selectedOpt.getAttribute('data-category');
 
-            const subtotal = price * qtyKg;
+            // Berat: harga/kg × (ons/10). Pcs/paket: harga/pcs × jumlah pcs.
+            const subtotal = isWeight ? price * qtyKg : price * qty;
+
+            // Satuan input mengikuti produk: ons + step desimal untuk berat, pcs bulat untuk lainnya.
+            qtyInput.step = isWeight ? 'any' : '1';
+            qtyInput.min = isWeight ? '0.1' : '1';
+            row.querySelector('.qty-unit').innerText = isWeight ? 'ons' : 'pcs';
 
             const formatter = new Intl.NumberFormat('id-ID', {
                 style: 'currency',
@@ -817,11 +726,11 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                 maximumFractionDigits: 0
             });
 
-            row.querySelector('.price-display').innerText = formatter.format(price) + '/kg';
+            row.querySelector('.price-display').innerText = formatter.format(price) + (isWeight ? '/kg' : '/pcs');
             row.querySelector('.subtotal-display').innerText = formatter.format(subtotal);
             row.querySelector('.subtotal-display').setAttribute('data-val', subtotal);
             row.querySelector('.subtotal-display').setAttribute('data-weight', qtyKg);
-            row.querySelector('.subtotal-display').setAttribute('data-category', category);
+            row.querySelector('.subtotal-display').setAttribute('data-category', isWeight ? category : '');
 
             recalcTotal();
         }
@@ -986,7 +895,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
 
         // Validate before submit
         document.querySelector('form').addEventListener('submit', (e) => {
-            const customerType = document.querySelector('input[name="customer_type"]:checked').value;
+            const customerType = document.getElementById('customer_type_input').value;
             if (customerType === 'new') {
                 const phoneInput = document.querySelector('input[name="new_customer_phone"]');
                 const rawPhone = phoneInput.value.replace(/[^0-9]/g, '');

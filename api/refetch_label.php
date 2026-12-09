@@ -3,6 +3,13 @@
 header('Content-Type: application/json'); // Default to JSON unless we redirect
 require_once dirname(__DIR__) . "/config/init.php";
 require_once dirname(__DIR__) . "/helpers/BiteshipService.php";
+require_once dirname(__DIR__) . "/helpers/api_guard.php";
+api_require_login();
+// Mengubah data (menyimpan URL label): hanya POST + CSRF.
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    api_error(405, 'METHOD_NOT_ALLOWED', 'Gunakan metode POST.');
+}
+api_require_csrf();
 
 // Helper for JSON Error
 function sendJsonError($message)
@@ -15,7 +22,7 @@ function sendJsonError($message)
 }
 
 // 1. Validate Input
-$orderId = isset($_GET['id']) ? intval($_GET['id']) : 0;
+$orderId = isset($_POST['id']) ? intval($_POST['id']) : 0;
 if (!$orderId) {
     sendJsonError("Invalid Order ID");
 }

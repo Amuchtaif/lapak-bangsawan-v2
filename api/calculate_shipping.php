@@ -22,7 +22,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $latitude = filter_var($input['latitude'], FILTER_VALIDATE_FLOAT);
     $longitude = filter_var($input['longitude'], FILTER_VALIDATE_FLOAT);
-    $customerId = isset($input['customer_id']) ? filter_var($input['customer_id'], FILTER_VALIDATE_INT) : null;
 
     if ($latitude === false || $longitude === false) {
         echo json_encode(['status' => 'error', 'message' => 'Invalid coordinates']);
@@ -37,20 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 2. Calculate Distance
     $distance = ShippingHelper::calculateDistance(STORE_LAT, STORE_LNG, $latitude, $longitude);
 
-    // 3. Save Coordinates to Database (if customer_id is provided)
-    if ($customerId && isset($conn)) {
-        $sql = "UPDATE customers SET latitude = ?, longitude = ? WHERE id = ?";
-        try {
-            $stmt = $conn->prepare($sql);
-            if ($stmt) {
-                $stmt->bind_param("ddi", $latitude, $longitude, $customerId);
-                $stmt->execute();
-                $stmt->close();
-            }
-        } catch (Exception $e) {
-            // Ignore DB error for column missing in this demo
-        }
-    }
+    // Endpoint ini publik: tidak menulis ke DB. Koordinat tujuan disimpan di order saat checkout (save_order.php).
 
     // 4. Determine Shipping Options
     $shippingOptions = [];

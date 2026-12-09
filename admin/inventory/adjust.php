@@ -6,6 +6,14 @@ require(ROOT_PATH . "includes/admin/notification_logic.php");
 $error = '';
 $success = '';
 
+// CSRF: tolak POST tanpa token yang valid (tanpa memproses data).
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
+    $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+    $_SESSION['status_type'] = "error";
+    header("Location: adjust");
+    exit();
+}
+
 // Handle Post Adjustment
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['adjust_stock'])) {
     $product_id = intval($_POST['product_id']);
@@ -130,6 +138,7 @@ while ($p = $products_res->fetch_assoc())
                             class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
                             <h2 class="text-xl font-bold text-slate-900 dark:text-white mb-6">Input Penyesuaian</h2>
                             <form method="POST" class="flex flex-col gap-4">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                                 <input type="hidden" name="adjust_stock" value="1">
 
                                 <div>

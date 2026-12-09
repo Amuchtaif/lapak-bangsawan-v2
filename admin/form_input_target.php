@@ -26,7 +26,10 @@ $selected_date = $monday_date;
 $success_msg = "";
 $error_msg = "";
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['targets'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['targets']) && !csrf_valid(csrf_request_token())) {
+    // CSRF: tolak tanpa memproses data.
+    $error_msg = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['targets'])) {
     $target_date = $_POST['target_date']; // This should be $monday_date
     $targets = $_POST['targets']; // Array [product_id => target_qty]
 
@@ -176,6 +179,7 @@ $result = $conn->query($sql);
 
                 <!-- Bulk Input Form -->
                 <form action="" method="POST" id="bulkForm">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                     <input type="hidden" name="target_date" value="<?php echo $selected_date; ?>">
                     
                     <div class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">

@@ -36,6 +36,10 @@ $manual_discount = (float)($order['manual_discount'] ?? 0);
 // so system_discount = product_subtotal - manual_discount + shipping_cost - total_amount
 $system_discount = $product_subtotal - $manual_discount + $shipping_cost - $order['total_amount'];
 
+// Uang diterima/kembalian: hanya untuk pesanan POS tunai (kolom amount_received terisi). Nota lama tidak berubah.
+$amount_received = isset($order['amount_received']) ? (float) $order['amount_received'] : null;
+$change_amount = $amount_received !== null ? max(0, $amount_received - (float) $order['total_amount']) : null;
+
 $order_number = $order['order_number'] ?? str_pad($order['id'], 5, '0', STR_PAD_LEFT);
 $order_date = date('d/m/Y H:i', strtotime($order['created_at']));
 
@@ -395,6 +399,17 @@ $size = $_GET['size'] ?? '58mm';
                     <span class="grand-label">TOTAL</span>
                     <span class="grand-val">Rp<?= number_format($order['total_amount'], 0, ',', '.') ?></span>
                 </div>
+
+                <?php if ($amount_received !== null): ?>
+                <div class="r-row-flex">
+                    <span class="total-label">Diterima</span>
+                    <span class="total-val">Rp<?= number_format($amount_received, 0, ',', '.') ?></span>
+                </div>
+                <div class="r-row-flex">
+                    <span class="total-label">Kembali</span>
+                    <span class="total-val">Rp<?= number_format($change_amount, 0, ',', '.') ?></span>
+                </div>
+                <?php endif; ?>
             </div>
 
             <?php if (!empty($order['order_notes'])): ?>

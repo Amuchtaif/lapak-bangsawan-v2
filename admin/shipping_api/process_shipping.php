@@ -2,11 +2,15 @@
 header('Content-Type: application/json');
 require_once dirname(__DIR__, 2) . "/config/init.php";
 require_once ROOT_PATH . "helpers/BiteshipService.php";
+require_once ROOT_PATH . "helpers/api_guard.php";
+api_require_login();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['success' => false, 'message' => 'Method not allowed']);
     exit;
 }
+
+api_require_csrf();
 
 $order_id = intval($_POST['order_id'] ?? 0);
 
@@ -71,8 +75,10 @@ if (empty($destination_area_id)) {
     if ($search_query && empty($destination_area_id)) {
         $area_result = $biteship->searchArea($search_query);
         if ($area_result['success'] && !empty($area_result['data']['areas'])) {
-            $destination_area_id = $area_result['data']['areas'][0]['id'];
-            $conn->query("UPDATE orders SET destination_area_id = '$destination_area_id' WHERE id = $order_id");
+            $destination_area_id = (string) $area_result['data']['areas'][0]['id'];
+            $upd = $conn->prepare("UPDATE orders SET destination_area_id = ? WHERE id = ?");
+            $upd->bind_param("si", $destination_area_id, $order_id);
+            $upd->execute();
         }
     }
 
@@ -81,8 +87,10 @@ if (empty($destination_area_id)) {
     if (empty($destination_area_id) && $order['destination_latitude'] && $order['destination_longitude']) {
         $foundAreaId = $biteship->retrieveAreaIdFromCoordinates($order['destination_latitude'], $order['destination_longitude']);
         if ($foundAreaId) {
-             $destination_area_id = $foundAreaId;
-             $conn->query("UPDATE orders SET destination_area_id = '$destination_area_id' WHERE id = $order_id");
+             $destination_area_id = (string) $foundAreaId;
+             $upd = $conn->prepare("UPDATE orders SET destination_area_id = ? WHERE id = ?");
+             $upd->bind_param("si", $destination_area_id, $order_id);
+             $upd->execute();
         }
     }
     

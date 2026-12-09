@@ -3,8 +3,22 @@ require("auth_session.php");
 require_once dirname(__DIR__) . "/config/init.php";
 
 // Delete Customer
-if (isset($_GET['action']) && $_GET['action'] == 'delete' && isset($_GET['id'])) {
-    $id = intval($_GET['id']);
+// Hapus hanya lewat POST + token CSRF; GET tidak melakukan apa pun.
+if (isset($_GET['action']) && $_GET['action'] == 'delete') {
+    $_SESSION['status_msg'] = "Aksi hapus harus lewat form (POST).";
+    $_SESSION['status_type'] = "error";
+    header("Location: " . "customers");
+    exit();
+}
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
+    if (!csrf_valid(csrf_request_token())) {
+        $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+        $_SESSION['status_type'] = "error";
+        header("Location: " . "customers");
+        exit();
+    }
+    $id = intval($_POST['delete_id']);
     if ($conn->query("DELETE FROM customers WHERE id=$id")) {
         log_activity("DELETE_CUSTOMER", "Menghapus data pelanggan ID #$id");
         $_SESSION['status_msg'] = "Pelanggan berhasil dihapus.";
@@ -147,8 +161,11 @@ $result = $conn->query($query);
                                                     <?php echo date('d M Y', strtotime($row['created_at'])); ?>
                                                 </td>
                                                 <td class="px-6 py-4 text-right">
-                                                    <button
-                                                        onclick="confirmDelete('customers.php?action=delete&id=<?php echo $row['id']; ?>')"
+                                                    <form method="POST" id="delete-form-<?= $row['id'] ?>" class="hidden">
+                                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                                                        <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
+                                                    </form>
+                                                    <button type="button" onclick="confirmDeletePost(<?php echo $row['id']; ?>)"
                                                         class="text-red-500 hover:text-red-700 transition-colors">
                                                         <span class="material-icons-round text-lg">delete</span>
                                                     </button>
@@ -245,6 +262,16 @@ $result = $conn->query($query);
         </div>
     </main>
 
+<script>
+    // Hapus lewat POST (form tersembunyi + token CSRF); modal konfirmasi bersama tetap dipakai.
+    function confirmDeletePost(id) {
+        confirmDelete('#');
+        document.getElementById('confirmDeleteBtn').onclick = function (e) {
+            e.preventDefault();
+            document.getElementById('delete-form-' + id).submit();
+        };
+    }
+</script>
 </body>
 
 </html>

@@ -92,6 +92,11 @@ $username = $_SESSION['username'] ?? 'Admin User';
             Biaya Operasional
         </a>
 
+        <a class="flex items-center gap-3 px-3 py-2.5 rounded-lg <?php echo $current_page == 'pos.php' ? 'sidebar-active-item' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-white transition-colors'; ?>"
+            href="<?= BASE_URL ?>admin/pos">
+            <span class="material-icons-round">point_of_sale</span>
+            Kasir (POS)
+        </a>
         <a class="flex items-center justify-between px-3 py-2.5 rounded-lg <?php echo ($current_page == 'orders.php' || $current_page == 'manual_transaction.php') ? 'sidebar-active-item' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-white transition-colors'; ?>"
             href="<?= BASE_URL ?>admin/orders">
             <div class="flex items-center gap-3">

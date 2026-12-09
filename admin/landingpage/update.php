@@ -2,12 +2,20 @@
 require_once "../../config/init.php";
 require_once "../auth_session.php";
 
+// CSRF: tolak POST tanpa token yang valid (tanpa memproses data).
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_valid(csrf_request_token())) {
+    $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+    $_SESSION['status_type'] = "error";
+    header("Location: index.php");
+    exit();
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $conn->begin_transaction();
     try {
         // 1. Handle Text Inputs
         foreach ($_POST as $key => $value) {
-            if ($key === 'update_settings' || strpos($key, 'existing_') === 0 || strpos($key, '_img_url') !== false)
+            if ($key === 'update_settings' || $key === 'csrf_token' || strpos($key, 'existing_') === 0 || strpos($key, '_img_url') !== false)
                 continue;
 
             $clean_value = mysqli_real_escape_string($conn, $value);

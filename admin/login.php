@@ -3,16 +3,19 @@ require_once dirname(__DIR__) . '/config/init.php';
 // session_start() occurs in init.php
 $error = '';
 if (isset($_POST['username'])) {
-    $username = stripslashes($_REQUEST['username']);
-    $username = mysqli_real_escape_string($conn, $username);
-    $password = stripslashes($_REQUEST['password']);
-    $password = mysqli_real_escape_string($conn, $password);
-    $query = "SELECT * FROM `users` WHERE username='$username'";
-    $result = mysqli_query($conn, $query);
-    if (mysqli_num_rows($result) == 1) {
-        $user = mysqli_fetch_assoc($result);
+    $username = (string) ($_POST['username'] ?? '');
+    // Password dipakai mentah: hash dibuat dari password mentah (admin/settings.php:26).
+    $password = (string) ($_POST['password'] ?? '');
+    $stmt = $conn->prepare("SELECT id, username, password FROM users WHERE username = ? LIMIT 1");
+    $stmt->bind_param("s", $username);
+    $stmt->execute();
+    $user = $stmt->get_result()->fetch_assoc();
+    if ($user) {
         if (password_verify($password, $user['password'])) {
-            $_SESSION['username'] = $username;
+            // Cegah session fixation: ID baru setiap login sukses; token CSRF lama dibuang.
+            session_regenerate_id(true);
+            unset($_SESSION['csrf_token']);
+            $_SESSION['username'] = $user['username'];
             $_SESSION['user_id'] = $user['id'];
             
             // Log the activity

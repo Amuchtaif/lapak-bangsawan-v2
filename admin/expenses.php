@@ -7,8 +7,22 @@ $current_user_id = $_SESSION['user_id'] ?? 0;
 $action = $_GET['action'] ?? 'list';
 
 // Handle Delete (Processing)
-if ($action == 'delete' && isset($_GET['id'])) {
-    $id = intval($_GET['id']);
+// Hapus hanya lewat POST + token CSRF; GET tidak melakukan apa pun.
+if ($action == 'delete') {
+    $_SESSION['status_msg'] = "Aksi hapus harus lewat form (POST).";
+    $_SESSION['status_type'] = "error";
+    header("Location: " . "expenses");
+    exit();
+}
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
+    if (!csrf_valid(csrf_request_token())) {
+        $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+        $_SESSION['status_type'] = "error";
+        header("Location: " . "expenses");
+        exit();
+    }
+    $id = intval($_POST['delete_id']);
 
     // Get image path first
     $stmt = $conn->prepare("SELECT proof_image FROM operational_expenses WHERE id = ?");
@@ -31,6 +45,14 @@ if ($action == 'delete' && isset($_GET['id'])) {
         $_SESSION['status_msg'] = "Gagal menghapus data: " . $conn->error;
         $_SESSION['status_type'] = "error";
     }
+    header("Location: expenses");
+    exit();
+}
+
+// CSRF: tolak POST tanpa token yang valid (tanpa memproses data).
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
+    $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+    $_SESSION['status_type'] = "error";
     header("Location: expenses");
     exit();
 }
@@ -213,6 +235,7 @@ $expenses_result = $conn->query($query);
                     <div
                         class="bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-visible">
                         <form action="" method="POST" enctype="multipart/form-data" class="p-6 md:p-8">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                             <input type="hidden" name="add_expense" value="1">
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
                                 <div>
@@ -466,7 +489,11 @@ $expenses_result = $conn->query($query);
                                                     Rp <?= number_format($row['amount'], 0, ',', '.') ?>
                                                 </td>
                                                 <td class="px-6 py-4 text-center">
-                                                    <button onclick="confirmDelete('expenses?action=delete&id=<?= $row['id'] ?>')"
+                                                    <form method="POST" id="delete-form-<?= $row['id'] ?>" class="hidden">
+                                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                                                        <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
+                                                    </form>
+                                                    <button type="button" onclick="confirmDeletePost(<?= $row['id'] ?>)"
                                                         class="p-2 text-slate-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100">
                                                         <span class="material-icons-round">delete_outline</span>
                                                     </button>
@@ -716,6 +743,16 @@ $expenses_result = $conn->query($query);
             </div>
         </div>
     </div>
+<script>
+    // Hapus lewat POST (form tersembunyi + token CSRF); modal konfirmasi bersama tetap dipakai.
+    function confirmDeletePost(id) {
+        confirmDelete('#');
+        document.getElementById('confirmDeleteBtn').onclick = function (e) {
+            e.preventDefault();
+            document.getElementById('delete-form-' + id).submit();
+        };
+    }
+</script>
 </body>
 
 </html>

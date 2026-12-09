@@ -1,6 +1,7 @@
 <?php
 require("auth_session.php");
 require_once dirname(__DIR__) . "/config/init.php";
+require_once ROOT_PATH . "helpers/short_code.php";
 require(ROOT_PATH . "includes/admin/notification_logic.php");
 
 if (isset($_GET['ajax'])) {
@@ -26,8 +27,22 @@ $base_query = !empty($base_filter_params) ? http_build_query($base_filter_params
 
 
 // Delete
-if (isset($_GET['action']) && $_GET['action'] == 'delete' && isset($_GET['id'])) {
-    $id = intval($_GET['id']);
+// Hapus hanya lewat POST + token CSRF; GET tidak melakukan apa pun.
+if (isset($_GET['action']) && $_GET['action'] == 'delete') {
+    $_SESSION['status_msg'] = "Aksi hapus harus lewat form (POST).";
+    $_SESSION['status_type'] = "error";
+    header("Location: " . $filtered_redirect);
+    exit();
+}
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
+    if (!csrf_valid(csrf_request_token())) {
+        $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+        $_SESSION['status_type'] = "error";
+        header("Location: " . $filtered_redirect);
+        exit();
+    }
+    $id = intval($_POST['delete_id']);
     if ($conn->query("DELETE FROM products WHERE id=$id")) {
         log_activity("DELETE_PRODUCT", "Menghapus produk ID #$id");
         $_SESSION['status_msg'] = "Product deleted successfully.";
@@ -37,6 +52,20 @@ if (isset($_GET['action']) && $_GET['action'] == 'delete' && isset($_GET['id']))
         $_SESSION['status_type'] = "error";
     }
     header("Location: $filtered_redirect");
+    exit();
+}
+
+// CSRF: tolak POST tanpa token yang valid (tanpa memproses data).
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
+    if (isset($_POST['action']) && $_POST['action'] === 'toggle_status') {
+        http_response_code(403);
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'message' => "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi."]);
+        exit();
+    }
+    $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+    $_SESSION['status_type'] = "error";
+    header("Location: products");
     exit();
 }
 
@@ -85,8 +114,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
         $short_code = mysqli_real_escape_string($conn, $_POST['short_code']);
         if (empty($short_code)) {
-            // Auto-generate short code if empty: SKU-[TIMESTAMP]-[RAND]
-            $short_code = 'SKU-' . date('ymd') . '-' . rand(100, 999);
+            // Kode otomatis kosong -> S + yymmdd + 3 digit urutan (maks. 10 karakter, unik)
+            $short_code = generate_short_code($conn, 'S');
         }
         $image_path = '';
         if (isset($_FILES['image']) && $_FILES['image']['error'] == 0) {
@@ -348,6 +377,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                             <?php echo isset($edit_row) ? 'Ubah Produk' : 'Tambah Produk Baru'; ?>
                         </h2>
                         <form method="POST" enctype="multipart/form-data" class="flex flex-col gap-6">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                             <?php if (isset($edit_row)): ?>
                                 <input type="hidden" name="id" value="<?php echo $edit_row['id']; ?>">
                                 <input type="hidden" name="update_product" value="1">
@@ -360,7 +390,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Short
                                         Code (Unique)</label>
                                     <input type="text" name="short_code"
-                                        value="<?php echo $edit_row['short_code'] ?? ''; ?>"
+                                        value="<?php echo htmlspecialchars($edit_row['short_code'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
                                         class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary">
                                 </div>
                                 <div>
@@ -928,8 +958,11 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                             class="text-slate-400 hover:text-primary transition-colors p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800">
                                                             <span class="material-icons-round text-xl">edit</span>
                                                         </a>
-                                                        <a href="#"
-                                                            onclick="confirmDelete('?action=delete&id=<?php echo $row['id'] . ($query_string ? '&' . $query_string : ''); ?>')"
+                                                        <form method="POST" id="delete-form-<?= $row['id'] ?>" class="hidden">
+                                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                                                            <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
+                                                        </form>
+                                                        <a href="#" onclick="confirmDeletePost(<?php echo $row['id']; ?>); return false;"
                                                             class="text-slate-400 hover:text-red-600 transition-colors p-1 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20">
                                                             <span class="material-icons-round text-xl">delete</span>
                                                         </a>
@@ -1376,6 +1409,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                 const targetUrl = window.location.pathname;
                 const response = await fetch(targetUrl, {
                     method: 'POST',
+                    headers: { 'X-CSRF-Token': '<?= htmlspecialchars(csrf_token()) ?>' },
                     body: formData
                 });
 
@@ -1483,5 +1517,15 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
             }, 3000);
         }
     </script>
+<script>
+    // Hapus lewat POST (form tersembunyi + token CSRF); modal konfirmasi bersama tetap dipakai.
+    function confirmDeletePost(id) {
+        confirmDelete('#');
+        document.getElementById('confirmDeleteBtn').onclick = function (e) {
+            e.preventDefault();
+            document.getElementById('delete-form-' + id).submit();
+        };
+    }
+</script>
 </body>
 </html>

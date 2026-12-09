@@ -13,8 +13,22 @@ if (isset($_GET['ajax'])) {
 // --- Logic ---
 
 // Handle Delete
-if (isset($_GET['action']) && $_GET['action'] == 'delete' && isset($_GET['id'])) {
-    $id = intval($_GET['id']);
+// Hapus hanya lewat POST + token CSRF; GET tidak melakukan apa pun.
+if (isset($_GET['action']) && $_GET['action'] == 'delete') {
+    $_SESSION['status_msg'] = "Aksi hapus harus lewat form (POST).";
+    $_SESSION['status_type'] = "error";
+    header("Location: " . $base_url);
+    exit();
+}
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
+    if (!csrf_valid(csrf_request_token())) {
+        $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+        $_SESSION['status_type'] = "error";
+        header("Location: " . $base_url);
+        exit();
+    }
+    $id = intval($_POST['delete_id']);
     // Check for dependencies (products)
     $check = $conn->query("SELECT counting_products FROM (SELECT COUNT(*) as counting_products FROM products WHERE partner_id=$id) as tmp");
     $count = $check->fetch_assoc()['counting_products'];
@@ -31,6 +45,14 @@ if (isset($_GET['action']) && $_GET['action'] == 'delete' && isset($_GET['id']))
             $_SESSION['status_type'] = "error";
         }
     }
+    header("Location: $base_url");
+    exit();
+}
+
+// CSRF: tolak POST tanpa token yang valid (tanpa memproses data).
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
+    $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+    $_SESSION['status_type'] = "error";
     header("Location: $base_url");
     exit();
 }
@@ -162,6 +184,7 @@ $result = $conn->query($sql_partners);
                             <?php echo isset($edit_row) ? 'Edit Data Mitra' : 'Tambah Mitra Baru'; ?>
                         </h2>
                         <form method="POST" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                             <?php if (isset($edit_row)): ?>
                                 <input type="hidden" name="id" value="<?php echo $edit_row['id']; ?>">
                                 <input type="hidden" name="update_partner" value="1">
@@ -273,7 +296,11 @@ $result = $conn->query($sql_partners);
                                                         <a href="?action=edit&id=<?php echo $row['id']; ?>" class="p-2 text-slate-400 hover:text-primary hover:bg-slate-100 rounded-lg transition-colors">
                                                             <span class="material-icons-round text-lg">edit</span>
                                                         </a>
-                                                        <a href="#" onclick="confirmDelete('?action=delete&id=<?php echo $row['id']; ?>'); return false;" class="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                                                        <form method="POST" id="delete-form-<?= $row['id'] ?>" class="hidden">
+                                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                                                            <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
+                                                        </form>
+                                                        <a href="#" onclick="confirmDeletePost(<?php echo $row['id']; ?>); return false;" class="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
                                                             <span class="material-icons-round text-lg">delete</span>
                                                         </a>
                                                     </div>
@@ -295,5 +322,15 @@ $result = $conn->query($sql_partners);
         </div>
     </main>
     <?php include ROOT_PATH . "includes/admin/modals.php"; ?>
+<script>
+    // Hapus lewat POST (form tersembunyi + token CSRF); modal konfirmasi bersama tetap dipakai.
+    function confirmDeletePost(id) {
+        confirmDelete('#');
+        document.getElementById('confirmDeleteBtn').onclick = function (e) {
+            e.preventDefault();
+            document.getElementById('delete-form-' + id).submit();
+        };
+    }
+</script>
 </body>
 </html>

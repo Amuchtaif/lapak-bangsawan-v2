@@ -10,7 +10,10 @@ $error_msg = '';
 $query = "SELECT * FROM users WHERE id = $userId";
 $user = $conn->query($query)->fetch_assoc();
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
+    // CSRF: tolak tanpa memproses data.
+    $error_msg = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+} elseif ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $full_name = mysqli_real_escape_string($conn, $_POST['full_name']);
     $username = mysqli_real_escape_string($conn, $_POST['username']);
 
@@ -126,6 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-6">Profil Admin</h2>
 
                     <form action="" method="POST" class="space-y-6">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nama

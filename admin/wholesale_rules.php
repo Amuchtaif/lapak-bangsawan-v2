@@ -5,9 +5,24 @@ require(ROOT_PATH . "includes/admin/notification_logic.php");
 
 $action = $_GET['action'] ?? 'list';
 
-// Handle Action
-if (isset($_GET['delete_id'])) {
-    $id = intval($_GET['delete_id']);
+// CSRF: semua POST wajib token valid (tanpa memproses data bila tidak).
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
+    $_SESSION['status_msg'] = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
+    $_SESSION['status_type'] = "error";
+    header("Location: wholesale_rules");
+    exit();
+}
+
+// Hapus dan toggle hanya lewat POST (sebelumnya GET: delete_id / toggle_id).
+if (isset($_GET['delete_id']) || isset($_GET['toggle_id'])) {
+    $_SESSION['status_msg'] = "Aksi hapus/ubah status harus lewat form (POST).";
+    $_SESSION['status_type'] = "error";
+    header("Location: wholesale_rules");
+    exit();
+}
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
+    $id = intval($_POST['delete_id']);
     if ($conn->query("DELETE FROM wholesale_rules WHERE id=$id")) {
         $_SESSION['status_msg'] = "Aturan grosir berhasil dihapus.";
         $_SESSION['status_type'] = "success";
@@ -16,8 +31,8 @@ if (isset($_GET['delete_id'])) {
     exit();
 }
 
-if (isset($_GET['toggle_id'])) {
-    $id = intval($_GET['toggle_id']);
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['toggle_id'])) {
+    $id = intval($_POST['toggle_id']);
     $conn->query("UPDATE wholesale_rules SET is_active = 1 - is_active WHERE id=$id");
     header("Location: wholesale_rules");
     exit();
@@ -181,6 +196,7 @@ if (isset($_GET['edit_id'])) {
                     </div>
 
                     <form action="" method="POST" class="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                         <input type="hidden" name="save_rule" value="1">
                         <?php if ($edit_rule): ?>
                             <input type="hidden" name="id" value="<?= $edit_rule['id'] ?>">
@@ -288,9 +304,13 @@ if (isset($_GET['edit_id'])) {
                                             </td>
                                             <td class="px-8 py-5 text-center">
                                                 <div class="flex items-center justify-center gap-2">
+                                                    <form method="POST" id="toggle-form-<?= $row['id'] ?>" class="hidden">
+                                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                                                        <input type="hidden" name="toggle_id" value="<?= $row['id'] ?>">
+                                                    </form>
                                                     <label class="relative inline-flex items-center cursor-pointer">
                                                         <input type="checkbox"
-                                                            onchange="window.location.href='?toggle_id=<?= $row['id'] ?>'"
+                                                            onchange="document.getElementById('toggle-form-<?= $row['id'] ?>').submit()"
                                                             class="sr-only toggle-checkbox" <?= $row['is_active'] ? 'checked' : '' ?>>
                                                         <div
                                                             class="w-11 h-6 bg-slate-200 dark:bg-slate-700 rounded-full transition-all toggle-label">
@@ -312,7 +332,11 @@ if (isset($_GET['edit_id'])) {
                                                         class="p-2 text-slate-400 hover:text-primary transition-colors hover:bg-primary/5 rounded-lg">
                                                         <span class="material-icons-round text-lg">edit_note</span>
                                                     </a>
-                                                    <button onclick="confirmDelete('?delete_id=<?= $row['id'] ?>')"
+                                                    <form method="POST" id="delete-form-<?= $row['id'] ?>" class="hidden">
+                                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                                                        <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
+                                                    </form>
+                                                    <button type="button" onclick="confirmDeleteRule(<?= $row['id'] ?>)"
                                                         class="p-2 text-slate-400 hover:text-red-500 transition-colors hover:bg-red-500/5 rounded-lg">
                                                         <span class="material-icons-round text-lg">delete_sweep</span>
                                                     </button>
@@ -342,6 +366,15 @@ if (isset($_GET['edit_id'])) {
 
 
     <script>
+        // Hapus aturan lewat POST (form tersembunyi + token CSRF); modal konfirmasi bersama tetap dipakai.
+        function confirmDeleteRule(id) {
+            confirmDelete('#');
+            document.getElementById('confirmDeleteBtn').onclick = function (e) {
+                e.preventDefault();
+                document.getElementById('delete-form-' + id).submit();
+            };
+        }
+
         function formatRupiah(angka) {
             var number_string = angka.replace(/[^0-9]/g, "").toString(),
                 sisa = number_string.length % 3,
