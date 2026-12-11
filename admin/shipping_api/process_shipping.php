@@ -29,11 +29,30 @@ if ($order_query->num_rows === 0) {
     exit;
 }
 $order = $order_query->fetch_assoc();
+if (in_array($order['status'], ['cancelled', 'completed', 'delivered'], true)) {
+    echo json_encode(['success' => false, 'message' => 'Pesanan berstatus ' . $order['status'] . ' dan tidak dapat dikirim ke kurir.']);
+    exit;
+}
 
 // Check if already has tracking
 if (!empty($order['tracking_id'])) {
     echo json_encode(['success' => true, 'tracking_id' => $order['tracking_id'], 'message' => 'Order already processed']);
     exit;
+}
+
+// PODO-02: pesanan pre-order ayam wajib sudah ditimbang (DO) agar Biteship memakai berat aktual & total COD final.
+$po_weighed = false;
+if ((int) ($order['is_preorder'] ?? 0) === 1) {
+    $po = $conn->query("SELECT d.weighed_at,
+                               (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = $order_id AND oi.requires_weighing = 1) AS need_weigh
+                          FROM orders o LEFT JOIN delivery_orders d ON d.order_id = o.id WHERE o.id = $order_id LIMIT 1")->fetch_assoc();
+    if ($po && (int) $po['need_weigh'] > 0) {
+        if (empty($po['weighed_at'])) {
+            echo json_encode(['success' => false, 'message' => 'Pesanan pre-order ayam belum ditimbang. Buat DO dan simpan berat aktual dulu sebelum order kurir.']);
+            exit;
+        }
+        $po_weighed = true;
+    }
 }
 
 // 2. Fetch Order Items
@@ -52,6 +71,11 @@ while ($item = $items_query->fetch_assoc()) {
         'quantity' => 1, // We treat the weight as the quantity unit in some cases, but for Biteship list it's usually 1 item of X weight
         'weight' => (int) $weight_grams
     ];
+}
+
+// Sudah ditimbang: berat total = berat aktual (orders.weight_total, gram; diisi saat timbang). Item di atas juga memakai berat aktual.
+if ($po_weighed && (int) $order['weight_total'] > 0) {
+    $total_weight_grams = (int) $order['weight_total'];
 }
 
 // 3. Prepare Biteship Payload
@@ -202,7 +226,7 @@ if ($response['success']) {
         $biteship_order_id = $biteship_data['id'] ?? '';
 
         // Update order with tracking ID and Shipping Label and Biteship ID
-        $updateStmt = $conn->prepare("UPDATE orders SET tracking_id = ?, shipping_label_url = ?, biteship_order_id = ?, status = 'ready_to_ship' WHERE id = ?");
+        $updateStmt = $conn->prepare("UPDATE orders SET tracking_id = ?, shipping_label_url = ?, biteship_order_id = ?, status = IF(status IN ('pending','confirmed'), 'ready_to_ship', status) WHERE id = ?"); // L-02: jangan menurunkan status (mis. shipped)
         $updateStmt->bind_param("sssi", $tracking_id, $shipping_label_url, $biteship_order_id, $order_id);
         $updateStmt->execute();
 

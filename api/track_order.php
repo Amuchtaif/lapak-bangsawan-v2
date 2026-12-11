@@ -99,6 +99,18 @@ try {
         // Update DB only if status is valid and different from current status
         // LAPAK-TB M-01: pesanan terkunci (tahun lalu) hanya ditampilkan, status lokal tidak disinkronkan.
         $isLocked = order_is_locked((string) $order['created_at'], (string) $order['status']);
+        // PODO H-01: pesanan yang punya DO aktif statusnya dikendalikan alur DO (kirim/diterima/batal), bukan sinkron Biteship.
+        try {
+            $doChk = $conn->prepare("SELECT COUNT(*) AS c FROM delivery_orders d JOIN orders o ON o.id = d.order_id WHERE o.order_number = ? AND d.status <> 'cancelled'");
+            $doChk->bind_param("s", $orderNumber);
+            $doChk->execute();
+            if ((int) $doChk->get_result()->fetch_assoc()['c'] > 0) {
+                $isLocked = true;
+            }
+            $doChk->close();
+        } catch (Throwable $e) {
+            error_log('track_order: cek DO gagal: ' . $e->getMessage());
+        }
         if (!$isLocked && $newLocalStatus && $newLocalStatus !== $order['status']) {
             // Prevent reverting 'completed' if already set manually (optional safety)
             // But here we trust Biteship status more for logistics

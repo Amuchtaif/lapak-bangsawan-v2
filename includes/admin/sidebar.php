@@ -62,6 +62,13 @@ $username = $_SESSION['username'] ?? 'Admin User';
                 Pesanan
             </div>
         </a>
+        <a class="flex items-center justify-between px-3 py-2.5 rounded-lg <?php echo in_array($current_page, ['preorders.php', 'delivery_orders.php'], true) ? 'sidebar-active-item' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-white transition-colors'; ?>"
+            href="<?= BASE_URL ?>admin/preorders">
+            <div class="flex items-center gap-3">
+                <span class="material-icons-round">event_available</span>
+                Pre-Order &amp; DO
+            </div>
+        </a>
         <a class="flex items-center gap-3 px-3 py-2.5 rounded-lg <?php echo ($current_page == 'daily-price-update.php' || $current_page == 'daily_price_update.php') ? 'sidebar-active-item' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-white transition-colors'; ?>"
             href="<?= BASE_URL ?>admin/daily-price-update">
             <span class="material-icons-round">price_change</span>

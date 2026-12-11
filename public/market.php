@@ -424,6 +424,7 @@ $best_sellers = $conn->query($best_seller_query);
                             $step = $isIntegerUnit ? 1 : 0.5;
                             $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
                             $initialQty = 1;
+                            $bsIsPreorder = preorder_is_poultry_category($bs_product['category_id'] ?? null);
                             ?>
                             <article
                                 class="group bg-white dark:bg-card-dark rounded-xl shadow-sm border border-amber-200 dark:border-amber-900/30 hover:shadow-md hover:border-amber-500/50 transition-all duration-300 flex flex-col h-full relative overflow-hidden"
@@ -436,6 +437,7 @@ $best_sellers = $conn->query($best_seller_query);
                                    echo htmlspecialchars($img_src);
                                    ?>" data-category="<?php echo htmlspecialchars($bs_product['category_name']); ?>"
                                 data-unit="<?php echo htmlspecialchars($unit); ?>"
+                                data-preorder="<?php echo $bsIsPreorder ? '1' : '0'; ?>"
                                 data-stock="<?php echo $bs_product['stock']; ?>">
 
                                 <!-- Badge Best Seller -->
@@ -520,9 +522,9 @@ $best_sellers = $conn->query($best_seller_query);
                                                         class="total-price-display"><?php echo number_format($bs_product['price'], 0, ',', '.'); ?></span></span>
                                             </div>
                                             <button onclick="addToCart(this)"
-                                                class="flex-1 bg-primary hover:bg-blue-700 text-white font-bold py-1.5 px-3 sm:py-2.5 sm:px-4 rounded-lg shadow-sm shadow-blue-500/20 active:scale-95 transition-all flex justify-center items-center gap-1 sm:gap-2">
-                                                <span class="material-symbols-outlined text-xs sm:text-sm">shopping_cart</span>
-                                                <span class="text-xs sm:text-base">Beli</span>
+                                                class="flex-1 <?php echo $bsIsPreorder ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20' : 'bg-primary hover:bg-blue-700 shadow-blue-500/20'; ?> text-white font-bold py-1.5 px-3 sm:py-2.5 sm:px-4 rounded-lg shadow-sm active:scale-95 transition-all flex justify-center items-center gap-1 sm:gap-2">
+                                                <span class="material-symbols-outlined text-xs sm:text-sm"><?php echo $bsIsPreorder ? 'event_upcoming' : 'shopping_cart'; ?></span>
+                                                <span class="text-xs sm:text-base"><?php echo $bsIsPreorder ? 'Pre-Order' : 'Beli'; ?></span>
                                             </button>
                                         </div>
                                     </div>
@@ -551,6 +553,8 @@ $best_sellers = $conn->query($best_seller_query);
 
                     $initialQty = $isIntegerUnit ? 1 : 1.0;
                     $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
+                    // Pre-Order (PODO): produk kategori ayam selalu bisa dipesan walau stok 0.
+                    $isPreorder = preorder_is_poultry_category($product['category_id'] ?? null);
 
                     ?>
 
@@ -565,6 +569,7 @@ $best_sellers = $conn->query($best_seller_query);
                            echo htmlspecialchars($img_src);
                            ?>" data-category="<?php echo htmlspecialchars($product['category_name']); ?>"
                         data-unit="<?php echo htmlspecialchars($unit); ?>"
+                        data-preorder="<?php echo $isPreorder ? '1' : '0'; ?>"
                         data-stock="<?php echo $product['stock']; ?>">
                         <a href="<?= BASE_URL ?>product-detail?id=<?= $product['id'] ?>" class="relative h-32 sm:h-48 overflow-hidden rounded-t-xl bg-slate-100 block">
                             <?php
@@ -582,7 +587,13 @@ $best_sellers = $conn->query($best_seller_query);
                                     <span class="material-symbols-outlined text-4xl">image_not_supported</span>
                                 </div>
                             <?php } ?>
-                            <?php if ($product['stock'] == 0): ?>
+                            <?php if ($isPreorder): ?>
+                                <div
+                                    class="absolute top-3 left-3 bg-amber-500 text-white text-xs font-bold px-2 py-1 rounded shadow-sm inline-flex items-center gap-1">
+                                    <span class="material-symbols-outlined text-[14px]">event_upcoming</span>
+                                    Pre-Order
+                                </div>
+                            <?php elseif ($product['stock'] == 0): ?>
                                 <div
                                     class="absolute top-3 left-3 bg-slate-800 text-white text-xs font-bold px-2 py-1 rounded shadow-sm">
                                     Stok Habis
@@ -613,6 +624,10 @@ $best_sellers = $conn->query($best_seller_query);
                                         <?php echo number_format($product['price'], 0, ',', '.'); ?> /
                                         <?php echo $unit; ?></span>
                                 </div>
+                                <?php if ($isPreorder): ?>
+                                    <p class="text-[10px] sm:text-xs text-amber-700 dark:text-amber-400 font-medium -mt-2">
+                                        Dikirim sesuai tanggal pilihan (maks. H+<?php echo (int) PREORDER_MAX_DAYS; ?>)</p>
+                                <?php endif; ?>
 
                                 <!-- Weight Control -->
                                 <div
@@ -643,7 +658,13 @@ $best_sellers = $conn->query($best_seller_query);
                                             <span
                                                 class="total-price-display"><?php echo number_format($product['price'] * $initialQty, 0, ',', '.'); ?></span></span>
                                     </div>
-                                    <?php if ($product['stock'] > 0): ?>
+                                    <?php if ($isPreorder): ?>
+                                        <button onclick="addToCart(this)"
+                                            class="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-1.5 px-3 sm:py-2.5 sm:px-4 rounded-lg shadow-sm shadow-amber-500/20 active:scale-95 transition-all flex justify-center items-center gap-1 sm:gap-2">
+                                            <span class="material-symbols-outlined text-xs sm:text-sm">event_upcoming</span>
+                                            <span class="text-xs sm:text-base">Pre-Order</span>
+                                        </button>
+                                    <?php elseif ($product['stock'] > 0): ?>
                                         <button onclick="addToCart(this)"
                                             class="flex-1 bg-primary hover:bg-blue-700 text-white font-bold py-1.5 px-3 sm:py-2.5 sm:px-4 rounded-lg shadow-sm shadow-blue-500/20 active:scale-95 transition-all flex justify-center items-center gap-1 sm:gap-2">
                                             <span class="material-symbols-outlined text-xs sm:text-sm">shopping_cart</span>
@@ -699,11 +720,13 @@ $best_sellers = $conn->query($best_seller_query);
             const unit = article.dataset.unit;
             const isIntegerUnit = (unit == 'pcs' || unit == 'box' || unit == 'porsi' || unit == 'paket');
             const maxStock = parseFloat(article.dataset.stock) || 0;
+            // Pre-Order (ayam): tidak dibatasi stok.
+            const isPreorder = article.dataset.preorder === '1';
 
             let currentWeight = parseFloat(weightDisplay.innerText);
             let newWeight = currentWeight + change;
 
-            if (newWeight > maxStock) newWeight = maxStock;
+            if (!isPreorder && newWeight > maxStock) newWeight = maxStock;
             const min = isIntegerUnit ? 1 : 0.5;
             if (newWeight < min) newWeight = min;
 

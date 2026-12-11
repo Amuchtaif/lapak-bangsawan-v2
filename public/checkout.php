@@ -194,6 +194,8 @@ $order_token = bin2hex(random_bytes(16));
                             class="hidden space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
                             <label class="block text-sm font-bold text-slate-700 dark:text-slate-300">
                                 Pilih Kurir Pengiriman</label>
+                            <p class="po-rate-note text-[11px] text-slate-500 -mt-2">Ongkir adalah estimasi. Pengiriman dipesan
+                                pada tanggal kirim.</p>
                             <div id="shipping-rates-list" class="grid grid-cols-1 gap-3">
                                 <!-- Rates will be injected here -->
                             </div>
@@ -207,11 +209,81 @@ $order_token = bin2hex(random_bytes(16));
                         </div>
                 </div>
 
+                <!-- Tanggal Kirim (Pre-Order): tampil hanya bila keranjang berisi ayam -->
+                <div id="date-card" hidden
+                    class="scroll-mt-24 bg-white dark:bg-card-dark p-5 md:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-all">
+                    <div class="flex items-center justify-between gap-3 mb-1">
+                        <h2 class="text-lg md:text-xl font-bold flex items-center gap-3">
+                            <span
+                                class="flex items-center justify-center size-8 md:size-9 rounded-xl bg-primary text-white text-sm shadow-lg shadow-primary/30">2</span>
+                            Tanggal Kirim
+                        </h2>
+                        <span
+                            class="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300/60 px-2 py-0.5 text-[11px] font-bold">
+                            <span class="material-symbols-outlined text-[14px]">event_upcoming</span>Pre-Order
+                        </span>
+                    </div>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 pl-11 mb-5">Pesanan ayam dikirim pada tanggal yang
+                        Anda pilih.</p>
+
+                    <div id="date-cutoff-info"></div>
+
+                    <div id="date-loading" class="hidden grid grid-cols-4 gap-2 mt-4" aria-hidden="true"></div>
+
+                    <div id="date-fail" class="hidden mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+                        <p class="font-bold">Tanggal kirim belum bisa dimuat.</p>
+                        <p class="mt-0.5">Periksa koneksi internet Anda, lalu coba lagi.</p>
+                        <button type="button" id="date-retry"
+                            class="mt-3 min-h-[44px] rounded-lg border border-red-300 bg-white px-4 text-sm font-bold text-red-700 hover:bg-red-50">Coba
+                            lagi</button>
+                    </div>
+
+                    <div id="date-empty" class="hidden mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+                        Belum ada tanggal kirim tersedia. Hubungi kami lewat WhatsApp.
+                    </div>
+
+                    <fieldset id="date-fieldset" class="mt-4 min-w-0 border-0 p-0">
+                        <legend class="sr-only">Pilih tanggal kirim</legend>
+                        <div id="date-chips" class="grid grid-cols-4 gap-2"></div>
+                    </fieldset>
+
+                    <p id="date-confirm" aria-live="polite"
+                        class="hidden mt-4 items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-100"></p>
+                    <p id="date-error" role="alert"
+                        class="hidden mt-3 items-center gap-1.5 text-sm font-medium text-red-600">
+                        <span class="material-symbols-outlined text-[18px]">error</span>
+                        <span id="date-error-text">Pilih tanggal kirim terlebih dahulu.</span>
+                    </p>
+
+                    <p id="date-mixed-note" class="hidden mt-3 items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        <span class="material-symbols-outlined text-[16px]">info</span>
+                        <span>Pesanan Anda juga berisi produk non-ayam. Seluruh pesanan dikirim pada tanggal ini.</span>
+                    </p>
+
+                    <div id="po-note-cod"
+                        class="hidden mt-4 items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-900/50 p-3 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                        <span class="material-symbols-outlined text-[20px] text-amber-600">scale</span>
+                        <div>
+                            <p class="font-bold">Harga ayam final mengikuti berat timbang</p>
+                            <p>Ayam ditimbang saat disiapkan, jadi berat bisa sedikit berbeda dari pesanan. Anda membayar ke
+                                kurir sesuai hasil timbang.</p>
+                        </div>
+                    </div>
+                    <div id="po-note-transfer"
+                        class="hidden mt-4 items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-900/50 p-3 text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
+                        <span class="material-symbols-outlined text-[20px] text-emerald-600">lock</span>
+                        <div>
+                            <p class="font-bold">Harga tetap sesuai pesanan</p>
+                            <p>Bayar sesuai total tagihan. Selisih berat timbang tidak mengubah tagihan Anda.</p>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Payment Method -->
                 <div
                     class="bg-white dark:bg-card-dark p-5 md:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-all hover:shadow-premium">
                     <h2 class="text-lg md:text-xl font-bold mb-6 flex items-center gap-3">
-                        <span
+                        <span id="step-pay"
                             class="flex items-center justify-center size-8 md:size-9 rounded-xl bg-primary text-white text-sm shadow-lg shadow-primary/30">2</span>
                         Metode Pembayaran
                     </h2>
@@ -258,15 +330,21 @@ $order_token = bin2hex(random_bytes(16));
                             <span>Subtotal</span>
                             <span id="order-subtotal" class="font-semibold text-slate-900 dark:text-white">Rp 0</span>
                         </div>
+                        <div id="po-summary-row" class="hidden justify-between text-sm text-slate-600 dark:text-slate-400">
+                            <span>Tanggal Kirim</span>
+                            <span id="po-summary-date" class="font-semibold text-slate-400">Belum dipilih</span>
+                        </div>
                         <div class="flex justify-between text-sm text-slate-600 dark:text-slate-400">
                             <span>Biaya Pengiriman</span>
                             <span id="order-shipping" class="font-semibold text-slate-900 dark:text-white">Rp 0</span>
                         </div>
                         <div class="border-t border-slate-200 dark:border-slate-700 mt-2 pt-2">
                             <div class="flex justify-between items-end">
-                                <span class="text-sm font-medium">Total Tagihan</span>
+                                <span id="total-label" class="text-sm font-medium">Total Tagihan</span>
                                 <span id="order-total" class="font-black text-2xl text-primary">Rp 0</span>
                             </div>
+                            <p id="total-note" class="hidden text-[11px] text-amber-700 dark:text-amber-400 mt-1 text-right">Final
+                                mengikuti berat timbang</p>
                         </div>
                     </div>
 
@@ -289,9 +367,10 @@ $order_token = bin2hex(random_bytes(16));
     <div class="md:hidden fixed bottom-0 left-0 right-0 z-[60] animate-slide-up">
         <div
             class="bg-white dark:bg-card-dark border-t border-slate-200 dark:border-slate-800 p-4 pb-safe-area flex items-center justify-between gap-4 mobile-bottom-bar rounded-t-3xl">
-            <div class="flex flex-col">
-                <span class="text-xs text-slate-500 font-medium">Total Tagihan</span>
+            <div class="flex flex-col min-w-0">
+                <span id="mobile-total-label" class="text-xs text-slate-500 font-medium">Total Tagihan</span>
                 <span id="mobile-total" class="text-xl font-black text-primary">Rp 0</span>
+                <span id="mobile-date-line" class="hidden text-[11px] text-slate-500 truncate"></span>
             </div>
             <button form="checkout-form" type="submit" id="mobile-submit-btn"
                 class="flex-1 bg-primary hover:bg-primary-dark text-white font-bold py-3.5 px-6 rounded-xl shadow-xl shadow-primary/20 flex justify-center items-center gap-2">
@@ -302,6 +381,11 @@ $order_token = bin2hex(random_bytes(16));
         </div>
     </div>
 
+    <style>
+        /* Pre-Order: banner jadwal kurir lokal lama hanya untuk keranjang tanpa ayam. */
+        #shipping-rates-section[data-po="1"] .local-courier-banner { display: none; }
+        #shipping-rates-section:not([data-po="1"]) .po-rate-note { display: none; }
+    </style>
     <script>
         const BASE_URL = '<?= BASE_URL ?>';
         const getImageUrl = (path) => {
@@ -325,25 +409,69 @@ $order_token = bin2hex(random_bytes(16));
         let shippingCost = 0;
         let total = 0; // Local var for subtotal display reference if needed, or just use baseTotal
 
-        cart.forEach(item => {
-            baseTotal += item.total_price;
-            total += item.total_price;
-            const itemImg = getImageUrl(item.image);
-            itemsContainer.innerHTML += `
+        // ===== Pre-Order ayam (PODO): state & helper =====
+        // Server yang menentukan item ayam & tanggal tersedia (api_calculate_total.php / api/delivery_dates.php).
+        let hasPreorder = false;
+        let hasNonPreorder = false;
+        const preorderIds = new Set();
+        let deliveryDates = [];     // [{date,label,available,reason}]
+        let selectedDate = '';
+        let dateLoadFailed = false;
+        let cutoffLabel = '17:00 WIB'; // diganti dengan nilai dari server saat daftar tanggal dimuat
+
+        const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const MONTHS_FULL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const DAYS_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+        const DAYS_FULL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        // Kalender murni dari string Y-m-d (tidak memakai jam perangkat)
+        function ymdParts(ymd) {
+            const [y, m, d] = String(ymd).split('-').map(Number);
+            return { y, m, d, dow: new Date(Date.UTC(y, m - 1, d)).getUTCDay() };
+        }
+        function dateText(ymd, style) {
+            const p = ymdParts(ymd);
+            if (style === 'full') return `${DAYS_FULL[p.dow]}, ${p.d} ${MONTHS_FULL[p.m - 1]} ${p.y}`;
+            if (style === 'mid') return `${DAYS_FULL[p.dow]}, ${p.d} ${MONTHS_SHORT[p.m - 1]}`;
+            return `${DAYS_SHORT[p.dow]}, ${p.d} ${MONTHS_SHORT[p.m - 1]}`;
+        }
+        function fmtKg(n) {
+            const v = Math.round(parseFloat(n) * 1000) / 1000;
+            return String(v).replace('.', ',');
+        }
+        const isCod = () => (document.querySelector('input[name="payment_method"]:checked') || {}).value === 'cod';
+
+        function renderItems() {
+            const cod = isCod();
+            itemsContainer.innerHTML = cart.map(item => {
+                const itemImg = getImageUrl(item.image);
+                const isPo = hasPreorder && preorderIds.has(String(item.product_id));
+                const weightText = (isPo && cod) ? '±' + fmtKg(item.weight) : item.weight;
+                const poBadge = isPo
+                    ? `<span class="ml-1 inline-flex items-center gap-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300/60 px-1.5 py-0.5 text-[10px] font-bold align-middle"><span class="material-symbols-outlined text-[12px]">scale</span>Ditimbang</span>`
+                    : '';
+                return `
                <div class="flex gap-4">
                     <div class="size-16 shrink-0 bg-white dark:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-600 overflow-hidden flex items-center justify-center">
-                        ${itemImg ? `<img src="${itemImg}" alt="${item.name}" class="w-full h-full object-cover">` : '<span class="material-symbols-outlined text-slate-400">image</span>'}
+                        ${itemImg ? `<img src="${esc(itemImg)}" alt="${esc(item.name)}" class="w-full h-full object-cover">` : '<span class="material-symbols-outlined text-slate-400">image</span>'}
                     </div>
                     <div class="flex-1 min-w-0">
-                        <h4 class="font-bold text-sm text-slate-900 dark:text-white line-clamp-2 leading-tight mb-1">${item.name}</h4>
+                        <h4 class="font-bold text-sm text-slate-900 dark:text-white line-clamp-2 leading-tight mb-1">${esc(item.name)}</h4>
                         <div class="flex justify-between items-end">
-                             <p class="text-xs text-slate-500">${item.weight} <span class="lowercase">${item.unit || 'kg'}</span></p>
+                             <p class="text-xs text-slate-500">${weightText} <span class="lowercase">${esc(item.unit || 'kg')}</span>${poBadge}</p>
                              <span class="font-bold text-sm">Rp ${new Intl.NumberFormat('id-ID').format(item.total_price)}</span>
                         </div>
                     </div>
                 </div>
             `;
+            }).join('');
+        }
+
+        cart.forEach(item => {
+            baseTotal += item.total_price;
+            total += item.total_price;
         });
+        renderItems();
         const formattedSubtotal = 'Rp ' + new Intl.NumberFormat('id-ID').format(total);
         if (subtotalEl) subtotalEl.innerText = formattedSubtotal;
 
@@ -355,6 +483,11 @@ $order_token = bin2hex(random_bytes(16));
         })
             .then(res => res.json())
             .then(data => {
+                if (data && data.has_preorder) {
+                    (data.preorder_product_ids || []).forEach(id => preorderIds.add(String(id)));
+                    hasNonPreorder = !!data.has_non_preorder;
+                    enablePreorder(data.delivery || null);
+                }
                 if (data.total !== undefined) {
                     totalEl.innerText = data.total_formatted;
                     baseTotal = data.total; // Correctly initialize baseTotal here
@@ -380,7 +513,176 @@ $order_token = bin2hex(random_bytes(16));
                         divider.insertAdjacentHTML('beforebegin', discountHtml);
                     }
                 }
-            });
+            })
+            .catch(err => console.error('Calculate total error:', err));
+
+        // ===== Pre-Order: kartu tanggal kirim =====
+        const dateCard = document.getElementById('date-card');
+        const dateChips = document.getElementById('date-chips');
+        const dateFieldset = document.getElementById('date-fieldset');
+        const dateCutoffInfo = document.getElementById('date-cutoff-info');
+        const dateLoading = document.getElementById('date-loading');
+        const dateFail = document.getElementById('date-fail');
+        const dateEmpty = document.getElementById('date-empty');
+        const dateConfirm = document.getElementById('date-confirm');
+        const dateError = document.getElementById('date-error');
+
+        function setFlex(el, on) {
+            el.classList.toggle('hidden', !on);
+            el.classList.toggle('flex', on);
+        }
+
+        // Dipanggil sekali bila server menyatakan keranjang berisi ayam.
+        function enablePreorder(block) {
+            if (!hasPreorder) {
+                hasPreorder = true;
+                dateCard.hidden = false;
+                document.getElementById('step-pay').textContent = '3';
+                document.getElementById('shipping-rates-section').dataset.po = '1';
+                setFlex(document.getElementById('po-summary-row'), true);
+                setFlex(document.getElementById('date-mixed-note'), hasNonPreorder);
+            }
+            if (block) applyDelivery(block); else loadDates();
+            renderItems();
+            togglePaymentInfo();
+            refreshDateSummary();
+        }
+
+        function showDateLoading() {
+            dateLoading.innerHTML = Array.from({ length: 7 }, () => '<div class="animate-pulse bg-slate-100 dark:bg-slate-800 rounded-xl min-h-[84px]"></div>').join('');
+            dateLoading.classList.remove('hidden');
+            dateLoading.classList.add('grid');
+            dateFail.classList.add('hidden');
+            dateEmpty.classList.add('hidden');
+            dateChips.innerHTML = '';
+        }
+
+        // Ambil ulang daftar tanggal dari server. Mengembalikan true bila berhasil.
+        async function loadDates() {
+            showDateLoading();
+            try {
+                const res = await fetch(BASE_URL + 'api/delivery_dates.php', { cache: 'no-store' });
+                const data = await res.json();
+                const block = data.delivery || (data.dates ? { cutoff_label: '17:00 WIB', cutoff_passed: false, dates: data.dates } : null);
+                if (!data.success || !block) throw new Error('bad response');
+                dateLoadFailed = false;
+                applyDelivery(block);
+                return true;
+            } catch (err) {
+                console.error('Delivery dates error:', err);
+                dateLoadFailed = true;
+                dateLoading.classList.add('hidden');
+                dateLoading.classList.remove('grid');
+                dateFail.classList.remove('hidden');
+                return false;
+            }
+        }
+        document.getElementById('date-retry').addEventListener('click', loadDates);
+
+        function applyDelivery(block) {
+            dateLoading.classList.add('hidden');
+            dateLoading.classList.remove('grid');
+            dateFail.classList.add('hidden');
+            dateLoadFailed = false;
+
+            let list = (block.dates || []).map(d => ({
+                date: d.date,
+                label: d.label || dateText(d.date),
+                available: d.available !== false,
+                reason: d.reason || ''
+            }));
+            // Setelah cut-off, hari-hari yang sudah lewat batas tidak ditampilkan sama sekali.
+            if (block.cutoff_passed) list = list.filter(d => d.available);
+            deliveryDates = list;
+
+            if (selectedDate && !list.some(d => d.date === selectedDate && d.available)) {
+                selectedDate = '';
+            }
+
+            cutoffLabel = block.cutoff_label || cutoffLabel;
+            const cutoff = esc(cutoffLabel);
+            const firstAvail = list.find(d => d.available);
+            if (block.cutoff_passed) {
+                dateCutoffInfo.innerHTML = `<div class="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-900/50 p-3 text-xs text-amber-900 dark:text-amber-200 leading-relaxed"><span class="material-symbols-outlined text-[20px]">schedule</span><p>Sudah lewat <strong>pukul ${cutoff}</strong>. Pengiriman paling cepat <strong>${firstAvail ? esc(firstAvail.label === 'Lusa' ? 'lusa' : firstAvail.label) : '-'}</strong>${firstAvail ? ' (' + esc(dateText(firstAvail.date, 'mid')) + ')' : ''}.</p></div>`;
+            } else {
+                dateCutoffInfo.innerHTML = `<div class="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-900/50 p-3 text-xs text-blue-800 dark:text-blue-200 leading-relaxed"><span class="material-symbols-outlined text-[20px]">schedule</span><p>Pesan <strong>sebelum pukul ${cutoff}</strong> hari ini untuk pengiriman <strong>besok</strong>. Tanggal kirim bisa dipilih sampai ${parseInt(block.max_days, 10) || 7} hari ke depan.</p></div>`;
+            }
+
+            dateEmpty.classList.toggle('hidden', list.length > 0);
+            dateFieldset.classList.toggle('hidden', list.length === 0);
+            renderChips();
+            refreshDateSummary();
+        }
+
+        function renderChips() {
+            dateChips.innerHTML = deliveryDates.map(d => {
+                const p = ymdParts(d.date);
+                const tag = d.label === 'Besok'
+                    ? '<span class="rounded-full bg-emerald-100 text-emerald-700 px-1.5 text-[10px] font-bold">Besok</span>'
+                    : (d.label === 'Lusa'
+                        ? '<span class="rounded-full bg-sky-100 text-sky-700 px-1.5 text-[10px] font-bold">Lusa</span>'
+                        : '<span class="h-[16px]"></span>');
+                const dis = d.available ? '' : 'disabled';
+                const cls = d.available ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800' : 'opacity-50 cursor-not-allowed';
+                return `
+                <label title="${esc(d.available ? '' : d.reason)}"
+                    class="group relative ${cls} rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-card-dark text-center py-2.5 px-1 min-h-[84px] flex flex-col items-center justify-center gap-0.5 transition-all has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40">
+                    <input type="radio" name="delivery_date" form="checkout-form" value="${d.date}" class="sr-only" ${dis} ${selectedDate === d.date ? 'checked' : ''}>
+                    <span class="material-symbols-outlined absolute top-1 right-1 text-[16px] text-primary hidden group-has-[:checked]:block" style="font-variation-settings:'FILL' 1">check_circle</span>
+                    <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 group-has-[:checked]:text-primary">${DAYS_SHORT[p.dow]}</span>
+                    <span class="text-xl font-black leading-none text-slate-900 dark:text-white group-has-[:checked]:text-primary tabular-nums">${p.d}</span>
+                    <span class="text-[11px] text-slate-500 group-has-[:checked]:text-primary">${MONTHS_SHORT[p.m - 1]}</span>
+                    ${tag}
+                </label>`;
+            }).join('');
+        }
+
+        dateChips.addEventListener('change', (e) => {
+            if (e.target && e.target.name === 'delivery_date') {
+                selectedDate = e.target.value;
+                clearDateError();
+                refreshDateSummary();
+            }
+        });
+
+        function refreshDateSummary() {
+            const sumEl = document.getElementById('po-summary-date');
+            const mobLine = document.getElementById('mobile-date-line');
+            if (!hasPreorder) return;
+            if (selectedDate) {
+                sumEl.textContent = dateText(selectedDate);
+                sumEl.classList.remove('text-slate-400');
+                sumEl.classList.add('text-slate-900', 'dark:text-white');
+                mobLine.textContent = 'Kirim ' + dateText(selectedDate);
+                dateConfirm.innerHTML = `<span class="material-symbols-outlined text-[18px] text-emerald-600" style="font-variation-settings:'FILL' 1">check_circle</span><span>Dikirim ${esc(dateText(selectedDate, 'full'))}</span>`;
+                setFlex(dateConfirm, true);
+            } else {
+                sumEl.textContent = 'Belum dipilih';
+                sumEl.classList.add('text-slate-400');
+                sumEl.classList.remove('text-slate-900', 'dark:text-white');
+                mobLine.textContent = 'Pilih tanggal kirim';
+                setFlex(dateConfirm, false);
+            }
+            mobLine.classList.remove('hidden');
+        }
+
+        function showDateError(msg) {
+            document.getElementById('date-error-text').textContent = msg || 'Pilih tanggal kirim terlebih dahulu.';
+            setFlex(dateError, true);
+            dateCard.classList.add('ring-2', 'ring-red-400', 'border-red-300');
+            dateCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const first = dateChips.querySelector('input:not([disabled])');
+            if (first) first.focus({ preventScroll: true });
+        }
+        function clearDateError() {
+            setFlex(dateError, false);
+            dateCard.classList.remove('ring-2', 'ring-red-400', 'border-red-300');
+        }
+
+        // Tab aktif lagi → segarkan daftar tanggal (cut-off bisa berlalu saat tab di latar).
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && hasPreorder) loadDates();
+        });
 
         // Payment Toggle
         function togglePaymentInfo() {
@@ -395,6 +697,15 @@ $order_token = bin2hex(random_bytes(16));
                 if (submitBtnText) submitBtnText.innerText = 'Buat Pesanan (COD)';
                 if (mobileBtnText) mobileBtnText.innerText = 'Pesan COD';
             }
+
+            // Pre-Order: catatan harga, label total, dan berat item mengikuti metode bayar.
+            const estimate = hasPreorder && method === 'cod';
+            setFlex(document.getElementById('po-note-cod'), hasPreorder && method === 'cod');
+            setFlex(document.getElementById('po-note-transfer'), hasPreorder && method === 'transfer');
+            document.getElementById('total-label').innerText = estimate ? 'Estimasi Total' : 'Total Tagihan';
+            document.getElementById('mobile-total-label').innerText = estimate ? 'Estimasi Total' : 'Total Tagihan';
+            document.getElementById('total-note').classList.toggle('hidden', !estimate);
+            if (hasPreorder) renderItems();
         }
         // Initialize
         togglePaymentInfo();
@@ -439,6 +750,24 @@ $order_token = bin2hex(random_bytes(16));
                 return;
             }
 
+            // Pre-Order: tanggal kirim wajib dipilih; daftar disegarkan tepat sebelum submit.
+            if (hasPreorder) {
+                if (dateLoadFailed || deliveryDates.length === 0) {
+                    const okLoad = await loadDates();
+                    if (!okLoad) { showDateError('Pilih tanggal kirim terlebih dahulu.'); return; }
+                }
+                if (!selectedDate) {
+                    showDateError('Pilih tanggal kirim terlebih dahulu.');
+                    return;
+                }
+                const before = selectedDate;
+                await loadDates();
+                if (!selectedDate || selectedDate !== before) {
+                    await dateExpiredNotice();
+                    return;
+                }
+            }
+
             // UI Protections
             const submitBtn = document.getElementById('submit-btn');
             const btnText = document.getElementById('btn-text');
@@ -477,7 +806,8 @@ $order_token = bin2hex(random_bytes(16));
                 total: baseTotal + shippingCost,
                 shipping_cost: shippingCost,
                 dest_lat: document.getElementById('dest-lat').value,
-                dest_lng: document.getElementById('dest-lng').value
+                dest_lng: document.getElementById('dest-lng').value,
+                delivery_date: hasPreorder ? selectedDate : undefined
             };
 
             try {
@@ -514,23 +844,53 @@ $order_token = bin2hex(random_bytes(16));
                         });
                     }
                 } else {
-                    alert('Gagal: ' + result.message);
-                    // Reset button on failure
-                    submitBtn.disabled = false;
-                    submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
-                    btnText.innerText = 'Selesaikan Pesanan';
-                    btnSpinner.classList.add('hidden');
+                    resetSubmitButtons();
+                    if (result.code && String(result.code).indexOf('delivery_date') === 0) {
+                        // Server menolak tanggal kirim (kosong / lewat cut-off / di luar rentang).
+                        if (!hasPreorder) enablePreorder(null);
+                        selectedDate = '';
+                        await dateExpiredNotice(result.message);
+                    } else {
+                        alert('Gagal: ' + result.message);
+                    }
                 }
             } catch (err) {
                 console.error(err);
                 alert('Terjadi kesalahan. Silakan coba lagi.');
-                // Reset button on error
-                submitBtn.disabled = false;
-                submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
-                btnText.innerText = 'Selesaikan Pesanan';
-                btnSpinner.classList.add('hidden');
+                resetSubmitButtons();
             }
         });
+
+        // Kembalikan tombol submit (desktop & mobile) setelah gagal.
+        function resetSubmitButtons() {
+            [document.getElementById('submit-btn'), document.getElementById('mobile-submit-btn')].forEach(btn => {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-75', 'cursor-not-allowed');
+                }
+            });
+            const sp = document.getElementById('btn-spinner');
+            const msp = document.getElementById('mobile-btn-spinner');
+            if (sp) sp.classList.add('hidden');
+            if (msp) msp.classList.add('hidden');
+            togglePaymentInfo();
+        }
+
+        // Tanggal kirim kedaluwarsa / ditolak server: beri tahu, muat ulang pilihan, arahkan ke kartu tanggal.
+        async function dateExpiredNotice(serverMsg) {
+            await loadDates();
+            selectedDate = '';
+            renderChips();
+            refreshDateSummary();
+            await Swal.fire({
+                title: 'Tanggal kirim tidak tersedia',
+                text: 'Batas pesanan pukul ' + cutoffLabel + ' sudah lewat atau tanggal tidak valid. Silakan pilih tanggal kirim yang baru.',
+                icon: 'warning',
+                confirmButtonColor: '#0d59f2',
+                confirmButtonText: 'Pilih ulang'
+            });
+            showDateError('Pilih tanggal kirim terlebih dahulu.');
+        }
 
         // --- Biteship Logic ---
 
@@ -702,8 +1062,10 @@ $order_token = bin2hex(random_bytes(16));
                     const hasLocal = data.pricing.some(r => r.company === 'local');
 
                     if (hasLocal) {
+                        // Pre-Order: jadwal kurir lokal lama disembunyikan (CSS [data-po]) dan diganti satu baris.
+                        html += `<p class="po-rate-note text-[11px] text-slate-600 dark:text-slate-400 mb-3">Tanggal kirim mengikuti pilihan Anda di atas.</p>`;
                         html += `
-                        <div class="mb-3 p-4 bg-primary/5 border border-primary/10 rounded-xl flex items-start gap-3 shadow-sm border-l-4">
+                        <div class="local-courier-banner mb-3 p-4 bg-primary/5 border border-primary/10 rounded-xl flex items-start gap-3 shadow-sm border-l-4">
                             <span class="material-symbols-outlined text-primary text-xl">info</span>
                             <div class="text-[11px] md:text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                                 <p class="font-bold text-primary mb-1 text-sm">Jadwal Pengiriman Kurir Lokal:</p>

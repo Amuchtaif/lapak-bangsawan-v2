@@ -2,6 +2,7 @@
 header('Content-Type: application/json');
 require_once dirname(__DIR__) . "/config/init.php";
 require_once dirname(__DIR__) . "/includes/cart_helper.php";
+require_once dirname(__DIR__) . "/helpers/preorder.php"; // Pre-Order ayam (PODO-02)
 
 $input = json_decode(file_get_contents('php://input'), true);
 
@@ -90,6 +91,7 @@ $conn->begin_transaction();
 try {
     // 5. Item Validation & Stock Check & Price Verification (SECURITY)
     $verified_items = [];
+    $has_preorder = false;
 
     foreach ($items_input as $item) {
         $pid = intval($item['product_id']);
@@ -167,8 +169,14 @@ try {
         } else {
             $current_stock = floatval($product['stock']);
 
+            // PODO-02: item ayam = pre-order → tanpa cek/potong stok (stok dipotong saat DO ditimbang).
+            $is_poultry = preorder_is_poultry_category($product['category_id']);
+            if ($is_poultry) {
+                $has_preorder = true;
+            }
+
             // Check Stock
-            if ($current_stock < $reqWeight) {
+            if (!$is_poultry && $current_stock < $reqWeight) {
                 throw new Exception("Stok tidak mencukupi untuk item: " . $product['name'] . ". Sisa stok: " . $current_stock);
             }
 
@@ -189,13 +197,24 @@ try {
                 'stock' => $current_stock,
                 'category' => $cat_name,
                 'unit' => $reqUnit,
-                'is_package' => false
+                'is_package' => false,
+                'is_poultry' => $is_poultry
             ];
         }
     }
 
     if (empty($verified_items)) {
         throw new Exception("Tidak ada item yang valid dalam pesanan.");
+    }
+
+    // PODO-02: pesanan berisi ayam → pre-order, tanggal kirim wajib & divalidasi server (WIB, cut-off).
+    $delivery_date = null;
+    if ($has_preorder) {
+        $dv = preorder_validate_delivery_date($input['delivery_date'] ?? null);
+        if (!$dv['ok']) {
+            throw new PreorderDateException($dv['message'], $dv['code']);
+        }
+        $delivery_date = $dv['date'];
     }
 
     // 6. Calculate Totals (Using Verified Data)
@@ -249,6 +268,13 @@ try {
 
     $order_id = (int) $conn->insert_id;
 
+    if ($has_preorder) {
+        $pst = $conn->prepare("UPDATE orders SET is_preorder = 1, delivery_date = ? WHERE id = ?");
+        $pst->bind_param("si", $delivery_date, $order_id);
+        $pst->execute();
+        $pst->close();
+    }
+
     // 9. Insert Order Items & Deduct Stock
     foreach ($verified_items as $item) {
         $p_id = $item['product_id'];
@@ -265,16 +291,17 @@ try {
                 $upd->bind_param("di", $new_comp_stock, $comp['product_id']);
                 $upd->execute();
             }
-        } else {
+        } elseif (empty($item['is_poultry'])) {
             $new_stock = $item['stock'] - $qty;
             $upd = $conn->prepare("UPDATE products SET stock = ? WHERE id = ?");
             $upd->bind_param("di", $new_stock, $p_id);
             $upd->execute();
         }
 
-        // Insert Item
-        $ins = $conn->prepare("INSERT INTO order_items (order_id, product_id, product_name, weight, price_per_kg, buy_price, subtotal) VALUES (?, ?, ?, ?, ?, ?, ?)");
-        $ins->bind_param("iisdddd", $order_id, $p_id, $item['name'], $qty, $price, $buy_price, $subtotal_item);
+        // Insert Item (item ayam: requires_weighing=1, stok dipotong nanti saat timbang DO)
+        $needs_weigh = !empty($item['is_poultry']) ? 1 : 0;
+        $ins = $conn->prepare("INSERT INTO order_items (order_id, product_id, product_name, weight, price_per_kg, buy_price, subtotal, requires_weighing) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        $ins->bind_param("iisddddi", $order_id, $p_id, $item['name'], $qty, $price, $buy_price, $subtotal_item, $needs_weigh);
         $ins->execute();
     }
 
@@ -312,6 +339,11 @@ try {
             }
         }
 
+        if ($delivery_date) {
+            $msg .= "\n*Tanggal Kirim (Pre-Order):* " . date('d-m-Y', strtotime($delivery_date)) . "\n";
+            $msg .= "_Harga ayam final mengikuti berat timbang._\n";
+        }
+
         $msg .= "\n*Alamat:* " . $address . "\n";
         $msg .= "*Pembayaran:* " . (($payment_method == 'cod') ? 'COD (Bayar Ditempat)' : $payment_method) . "\n";
 
@@ -329,6 +361,10 @@ try {
         ]);
     }
 
+} catch (PreorderDateException $e) {
+    $conn->rollback();
+    // Kode galat untuk UI + tanggal tersedia terbaru agar chip bisa disegarkan.
+    echo json_encode(['success' => false, 'code' => $e->errorCode, 'message' => $e->getMessage(), 'dates' => preorder_available_dates()]);
 } catch (Exception $e) {
     $conn->rollback();
     error_log("Checkout Error: " . $e->getMessage());

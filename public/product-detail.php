@@ -35,6 +35,8 @@ $similar_products = $conn->query($similar_query);
 
 // Unit settings (same logic as in market.php)
 $category_name = $product['category_name'];
+// Pre-Order (PODO): produk kategori ayam selalu bisa dipesan walau stok 0.
+$isPreorder = preorder_is_poultry_category($product['category_id'] ?? null);
 $isPcsCategory = in_array($category_name, ['Frozen Food', 'Produk Jadi']);
 $unit = $product['unit'] ?: ($isPcsCategory ? 'pcs' : 'kg');
 $isIntegerUnit = in_array($unit, ['pcs', 'box', 'porsi', 'paket']);
@@ -155,6 +157,7 @@ $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
                  data-image="<?= htmlspecialchars($img_src) ?>" 
                  data-category="<?= htmlspecialchars($product['category_name']) ?>"
                  data-unit="<?= htmlspecialchars($unit) ?>"
+                 data-preorder="<?= $isPreorder ? '1' : '0' ?>"
                  data-stock="<?= $product['stock'] ?>">
                 
                 <div class="mb-6">
@@ -165,7 +168,12 @@ $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
                         <?= htmlspecialchars($product['name']) ?>
                     </h1>
                     <div class="flex items-center gap-4 text-sm font-medium">
-                        <?php if ($product['stock'] > 0): ?>
+                        <?php if ($isPreorder): ?>
+                            <div class="flex items-center gap-1.5 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-1.5 text-amber-800 text-xs font-bold">
+                                <span class="material-symbols-outlined text-[18px]">event_upcoming</span>
+                                Pre-Order · pilih tanggal kirim saat checkout
+                            </div>
+                        <?php elseif ($product['stock'] > 0): ?>
                             <div class="flex items-center gap-1.5 text-green-500">
                                 <span class="material-symbols-outlined text-[18px]">check_circle</span>
                                 Stok Tersedia: <?= (int)$product['stock'] ?> <?= $unit ?>
@@ -213,8 +221,14 @@ $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
                                 <span class="text-[10px] md:text-xs font-bold uppercase text-slate-400 tracking-widest block mb-1">Total Harga</span>
                                 <span class="text-2xl md:text-3xl font-black text-primary">Rp <span class="total-price-display"><?= number_format($product['price'] * $initialQty, 0, ',', '.') ?></span></span>
                             </div>
-                            <?php if ($product['stock'] > 0): ?>
-                                <button onclick="addToCart(this)" 
+                            <?php if ($isPreorder): ?>
+                                <button onclick="addToCart(this)"
+                                        class="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-black py-3.5 md:py-4 px-6 md:px-8 rounded-xl md:rounded-2xl shadow-xl shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-2 md:gap-3">
+                                    <span class="material-symbols-outlined text-[20px] md:text-[24px]">event_upcoming</span>
+                                    <span>Pre-Order</span>
+                                </button>
+                            <?php elseif ($product['stock'] > 0): ?>
+                                <button onclick="addToCart(this)"
                                         class="flex-1 bg-primary hover:bg-blue-700 text-white font-black py-3.5 md:py-4 px-6 md:px-8 rounded-xl md:rounded-2xl shadow-xl shadow-primary/20 hover:shadow-primary/30 active:scale-95 transition-all flex items-center justify-center gap-2 md:gap-3">
                                     <span class="material-symbols-outlined text-[20px] md:text-[24px]">shopping_cart</span>
                                     <span>Beli Sekarang</span>
@@ -336,11 +350,13 @@ $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
             const step = isIntegerUnit ? 1 : 0.5;
             const min = isIntegerUnit ? 1 : 0.5;
             const maxStock = parseFloat(container.dataset.stock) || 0;
+            // Pre-Order (ayam): tidak dibatasi stok.
+            const isPreorder = container.dataset.preorder === '1';
 
             let currentWeight = parseFloat(weightDisplay.innerText);
             let newWeight = currentWeight + change;
 
-            if (newWeight > maxStock) newWeight = maxStock;
+            if (!isPreorder && newWeight > maxStock) newWeight = maxStock;
             if (newWeight < min) newWeight = min;
 
             weightDisplay.innerText = isIntegerUnit

@@ -1,6 +1,28 @@
 <?php
 require("auth_session.php");
 require_once dirname(__DIR__) . "/config/init.php";
+require_once ROOT_PATH . "includes/admin/po_common.php";
+require_once ROOT_PATH . "helpers/delivery_order.php";
+
+/** Pesanan Pre-Order: tanpa DO hanya boleh Pending/Dibatalkan; dengan DO status hanya lewat DO. Mengembalikan pesan galat atau null. */
+function po_status_block(mysqli $conn, int $order_id, string $status): ?string
+{
+    $stmt = $conn->prepare("SELECT o.is_preorder, o.status, (SELECT COUNT(*) FROM delivery_orders d WHERE d.order_id = o.id) AS do_count FROM orders o WHERE o.id = ? LIMIT 1");
+    $stmt->bind_param('i', $order_id);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$row || empty($row['is_preorder'])) {
+        return null;
+    }
+    if ((int) $row['do_count'] > 0) {
+        return "Status pesanan Pre-Order diatur lewat Delivery Order. Ubah dari halaman Delivery Order.";
+    }
+    if (!in_array($status, ['pending', 'cancelled'], true)) {
+        return "Pesanan Pre-Order belum punya DO, jadi hanya bisa Pending atau Dibatalkan. Buat DO dari halaman Pre-Order & DO.";
+    }
+    return null;
+}
 
 // Update Status
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
@@ -13,6 +35,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
         $_SESSION['status_type'] = "error";
     } elseif (!in_array($status, $allowed_statuses, true)) {
         $_SESSION['status_msg'] = "Status pesanan tidak valid.";
+        $_SESSION['status_type'] = "error";
+    } elseif (($po_block = po_status_block($conn, $order_id, $status)) !== null) {
+        // PODO-04b: pesanan Pre-Order tidak boleh melewati alur DO (ditegakkan di server).
+        $_SESSION['status_msg'] = $po_block;
         $_SESSION['status_type'] = "error";
     } else {
         order_assert_editable($conn, $order_id);
@@ -48,23 +74,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_order'])) {
     }
     $order_id = intval($_POST['order_id'] ?? 0);
     order_assert_editable($conn, $order_id);
-    // First delete order items
-    $stmt_di = $conn->prepare("DELETE FROM order_items WHERE order_id = ?");
-    $stmt_di->bind_param("i", $order_id);
-    $stmt_di->execute();
-    $stmt_di->close();
-    // Then delete order
-    $stmt_do = $conn->prepare("DELETE FROM orders WHERE id = ?");
-    $stmt_do->bind_param("i", $order_id);
-    if ($stmt_do->execute()) {
+    // PODO-04c (M-01): pesanan ber-DO → lepaskan DO dulu (stok timbang dikembalikan). Ditolak bila DO sudah dikirim/diterima atau order kurir masih aktif.
+    // N-01: lepas DO + hapus item + hapus pesanan dalam SATU transaksi (stok tidak kembali bila hapus gagal).
+    $conn->begin_transaction();
+    try {
+        $rel = do_release_for_order($conn, $order_id, 'Pesanan dihapus admin', (int) ($_SESSION['user_id'] ?? 0), 'delete', true, true);
+        if (empty($rel['ok'])) {
+            $conn->rollback();
+            $_SESSION['status_msg'] = "Pesanan tidak dihapus. " . ($rel['message'] ?? 'DO tidak bisa dilepas.');
+            $_SESSION['status_type'] = "error";
+            header("Location: orders");
+            exit();
+        }
+        // First delete order items
+        $stmt_di = $conn->prepare("DELETE FROM order_items WHERE order_id = ?");
+        $stmt_di->bind_param("i", $order_id);
+        if (!$stmt_di->execute()) {
+            throw new RuntimeException('Gagal menghapus item pesanan.');
+        }
+        $stmt_di->close();
+        // Then delete order
+        $stmt_do = $conn->prepare("DELETE FROM orders WHERE id = ?");
+        $stmt_do->bind_param("i", $order_id);
+        if (!$stmt_do->execute()) {
+            throw new RuntimeException('Gagal menghapus pesanan.');
+        }
+        $stmt_do->close();
+        $conn->commit();
         log_activity("DELETE_ORDER", "Menghapus pesanan #$order_id");
-        $_SESSION['status_msg'] = "Order #$order_id has been deleted.";
+        $_SESSION['status_msg'] = "Order #$order_id has been deleted." . (!empty($rel['restored']) ? " Stok hasil timbang dikembalikan." : "");
         $_SESSION['status_type'] = "success";
-    } else {
+    } catch (Throwable $e) {
+        $conn->rollback();
+        error_log('Delete order #' . $order_id . ' gagal: ' . $e->getMessage());
         $_SESSION['status_msg'] = "Failed to delete order.";
         $_SESSION['status_type'] = "error";
     }
-    $stmt_do->close();
     header("Location: orders");
     exit();
 }
@@ -109,6 +154,12 @@ if ($filter_status !== '') {
         $status_sql = " AND status = ?";
         $status_param = $filter_status;
     }
+}
+
+// PODO-04: filter khusus pesanan Pre-Order
+$filter_po = (($_GET['po'] ?? '') === '1');
+if ($filter_po) {
+    $status_sql .= " AND is_preorder = 1";
 }
 
 $page = isset($_GET['page']) ? max(1, (int) $_GET['page']) : 1;
@@ -620,7 +671,14 @@ $orders_result = $stmt_ord->get_result();
                                     <div class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 text-sm text-slate-600 dark:text-slate-400">
                                         <?= htmlspecialchars(ucfirst((string) $order_data['status'])) ?>
                                     </div>
-                                <?php else: ?>
+                                <?php elseif (!empty($order_data['is_preorder']) && ($st_do_row = (function () use ($conn, $oid) { $q = $conn->prepare("SELECT id, do_number FROM delivery_orders WHERE order_id = ? ORDER BY id DESC LIMIT 1"); $q->bind_param('i', $oid); $q->execute(); $r = $q->get_result()->fetch_assoc(); $q->close(); return $r; })())): ?>
+                                    <div class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 text-sm text-slate-700 dark:text-slate-300 font-semibold">
+                                        <?= htmlspecialchars(ucfirst((string) $order_data['status'])) ?>
+                                    </div>
+                                    <p class="mt-3 text-sm text-slate-600 dark:text-slate-400">Status diatur lewat DO.
+                                        <a class="text-primary font-semibold hover:underline" href="<?= BASE_URL ?>admin/delivery_orders?date=<?= htmlspecialchars((string) $order_data['delivery_date']) ?>#do-<?= (int) $st_do_row['id'] ?>">Buka <?= htmlspecialchars($st_do_row['do_number']) ?></a></p>
+                                <?php else:
+                                    $st_po_nodo = !empty($order_data['is_preorder']); ?>
                                 <form method="POST">
                                     <input type="hidden" name="order_id" value="<?php echo $order_data['id']; ?>">
                                     <input type="hidden" name="update_status" value="1">
@@ -628,9 +686,9 @@ $orders_result = $stmt_ord->get_result();
                                     <div class="custom-select-wrapper relative mb-4">
                                         <select name="status" class="hidden">
                                             <option value="pending" <?php echo $order_data['status'] == 'pending' ? 'selected' : ''; ?>>Pending</option>
-                                            <option value="ready_to_ship" <?php echo $order_data['status'] == 'ready_to_ship' ? 'selected' : ''; ?>>Siap Dikirim</option>
-                                            <option value="shipped" <?php echo $order_data['status'] == 'shipped' ? 'selected' : ''; ?>>Dalam Pengiriman</option>
-                                            <option value="completed" <?php echo $order_data['status'] == 'completed' ? 'selected' : ''; ?>>Selesai</option>
+                                            <?php if (empty($st_po_nodo)): ?><option value="ready_to_ship" <?php echo $order_data['status'] == 'ready_to_ship' ? 'selected' : ''; ?>>Siap Dikirim</option><?php endif; ?>
+                                            <?php if (empty($st_po_nodo)): ?><option value="shipped" <?php echo $order_data['status'] == 'shipped' ? 'selected' : ''; ?>>Dalam Pengiriman</option><?php endif; ?>
+                                            <?php if (empty($st_po_nodo)): ?><option value="completed" <?php echo $order_data['status'] == 'completed' ? 'selected' : ''; ?>>Selesai</option><?php endif; ?>
                                             <option value="cancelled" <?php echo $order_data['status'] == 'cancelled' ? 'selected' : ''; ?>>Dibatalkan</option>
                                         </select>
                                         <button type="button" class="custom-select-trigger w-full flex items-center justify-between rounded-lg border border-slate-200 bg-white dark:bg-slate-800 dark:border-slate-700 text-slate-700 dark:text-slate-300 px-3 py-2 text-sm focus:ring-primary focus:border-primary transition-all text-left shadow-sm">
@@ -663,18 +721,54 @@ $orders_result = $stmt_ord->get_result();
                                         <div class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl opacity-0 translate-y-2 transition-all duration-200 overflow-hidden">
                                             <div class="p-1">
                                                 <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo $order_data['status'] == 'pending' ? 'bg-primary/10 text-primary font-bold' : ''; ?>" data-value="pending">Pending</div>
-                                                <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo $order_data['status'] == 'ready_to_ship' ? 'bg-primary/10 text-primary font-bold' : ''; ?>" data-value="ready_to_ship">Siap Dikirim / Menunggu Kurir</div>
-                                                <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo $order_data['status'] == 'shipped' ? 'bg-primary/10 text-primary font-bold' : ''; ?>" data-value="shipped">Dalam Pengiriman</div>
-                                                <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo ($order_data['status'] == 'completed' || $order_data['status'] == 'delivered') ? 'bg-primary/10 text-primary font-bold' : ''; ?>" data-value="completed">Selesai / Diterima</div>
+                                                <?php if (empty($st_po_nodo)): ?><div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo $order_data['status'] == 'ready_to_ship' ? 'bg-primary/10 text-primary font-bold' : ''; ?>" data-value="ready_to_ship">Siap Dikirim / Menunggu Kurir</div><?php endif; ?>
+                                                <?php if (empty($st_po_nodo)): ?><div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo $order_data['status'] == 'shipped' ? 'bg-primary/10 text-primary font-bold' : ''; ?>" data-value="shipped">Dalam Pengiriman</div><?php endif; ?>
+                                                <?php if (empty($st_po_nodo)): ?><div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo ($order_data['status'] == 'completed' || $order_data['status'] == 'delivered') ? 'bg-primary/10 text-primary font-bold' : ''; ?>" data-value="completed">Selesai / Diterima</div><?php endif; ?>
                                                 <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo $order_data['status'] == 'cancelled' ? 'bg-primary/10 text-primary font-bold' : ''; ?>" data-value="cancelled">Dibatalkan</div>
                                             </div>
                                         </div>
                                     </div>
+                                    <?php if (!empty($st_po_nodo)): ?><p class="mb-3 text-xs text-slate-500">Pre-Order: status Siap/Dikirim/Selesai diatur lewat DO. Buat DO di halaman Pre-Order &amp; DO.</p><?php endif; ?>
                                     <button type="submit" class="w-full bg-primary text-white py-2 rounded-lg font-medium hover:bg-blue-600 transition-colors shadow-sm">Perbarui Status</button>
                                 </form>
                                 <?php endif; ?>
                             </div>
                         </div>
+                        <?php if (!empty($order_data['is_preorder'])):
+                            $po_do = null;
+                            $po_st = $conn->prepare("SELECT id, do_number, status FROM delivery_orders WHERE order_id = ? ORDER BY id DESC LIMIT 1");
+                            $po_st->bind_param('i', $oid);
+                            $po_st->execute();
+                            $po_do = $po_st->get_result()->fetch_assoc();
+                            $po_st->close();
+                            $po_date = !empty($order_data['delivery_date']) ? DateTimeImmutable::createFromFormat('!Y-m-d', $order_data['delivery_date']) : null;
+                            ?>
+                        <div class="md:col-span-2 lg:col-span-4 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-900/10 p-4 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-3">
+                                <span class="material-icons-round text-indigo-600">event_upcoming</span>
+                                <div>
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">Pre-Order · Tanggal kirim</p>
+                                    <p class="font-bold text-slate-900 dark:text-white"><?= $po_date ? htmlspecialchars(po_id_date($po_date->format('Y-m-d'), 'full')) : '-' ?></p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <?php if ($po_do): ?>
+                                    <span class="text-xs font-bold text-indigo-700 dark:text-indigo-300"><?= htmlspecialchars($po_do['do_number']) ?> · <?= htmlspecialchars(ucfirst($po_do['status'])) ?></span>
+                                    <a href="<?= BASE_URL ?>admin/delivery_orders?date=<?= htmlspecialchars((string) $order_data['delivery_date']) ?>#do-<?= (int) $po_do['id'] ?>" class="inline-flex items-center min-h-[40px] px-4 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Buka DO</a>
+                                    <?php if ($po_do['status'] === 'draft' && !$detail_is_locked):
+                                        $po_cancel_do = do_get($conn, (int) $po_do['id']);
+                                        $po_cancel_js = json_encode(['id' => (int) $po_do['id'], 'number' => $po_do['do_number'], 'customer' => $order_data['customer_name'],
+                                            'weighed' => (bool) array_filter($po_cancel_do['items'] ?? [], fn($i) => !empty($i['requires_weighing']) && !empty($i['weighed']))], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP); ?>
+                                        <button type="button" onclick='poCancelDo(<?= $po_cancel_js ?>, this)' class="inline-flex items-center min-h-[40px] px-4 rounded-lg border border-red-300 bg-white text-red-700 text-sm font-semibold hover:bg-red-50">Batalkan DO</button>
+                                        <?php po_render_common_js([]); ?>
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <span class="text-xs text-indigo-700 dark:text-indigo-300">Belum ada DO</span>
+                                    <a href="<?= BASE_URL ?>admin/preorders?date=<?= htmlspecialchars((string) $order_data['delivery_date']) ?>" class="inline-flex items-center min-h-[40px] px-4 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Buka Rekap PO</a>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <?php endif; ?>
                         <!-- Order Items -->
                         <div
                             class="md:col-span-2 lg:col-span-4 bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
@@ -706,6 +800,14 @@ $orders_result = $stmt_ord->get_result();
                                                     <?php echo number_format($item['price_per_kg'], 0, ',', '.'); ?>
                                                 </td>
                                                 <td class="px-6 py-4 whitespace-nowrap"><?php echo $item['weight']; ?> kg
+                                                    <?php if (!empty($item['requires_weighing'])): ?>
+                                                        <?php if ($item['ordered_weight'] !== null): $po_diff = (float) $item['weight'] - (float) $item['ordered_weight']; ?>
+                                                            <div class="text-[11px] text-slate-400">dipesan <?= htmlspecialchars(rtrim(rtrim(number_format((float) $item['ordered_weight'], 3, ',', ''), '0'), ',')) ?> kg
+                                                                <?php if (abs($po_diff) > 0.0001): ?><span class="font-semibold <?= $po_diff > 0 ? 'text-amber-600' : 'text-emerald-600' ?>"><?= $po_diff > 0 ? '+' : '−' ?><?= htmlspecialchars(rtrim(rtrim(number_format(abs($po_diff), 3, ',', ''), '0'), ',')) ?></span><?php endif; ?></div>
+                                                        <?php else: ?>
+                                                            <div class="text-[11px] text-amber-600 font-semibold">belum ditimbang</div>
+                                                        <?php endif; ?>
+                                                    <?php endif; ?>
                                                 </td>
                                                 <td
                                                     class="px-6 py-4 text-right font-medium text-slate-900 dark:text-white whitespace-nowrap">
@@ -973,6 +1075,11 @@ $orders_result = $stmt_ord->get_result();
                                     </div>
                                 </a>
                                 <?php endforeach; ?>
+                                <a href="?<?= $filter_po ? '' : 'po=1&' ?>status=<?= urlencode($filter_status) ?>&limit=<?= $limit ?>"
+                                   class="group flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all <?= $filter_po ? 'bg-indigo-50 border-indigo-200 text-indigo-700 ring-1 ring-indigo-500/10' : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400' ?>">
+                                    <span class="material-icons-round text-base">event_upcoming</span>
+                                    <span class="text-[10px] font-bold uppercase tracking-tight">Pre-Order</span>
+                                </a>
                             </div>
                         </div>
                     </div>
@@ -1024,6 +1131,19 @@ $orders_result = $stmt_ord->get_result();
                                                                 <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/10 uppercase tracking-wider">
                                                                     Transfer
                                                                 </span>
+                                                            <?php endif; ?>
+                                                            <?php if (!empty($order['is_preorder'])):
+                                                                $po_r = $conn->prepare("SELECT do_number, status FROM delivery_orders WHERE order_id = ? ORDER BY id DESC LIMIT 1");
+                                                                $po_r->bind_param('i', $order['id']);
+                                                                $po_r->execute();
+                                                                $po_row = $po_r->get_result()->fetch_assoc();
+                                                                $po_r->close(); ?>
+                                                                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">
+                                                                    <span class="material-icons-round text-[11px]">event_upcoming</span>Kirim <?= htmlspecialchars(po_id_date($order['delivery_date'] ?? null)) ?>
+                                                                </span>
+                                                                <?php if ($po_row): ?>
+                                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap"><?= htmlspecialchars($po_row['do_number']) ?></span>
+                                                                <?php endif; ?>
                                                             <?php endif; ?>
                                                             <?php if ($row_is_locked): ?>
                                                                 <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border border-amber-300/60">
@@ -1163,7 +1283,7 @@ $orders_result = $stmt_ord->get_result();
                                 $pages_to_show[] = $total_pages;
                             }
 
-                            $base_url = "?status=" . urlencode($filter_status) . "&limit=$limit";
+                            $base_url = "?status=" . urlencode($filter_status) . "&limit=$limit" . ($filter_po ? "&po=1" : "");
                             ?>
                             <div
                                 class="border-t border-slate-200 dark:border-slate-800 pt-4 mt-4 flex flex-col sm:flex-row justify-between items-center gap-4">

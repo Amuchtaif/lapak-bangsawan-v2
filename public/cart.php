@@ -1,4 +1,10 @@
-<?php require_once dirname(__DIR__) . '/config/init.php'; ?>
+<?php require_once dirname(__DIR__) . '/config/init.php';
+require_once ROOT_PATH . 'helpers/preorder.php';
+// Id produk Pre-Order (kategori ayam) untuk info di keranjang
+$po_ids = [];
+$po_q = $conn->query("SELECT id FROM products WHERE category_id IN (" . implode(',', array_map('intval', PREORDER_CATEGORY_IDS)) . ")");
+while ($po_q && ($po_r = $po_q->fetch_assoc())) { $po_ids[] = (string) $po_r['id']; }
+?>
 <!DOCTYPE html>
 <html class="light" lang="en">
 
@@ -86,6 +92,7 @@
             <div class="lg:col-span-1">
                 <div
                     class="bg-white dark:bg-card-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 sticky top-24">
+                    <p id="po-cart-note" class="hidden text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4">Pesanan ayam adalah Pre-Order. Tanggal kirim dipilih di langkah berikutnya.</p>
                     <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-4">Ringkasan Pesanan</h2>
 
                     <div class="space-y-3 mb-6">
@@ -139,6 +146,9 @@
                 emptyMessage.classList.add('hidden');
                 document.querySelector('.lg\\:col-span-1').style.display = 'block';
             }
+
+            const PO_IDS = <?= json_encode($po_ids) ?>;
+            document.getElementById('po-cart-note').classList.toggle('hidden', !cart.some(i => PO_IDS.includes(String(i.product_id))));
 
             const BASE_URL = '<?= BASE_URL ?>';
             const getImageUrl = (path) => {

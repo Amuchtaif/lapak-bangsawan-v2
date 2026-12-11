@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__) . "/config/init.php";
+require_once ROOT_PATH . "includes/admin/po_common.php";
 
 $order_id = isset($_GET['order_id']) ? intval($_GET['order_id']) : 0;
 
@@ -38,13 +39,18 @@ $wa_message .= "Saya baru saja membuat pesanan dengan detail berikut:\n";
 $wa_message .= "No. Order: *$order_number*\n";
 $wa_message .= "Nama: " . $order['customer_name'] . "\n";
 $wa_message .= "Total: Rp " . number_format($order['total_amount'], 0, ',', '.') . "\n";
-$wa_message .= "Metode Pembayaran: " . strtoupper($order['payment_method']) . "\n\n";
+$wa_message .= "Metode Pembayaran: " . strtoupper($order['payment_method']) . "\n";
+$po_date_text = !empty($order['delivery_date']) ? po_id_date($order['delivery_date'], 'full') : '';
+if ($po_date_text !== '') {
+    $wa_message .= "Tanggal kirim: " . $po_date_text . "\n";
+}
+$wa_message .= "\n";
 $wa_message .= "Mohon segera diproses ya. Terima kasih!";
 
 $wa_url = "https://wa.me/$wa_number?text=" . urlencode($wa_message);
 
 // Fetch Items for Summary
-$items_q = $conn->query("SELECT product_name, weight, subtotal FROM order_items WHERE order_id = $order_id");
+$items_q = $conn->query("SELECT oi.product_name, oi.weight, oi.subtotal, COALESCE(p.unit, 'kg') AS unit FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id WHERE oi.order_id = " . (int) $order_id);
 ?>
 <!DOCTYPE html>
 <html class="light" lang="id">
@@ -109,6 +115,18 @@ $items_q = $conn->query("SELECT product_name, weight, subtotal FROM order_items 
             </p>
         </div>
 
+        <?php if ($po_date_text !== ''): ?>
+            <div class="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 rounded-xl p-3 mb-6 text-left flex gap-3">
+                <span class="material-icons-round text-amber-600 text-xl">event</span>
+                <div class="text-sm">
+                    <p class="font-bold text-slate-900 dark:text-white">Tanggal kirim: <?= htmlspecialchars($po_date_text) ?></p>
+                    <?php if (in_array(strtolower((string) $order['payment_method']), ['cod', 'cash', 'tunai'], true)): ?>
+                        <p class="text-slate-600 dark:text-slate-400 mt-0.5">Total akhir mengikuti berat timbang.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <script>
             function copyOrderNumber(text) {
                 if (navigator.clipboard) {
@@ -154,7 +172,7 @@ $items_q = $conn->query("SELECT product_name, weight, subtotal FROM order_items 
                             <?= htmlspecialchars($item['product_name']) ?>
                         </span>
                         <span class="text-slate-500">
-                            <?= $item['weight'] ?> kg
+                            <?= htmlspecialchars(rtrim(rtrim(number_format((float) $item['weight'], 2, ',', ''), '0'), ',') . ' ' . ($item['unit'] ?: 'kg')) ?>
                         </span>
                     </div>
                 <?php endwhile; ?>

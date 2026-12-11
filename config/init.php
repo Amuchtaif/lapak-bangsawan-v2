@@ -71,6 +71,8 @@ require_once ROOT_PATH . 'helpers/csrf.php';
 require_once ROOT_PATH . 'helpers/period.php';        // Periode Tahun/Bulan + kunci pesanan tahun lalu (LAPAK-TB)
 require_once ROOT_PATH . 'helpers/order_number.php';  // Nomor pesanan LB-YYYY-NNNNN (LAPAK-TB)
 require_once ROOT_PATH . 'helpers/fiscal_closing.php'; // Tutup Buku tahunan (LAPAK-CB) — memuat annual_report.php
+require_once ROOT_PATH . 'helpers/preorder.php';       // Pre-Order ayam: tanggal kirim + cut-off (PODO)
+require_once ROOT_PATH . 'helpers/delivery_order.php'; // Delivery Order / surat jalan (PODO)
 // Note: database.php creates $conn. It is now available globally if we include init.php.
 
 // 5. Error Reporting (Optional but good for dev)

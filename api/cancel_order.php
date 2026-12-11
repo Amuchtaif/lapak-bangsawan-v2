@@ -85,6 +85,21 @@ try {
         sendResponse(false, 'Pesanan sudah selesai/diterima, tidak dapat dibatalkan.');
     }
 
+    // PODO: pesanan dengan DO. DO dispatched/delivered → tidak boleh dibatalkan; DO draft → dibatalkan lewat do_release_for_order
+    // (stok hasil timbang dikembalikan, DO → cancelled, pesanan → cancelled) setelah order kurir (bila ada) berhasil dibatalkan.
+    $doDraft = false;
+    $doStmt = $conn->prepare("SELECT status, do_number FROM delivery_orders WHERE order_id = ? LIMIT 1");
+    $doStmt->bind_param("i", $orderId);
+    $doStmt->execute();
+    $doRow = $doStmt->get_result()->fetch_assoc();
+    $doStmt->close();
+    if ($doRow) {
+        if ($doRow['status'] === 'dispatched' || $doRow['status'] === 'delivered') {
+            sendResponse(false, 'DO ' . $doRow['do_number'] . ' sudah ' . ($doRow['status'] === 'delivered' ? 'diterima' : 'dikirim') . '; pesanan tidak dapat dibatalkan.');
+        }
+        $doDraft = $doRow['status'] === 'draft';
+    }
+
     $shouldCancelLocally = false;
     $successResultMessage = '';
 
@@ -120,6 +135,13 @@ try {
     }
 
     // 5. Update Local Database
+    if ($shouldCancelLocally && $doDraft) {
+        $rel = do_release_for_order($conn, $orderId, $reason, (int) ($_SESSION['user_id'] ?? 0));
+        if (!$rel['ok']) {
+            throw new Exception($rel['message']);
+        }
+        sendResponse(true, $successResultMessage . ' ' . $rel['message']);
+    }
     if ($shouldCancelLocally) {
         $updateStmt = $conn->prepare("UPDATE orders SET status = 'cancelled' WHERE id = ?");
         $updateStmt->bind_param("i", $orderId);
