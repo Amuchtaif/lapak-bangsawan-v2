@@ -254,8 +254,14 @@ if ($action === 'weigh') {
                             return poToast(badMsg || 'Lengkapi berat semua ayam dengan benar.', 'warning');
                         }
                         if (warn.length) {
-                            const r = await Swal.fire({ icon: 'warning', title: 'Selisih berat besar', html: '<p class="text-sm text-left">Selisih lebih dari 20% dari pesanan. Sudah benar?</p><ul class="text-sm text-left mt-2">' + warn.map(w => '<li>' + poEsc(w) + '</li>').join('') + '</ul>', showCancelButton: true, confirmButtonText: 'Ya, simpan', cancelButtonText: 'Cek lagi', confirmButtonColor: '#0d59f2' });
-                            if (!r.isConfirmed) return;
+                            const okWarn = await confirmDialog({
+                                title: 'Selisih berat besar',
+                                message: 'Selisih lebih dari 20% dari pesanan. Sudah benar? ' + warn.join('; '),
+                                confirmLabel: 'Ya, simpan',
+                                cancelLabel: 'Cek lagi',
+                                tone: 'primary'
+                            });
+                            if (!okWarn) return;
                         }
                         const body = { do_id: DO_ID, weights };
                         const cr = document.getElementById('courier');
@@ -263,7 +269,7 @@ if ($action === 'weigh') {
                         poBusy(this, true);
                         const res = await poPost('weigh.php', body);
                         poBusy(this, false);
-                        if (!res.ok) return Swal.fire({ icon: 'error', title: 'Gagal menyimpan', text: res.message, confirmButtonText: 'Tutup', confirmButtonColor: '#0d59f2' });
+                        if (!res.ok) return Toast.error(res.message, 'Gagal menyimpan timbangan');
                         poFlash('Timbangan <?= po_e($do['do_number']) ?> tersimpan.');
                         location.href = NEXT_ID ? (PO_BASE + 'delivery_orders?action=weigh&id=' + NEXT_ID) : BACK_URL;
                     });

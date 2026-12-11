@@ -60,21 +60,7 @@ while ($row = $res->fetch_assoc()) {
             <div class="w-full flex flex-col gap-6">
 
                 <!-- Notification -->
-                <?php if (isset($_SESSION['status_msg'])): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span
-                            class="material-icons-round <?php echo $_SESSION['status_type'] == 'success' ? 'text-green-500' : 'text-red-500'; ?>"><?php echo $_SESSION['status_type'] == 'success' ? 'check_circle' : 'error'; ?></span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">
-                                <?php echo $_SESSION['status_type'] == 'success' ? 'Berhasil' : 'Gagal'; ?>
-                            </h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $_SESSION['status_msg']; ?></p>
-                        </div>
-                    </div>
-                    <?php unset($_SESSION['status_msg']);
-                    unset($_SESSION['status_type']); ?>
-                <?php endif; ?>
+
 
                 <form action="update.php" method="POST" enctype="multipart/form-data" class="flex flex-col gap-6">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">

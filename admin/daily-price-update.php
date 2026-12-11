@@ -126,7 +126,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_all_prices'])) {
         $_SESSION['latest_batch_code'] = $batch_code;
     } catch (Exception $e) {
         $conn->rollback();
-        $_SESSION['status_msg'] = "Terjadi kesalahan saat memperbarui harga: " . $e->getMessage();
+        error_log('[daily-price-update] ' . $e->getMessage());
+        $_SESSION['status_msg'] = "Harga belum diperbarui. Tidak ada perubahan yang disimpan, coba lagi.";
         $_SESSION['status_type'] = "error";
     }
 
@@ -259,46 +260,20 @@ if (isset($_SESSION['latest_batch_id'])) {
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php 
         $page_title = "Update Harga Harian";
+        // Toast sukses + aksi "Broadcast WhatsApp" (batch terbaru); pesan lain lewat jembatan flash di header.
+        if (($_SESSION['status_type'] ?? '') === 'success' && isset($_SESSION['latest_batch_code']) && $highlight_batch_id > 0 && !empty($_SESSION['status_msg'])) {
+            $success = (string) $_SESSION['status_msg'];
+            $toast_success_action = ['label' => 'Broadcast WhatsApp', 'call' => 'openBroadcastModal', 'args' => ['batch', $highlight_batch_id]];
+            unset($_SESSION['status_msg'], $_SESSION['status_type']);
+        }
+        unset($_SESSION['latest_batch_code']);
         include ROOT_PATH . "includes/admin/header.php"; 
         ?>
 
         <div class="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 scroll-smooth">
             <div class="max-w-full mx-auto space-y-6">
 
-                <!-- Alert Messages -->
-                <?php if (isset($_SESSION['status_msg'])): ?>
-                    <?php 
-                    $st_type = $_SESSION['status_type'] ?? 'info';
-                    $bg_color = ($st_type === 'success') ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300' : 
-                               (($st_type === 'warning') ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300' : 
-                               'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-800 dark:text-red-300');
-                    $icon_name = ($st_type === 'success') ? 'check_circle' : (($st_type === 'warning') ? 'warning' : 'error');
-                    ?>
-                    <div class="flex items-center justify-between p-4 rounded-xl border <?= $bg_color ?> shadow-sm animate-fade-in">
-                        <div class="flex items-center gap-3">
-                            <span class="material-icons-round text-2xl"><?= $icon_name ?></span>
-                            <div>
-                                <p class="text-sm font-semibold"><?= htmlspecialchars($_SESSION['status_msg']) ?></p>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <?php if ($st_type === 'success' && isset($_SESSION['latest_batch_code'])): ?>
-                                <button onclick="openBroadcastModal('batch', <?= $highlight_batch_id ?>)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm">
-                                    <span class="material-icons-round text-sm">share</span>
-                                    Broadcast WhatsApp
-                                </button>
-                            <?php endif; ?>
-                            <button onclick="this.parentElement.parentElement.remove()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-                                <span class="material-icons-round text-lg">close</span>
-                            </button>
-                        </div>
-                    </div>
-                    <?php 
-                    unset($_SESSION['status_msg']);
-                    unset($_SESSION['status_type']);
-                    unset($_SESSION['latest_batch_code']);
-                    ?>
-                <?php endif; ?>
+
 
                 <!-- Top Header Title & Quick Actions -->
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -859,7 +834,13 @@ if (isset($_SESSION['latest_batch_id'])) {
         }
 
         function resetAllInputs() {
-            if (confirm("Reset semua input harga baru?")) {
+            confirmDialog({
+                title: 'Reset semua input harga baru?',
+                message: 'Angka yang sudah diisi di halaman ini akan dikosongkan. Harga tersimpan tidak berubah.',
+                confirmLabel: 'Reset input',
+                tone: 'primary'
+            }).then(function (ok) {
+                if (!ok) return;
                 document.querySelectorAll('.rupiah-input').forEach(input => {
                     input.value = '';
                 });
@@ -867,7 +848,7 @@ if (isset($_SESSION['latest_batch_id'])) {
                     updateRowState(row);
                 });
                 updateChangedCounter();
-            }
+            });
         }
 
         // Live Search & Category Filter
@@ -1108,7 +1089,7 @@ if (isset($_SESSION['latest_batch_id'])) {
                     setTimeout(() => fb.classList.add('hidden'), 3000);
                 }
             }).catch(err => {
-                alert("Gagal menyalin. Silakan seleksi teks manual.");
+                Toast.warning("Seleksi teks secara manual lalu salin.", "Gagal menyalin");
             });
         }
 

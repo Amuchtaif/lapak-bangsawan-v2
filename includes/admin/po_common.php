@@ -141,7 +141,8 @@ if (!function_exists('po_id_date')) {
     function po_courier_names(mysqli $conn): array
     {
         $names = [];
-        $res = $conn->query("SELECT DISTINCT courier_name FROM delivery_orders WHERE courier_name IS NOT NULL AND courier_name <> '' ORDER BY id DESC LIMIT 30");
+        // GROUP BY (bukan DISTINCT) agar ORDER BY MAX(id) valid di ONLY_FULL_GROUP_BY (MySQL 8) dan MariaDB.
+        $res = $conn->query("SELECT courier_name FROM delivery_orders WHERE courier_name IS NOT NULL AND courier_name <> '' GROUP BY courier_name ORDER BY MAX(id) DESC LIMIT 30");
         if ($res) {
             while ($r = $res->fetch_assoc()) {
                 $names[] = $r['courier_name'];
@@ -276,17 +277,12 @@ if (!function_exists('po_id_date')) {
                 }
             }
 
+            // Alias ke toast admin (assets/admin/toast.js). Tanda tangan lama dipertahankan
+            // agar pemanggil poToast(msg, icon) tidak perlu diubah.
             function poToast(msg, icon) {
-                Swal.fire({ toast: true, position: 'top', icon: icon || 'success', title: msg, showConfirmButton: false, timer: 2600, timerProgressBar: true });
+                return Toast.show({ type: icon || 'success', message: String(msg) });
             }
-            // Toast yang dibawa lintas redirect
-            (function () {
-                const t = sessionStorage.getItem('po_toast');
-                if (t) {
-                    sessionStorage.removeItem('po_toast');
-                    document.addEventListener('DOMContentLoaded', () => poToast(t));
-                }
-            })();
+            // Antrean lintas redirect: toast.js membaca kunci lama 'po_toast' saat halaman dimuat.
             function poFlash(msg) { sessionStorage.setItem('po_toast', msg); }
 
             function poBusy(btn, on) {
@@ -322,12 +318,12 @@ if (!function_exists('po_id_date')) {
                 if (!internal) {
                     // Pesan Biteship (alur lama, kini memakai berat aktual) → lalu tandai DO dikirim.
                     const b = await poPost('process_shipping.php', { order_id: d.orderId }, PO_BASE + 'shipping_api/');
-                    if (!b.ok) { poBusy(btn, false); return Swal.fire({ icon: 'error', title: 'Gagal memesan Biteship', text: b.message, confirmButtonText: 'Tutup', confirmButtonColor: '#0d59f2' }); }
+                    if (!b.ok) { poBusy(btn, false); return Toast.error(b.message, 'Gagal memesan Biteship'); }
                 }
                 const res = await poPost('dispatch.php', { do_id: d.id, courier_name: r.value.courier });
                 poBusy(btn, false);
                 if (!res.ok) {
-                    return Swal.fire({ icon: 'error', title: 'Gagal mengirim', text: res.message, confirmButtonText: 'Tutup', confirmButtonColor: '#0d59f2' });
+                    return Toast.error(res.message, 'Gagal mengirim pesanan');
                 }
                 poFlash(d.number + ' dikirim.');
                 location.reload();
@@ -356,7 +352,7 @@ if (!function_exists('po_id_date')) {
                 const res = await poPost('cancel.php', { do_id: d.id, reason: r.value.reason });
                 poBusy(btn, false);
                 if (!res.ok) {
-                    return Swal.fire({ icon: 'error', title: 'DO tidak bisa dibatalkan', text: res.message, confirmButtonText: 'Tutup', confirmButtonColor: '#0d59f2' });
+                    return Toast.error(res.message, 'DO tidak bisa dibatalkan');
                 }
                 poFlash(d.number + ' dibatalkan' + (d.weighed ? ', stok dikembalikan.' : '.'));
                 location.reload();
@@ -382,7 +378,7 @@ if (!function_exists('po_id_date')) {
                 const res = await poPost('deliver.php', { do_id: d.id, receiver_name: r.value.receiver });
                 poBusy(btn, false);
                 if (!res.ok) {
-                    return Swal.fire({ icon: 'error', title: 'Gagal', text: res.message, confirmButtonText: 'Tutup', confirmButtonColor: '#0d59f2' });
+                    return Toast.error(res.message, 'Gagal menandai diterima');
                 }
                 poFlash(d.number + ' diterima. Pesanan selesai.');
                 location.reload();

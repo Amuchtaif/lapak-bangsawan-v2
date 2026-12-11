@@ -348,10 +348,13 @@ $page_title = "Pre-Order & DO";
             }
             poBusy(this, false);
             if (fails.length) {
-                await Swal.fire({ icon: ok ? 'warning' : 'error', title: ok + ' DO dibuat, ' + fails.length + ' gagal',
-                    html: '<ul class="text-left text-sm space-y-1">' + fails.map(f => '<li>' + poEsc(f) + '</li>').join('') + '</ul>', confirmButtonColor: '#0d59f2', confirmButtonText: 'Tutup' });
+                Toast.queue({
+                    type: ok ? 'warning' : 'error',
+                    title: ok ? (ok + ' DO dibuat, ' + fails.length + ' gagal') : 'Gagal membuat DO',
+                    message: fails.join('; ')
+                });
             } else {
-                poFlash(ok + ' DO berhasil dibuat.');
+                Toast.queue({ type: 'success', title: 'DO dibuat', message: ok + ' DO berhasil dibuat.' });
             }
             location.reload();
         });

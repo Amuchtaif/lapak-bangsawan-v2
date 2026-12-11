@@ -24,7 +24,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
         $_SESSION['status_msg'] = "Pelanggan berhasil dihapus.";
         $_SESSION['status_type'] = "success";
     } else {
-        $_SESSION['status_msg'] = "Gagal menghapus pelanggan: " . $conn->error;
+        error_log('[customers] ' . $conn->error);
+        $_SESSION['status_msg'] = "Pelanggan belum dapat dihapus. Coba lagi.";
         $_SESSION['status_type'] = "error";
     }
     header("Location: customers");
@@ -91,23 +92,7 @@ $result = $conn->query($query);
         <!-- Content -->
         <div class="flex-1 overflow-auto p-6">
             <div class="max-w-full mx-auto">
-                <?php if (isset($_SESSION['status_msg'])): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span
-                            class="material-icons-round <?php echo $_SESSION['status_type'] == 'success' ? 'text-green-500' : 'text-red-500'; ?>">
-                            <?php echo $_SESSION['status_type'] == 'success' ? 'check_circle' : 'error'; ?>
-                        </span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">
-                                <?php echo $_SESSION['status_type'] == 'success' ? 'Berhasil' : 'Gagal'; ?>
-                            </h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $_SESSION['status_msg']; ?></p>
-                        </div>
-                    </div>
-                    <?php unset($_SESSION['status_msg']);
-                    unset($_SESSION['status_type']); ?>
-                <?php endif; ?>
+
 
                 <!-- Page Header -->
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
@@ -263,13 +248,16 @@ $result = $conn->query($query);
     </main>
 
 <script>
-    // Hapus lewat POST (form tersembunyi + token CSRF); modal konfirmasi bersama tetap dipakai.
+    // Hapus lewat POST (form tersembunyi + token CSRF); konfirmasi lewat confirmDialog (assets/admin/toast.js).
     function confirmDeletePost(id) {
-        confirmDelete('#');
-        document.getElementById('confirmDeleteBtn').onclick = function (e) {
-            e.preventDefault();
-            document.getElementById('delete-form-' + id).submit();
-        };
+        confirmDialog({
+            title: 'Hapus pelanggan ini?',
+            message: 'Data dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+            confirmLabel: 'Hapus pelanggan',
+            tone: 'danger'
+        }).then(function (ok) {
+            if (ok) document.getElementById('delete-form-' + id).submit();
+        });
     }
 </script>
 </body>

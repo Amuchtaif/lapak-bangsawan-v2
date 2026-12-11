@@ -23,7 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_settings']) && !c
         // Use Prepared Statement for security
         $stmt = $conn->prepare("UPDATE settings_pengiriman SET max_distance_local = ?, price_per_km_local = ?, free_distance_local = ? WHERE id = 1");
         if (!$stmt) {
-             $error_msg = "Gagal menyiapkan query: " . $conn->error;
+             error_log('[shipping_settings] ' . $conn->error);
+             $error_msg = "Pengaturan pengiriman belum tersimpan. Coba lagi.";
         } else {
             $stmt->bind_param("ddd", $max_distance, $price_per_km, $free_distance);
             if ($stmt->execute()) {
@@ -33,7 +34,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_settings']) && !c
                 $settings['price_per_km_local'] = $price_per_km;
                 $settings['free_distance_local'] = $free_distance;
             } else {
-                $error_msg = "Gagal memperbarui pengaturan: " . $stmt->error;
+                error_log('[shipping_settings] ' . $stmt->error);
+                $error_msg = "Pengaturan pengiriman belum tersimpan. Coba lagi.";
             }
             $stmt->close();
         }
@@ -81,27 +83,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_settings']) && !c
 
         <div class="flex-1 overflow-auto p-6">
             <div class="w-full max-w-full mx-auto">
-                <?php if ($success_msg): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-green-500">check_circle</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Berhasil</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $success_msg; ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
 
-                <?php if ($error_msg): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-red-500">error</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Gagal</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $error_msg; ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
+
+
 
                 <div
                     class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 md:p-8">
@@ -200,16 +184,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_settings']) && !c
         </div>
     </main>
 
-    <script>
-        // Auto-close alerts after 5 seconds
-        setTimeout(() => {
-            const alerts = document.querySelectorAll('.auto-close-alert');
-            alerts.forEach(alert => {
-                alert.style.opacity = '0';
-                setTimeout(() => alert.remove(), 500);
-            });
-        }, 5000);
-    </script>
 </body>
 
 </html>

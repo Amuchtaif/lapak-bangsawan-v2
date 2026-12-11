@@ -73,7 +73,8 @@ if ($stmt) {
     }
     $stmt->close();
 } else {
-    $error_msg = "Database Error: " . $conn->error;
+    error_log('[consignment_report] ' . $conn->error);
+    $error_msg = "Laporan belum dapat dimuat. Coba muat ulang halaman.";
 }
 
 ?>
@@ -169,15 +170,6 @@ if ($stmt) {
 
                 <!-- Report Table -->
                 <div class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                    <?php if (isset($error_msg)): ?>
-                        <div class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 m-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                            <span class="material-icons-round text-red-500">error</span>
-                            <div>
-                                <h3 class="font-medium text-slate-900 dark:text-white">Gagal</h3>
-                                <p class="text-sm text-slate-500 dark:text-slate-400"><?= $error_msg ?></p>
-                            </div>
-                        </div>
-                    <?php else: ?>
                         <div class="overflow-x-auto">
                             <table class="w-full text-left text-sm text-slate-500 dark:text-slate-400">
                                 <thead class="bg-slate-50 dark:bg-slate-800/50 text-xs uppercase font-semibold text-slate-500">
@@ -249,7 +241,6 @@ if ($stmt) {
                                 </tfoot>
                             </table>
                         </div>
-                    <?php endif; ?>
                 </div>
 
                 <!-- Print Action (Optional) -->

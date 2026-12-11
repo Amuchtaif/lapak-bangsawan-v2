@@ -68,7 +68,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } catch (Exception $e) {
         $conn->rollback();
-        $_SESSION['status_msg'] = "Gagal memperbarui konten: " . $e->getMessage();
+        error_log('[update] ' . $e->getMessage());
+        $_SESSION['status_msg'] = "Konten landing page belum tersimpan. Coba lagi.";
         $_SESSION['status_type'] = "error";
     }
 

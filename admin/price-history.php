@@ -763,12 +763,12 @@ if ($tab === 'batches') {
 
                         document.getElementById('modal-items-container').classList.remove('hidden');
                     } else {
-                        alert(data.message || "Gagal memuat detail batch.");
+                        Toast.error(data.message || 'Gagal memuat detail batch.', 'Gagal memuat batch');
                     }
                 })
                 .catch(err => {
                     document.getElementById('modal-loading').classList.add('hidden');
-                    alert("Terjadi kesalahan jaringan.");
+                    Toast.error('Terjadi kesalahan jaringan. Periksa koneksi lalu coba lagi.', 'Gagal memuat');
                 });
         }
 
@@ -810,7 +810,7 @@ if ($tab === 'batches') {
                             currentBatchItems = data.items;
                             setTimeout(() => openBatchBroadcastModal(), 200);
                         } else {
-                            alert("Gagal memuat batch untuk broadcast.");
+                            Toast.warning('Batch belum dapat dimuat. Coba lagi.', 'Gagal memuat batch');
                         }
                     });
             }

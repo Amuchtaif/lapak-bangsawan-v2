@@ -45,10 +45,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
     $id = intval($_POST['delete_id']);
     if ($conn->query("DELETE FROM products WHERE id=$id")) {
         log_activity("DELETE_PRODUCT", "Menghapus produk ID #$id");
-        $_SESSION['status_msg'] = "Product deleted successfully.";
+        $_SESSION['status_msg'] = "Produk dihapus.";
         $_SESSION['status_type'] = "success";
     } else {
-        $_SESSION['status_msg'] = "Failed to delete product.";
+        $_SESSION['status_msg'] = "Produk belum dapat dihapus. Coba lagi.";
         $_SESSION['status_type'] = "error";
     }
     header("Location: $filtered_redirect");
@@ -140,12 +140,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $sql = "INSERT INTO products (category_id, partner_id, product_type, short_code, name, slug, description, price, buy_price, stock, unit, image, weight, status) VALUES ($category_id, $partner_id, '$product_type', '$short_code', '$name', '$slug', '$description', $price, $buy_price, $stock, '$unit', '$image_path', $weight, '$status')";
             if ($conn->query($sql)) {
                 log_activity("ADD_PRODUCT", "Menambahkan produk baru: $name");
-                $_SESSION['status_msg'] = "Product added successfully.";
+                $_SESSION['status_msg'] = "Produk ditambahkan.";
                 $_SESSION['status_type'] = "success";
                 header("Location: $filtered_redirect");
                 exit();
             } else {
-                $error = "Error: " . $conn->error;
+                error_log('[products] ' . $conn->error);
+                $error = "Produk belum tersimpan. Periksa isian lalu coba lagi.";
             }
         } elseif (isset($_POST['update_product'])) {
             $id = intval($_POST['id']);
@@ -162,12 +163,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $sql .= " WHERE id=$id";
             if ($conn->query($sql)) {
                 log_activity("UPDATE_PRODUCT", "Memperbarui produk: $name (ID: $id)");
-                $_SESSION['status_msg'] = "Product updated successfully.";
+                $_SESSION['status_msg'] = "Produk diperbarui.";
                 $_SESSION['status_type'] = "success";
                 header("Location: $filtered_redirect");
                 exit();
             } else {
-                $error = "Error: " . $conn->error;
+                error_log('[products] ' . $conn->error);
+                $error = "Produk belum tersimpan. Periksa isian lalu coba lagi.";
             }
         }
     }
@@ -323,45 +325,11 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
             <div class="max-w-full mx-auto flex flex-col gap-6">
                 <!-- Page Content -->
                 <!-- Notification Area -->
-                <?php if (isset($_SESSION['status_msg'])): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span
-                            class="material-icons-round <?php echo $_SESSION['status_type'] == 'success' ? 'text-green-500' : 'text-red-500'; ?>">
-                            <?php echo $_SESSION['status_type'] == 'success' ? 'check_circle' : 'error'; ?>
-                        </span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">
-                                <?php echo $_SESSION['status_type'] == 'success' ? 'Berhasil' : 'Gagal'; ?>
-                            </h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $_SESSION['status_msg']; ?></p>
-                        </div>
-                    </div>
-                    <?php unset($_SESSION['status_msg']);
-                    unset($_SESSION['status_type']); ?>
-                <?php endif; ?>
 
-                <?php if ($success): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-green-500">check_circle</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Berhasil</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $success; ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
 
-                <?php if ($error): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-red-500">error</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Gagal</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $error; ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
+
+
+
 
                 <?php if (isset($_GET['action']) && ($_GET['action'] == 'add' || $_GET['action'] == 'edit')):
                     $edit_row = null;
@@ -1462,13 +1430,13 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                         if (inactEl) inactEl.textContent = parseInt(inactEl.textContent || '0') + 1;
                     }
 
-                    showProductToast(data.message || 'Status produk berhasil diperbarui', 'success');
+                    Toast.show({ type: 'success', title: 'Status produk diperbarui', message: String(data.message || 'Status produk berhasil diperbarui') });
                 } else {
-                    showProductToast(data.message || 'Gagal mengubah status', 'error');
+                    Toast.show({ type: 'error', title: 'Gagal mengubah status', message: String(data.message || 'Gagal mengubah status') });
                 }
             } catch (err) {
                 console.error('Error toggling status:', err);
-                showProductToast('Gagal mengubah status produk. Silakan coba lagi.', 'error');
+                Toast.show({ type: 'error', title: 'Gagal mengubah status', message: 'Gagal mengubah status produk. Silakan coba lagi.' });
             } finally {
                 buttonElement.dataset.loading = '0';
                 buttonElement.style.opacity = '1';
@@ -1476,55 +1444,18 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
             }
         }
 
-        // Floating Toast Notification
-        function showProductToast(message, type = 'success') {
-            let container = document.getElementById('product-toast-container');
-            if (!container) {
-                container = document.createElement('div');
-                container.id = 'product-toast-container';
-                container.className = 'fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 z-[9999] flex flex-col gap-2 pointer-events-none items-center sm:items-end';
-                document.body.appendChild(container);
-            }
-
-            const toast = document.createElement('div');
-            const isSuccess = type === 'success';
-            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transition-all duration-300 transform translate-y-4 opacity-0 ${
-                isSuccess 
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-slate-800 dark:border-slate-200' 
-                : 'bg-red-600 text-white border-red-700'
-            }`;
-            
-            const icon = document.createElement('span');
-            icon.className = 'material-icons-round text-base ' + (isSuccess ? 'text-emerald-400 dark:text-emerald-600' : 'text-white');
-            icon.textContent = isSuccess ? 'check_circle' : 'error';
-            
-            const text = document.createElement('span');
-            text.textContent = message;
-
-            toast.appendChild(icon);
-            toast.appendChild(text);
-            container.appendChild(toast);
-
-            // Animate in
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-y-4', 'opacity-0');
-            });
-
-            // Remove after 3s
-            setTimeout(() => {
-                toast.classList.add('translate-y-4', 'opacity-0');
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        }
     </script>
 <script>
-    // Hapus lewat POST (form tersembunyi + token CSRF); modal konfirmasi bersama tetap dipakai.
+    // Hapus lewat POST (form tersembunyi + token CSRF); konfirmasi lewat confirmDialog (assets/admin/toast.js).
     function confirmDeletePost(id) {
-        confirmDelete('#');
-        document.getElementById('confirmDeleteBtn').onclick = function (e) {
-            e.preventDefault();
-            document.getElementById('delete-form-' + id).submit();
-        };
+        confirmDialog({
+            title: 'Hapus produk ini?',
+            message: 'Data dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+            confirmLabel: 'Hapus produk',
+            tone: 'danger'
+        }).then(function (ok) {
+            if (ok) document.getElementById('delete-form-' + id).submit();
+        });
     }
 </script>
 </body>

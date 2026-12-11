@@ -14,7 +14,64 @@ $header_months = [
     5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
     9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'
 ];
+
+// ---- Jembatan toast (TASK-009): kumpulkan flash dari session, variabel lokal $success/$error, dan ?success=/?error= ----
+$lb_toasts = [];
+$lb_add_toast = static function ($type, $message, $title = '') use (&$lb_toasts) {
+    $message = trim((string) $message);
+    if ($message === '') {
+        return;
+    }
+    $type = in_array($type, ['success', 'error', 'warning', 'info'], true) ? $type : 'info';
+    $lb_toasts[] = ['type' => $type, 'title' => (string) $title, 'message' => function_exists('mb_substr') ? mb_substr($message, 0, 600) : substr($message, 0, 600)];
+};
+if (!empty($_SESSION['status_msg'])) {
+    $lb_t = $_SESSION['status_type'] ?? 'success';
+    $lb_add_toast($lb_t === 'danger' ? 'error' : $lb_t, $_SESSION['status_msg'], $_SESSION['status_title'] ?? '');
+}
+unset($_SESSION['status_msg'], $_SESSION['status_type'], $_SESSION['status_title']);
+foreach (['success', 'success_msg'] as $lb_v) {
+    if (isset($$lb_v) && is_string($$lb_v)) {
+        $lb_add_toast('success', $$lb_v);
+        // Aksi opsional pada toast sukses: halaman mengisi $toast_success_action = ['label' => ..., 'href' => ..., 'target' => '_blank'].
+        if (isset($toast_success_action) && is_array($toast_success_action) && trim((string) $$lb_v) !== '') {
+            if (!empty($toast_success_action['href'])) {
+                $lb_toasts[count($lb_toasts) - 1]['action'] = [
+                    'label' => (string) ($toast_success_action['label'] ?? 'Buka'),
+                    'href' => (string) $toast_success_action['href'],
+                    'target' => (string) ($toast_success_action['target'] ?? '_self'),
+                ];
+            } elseif (!empty($toast_success_action['call']) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string) $toast_success_action['call'])) {
+                // Panggil fungsi global halaman (nama divalidasi), mis. openBroadcastModal('batch', 12).
+                $lb_toasts[count($lb_toasts) - 1]['action'] = [
+                    'label' => (string) ($toast_success_action['label'] ?? 'Buka'),
+                    'call' => (string) $toast_success_action['call'],
+                    'args' => array_values((array) ($toast_success_action['args'] ?? [])),
+                ];
+            }
+        }
+    }
+}
+// Halaman yang menampilkan galat sebagai keadaan inline (bukan hasil aksi) mengisi $lb_inline_error = true.
+foreach (['error', 'error_msg'] as $lb_v) {
+    if (empty($lb_inline_error) && isset($$lb_v) && is_string($$lb_v)) {
+        $lb_add_toast('error', $$lb_v);
+    }
+}
+if (isset($_GET['success']) && is_string($_GET['success'])) {
+    $lb_add_toast('success', $_GET['success']);
+}
+if (isset($_GET['error']) && is_string($_GET['error'])) {
+    $lb_add_toast('error', $_GET['error']);
+}
+$lb_toast_css = @filemtime(dirname(__DIR__, 2) . '/assets/admin/toast.css') ?: 1;
+$lb_toast_js = @filemtime(dirname(__DIR__, 2) . '/assets/admin/toast.js') ?: 1;
 ?>
+<link rel="stylesheet" href="<?= BASE_URL ?>assets/admin/toast.css?v=<?= $lb_toast_css ?>">
+<div id="lb-toast-polite" role="status" aria-live="polite" aria-atomic="true" class="lb-sr-only"></div>
+<div id="lb-toast-assertive" role="alert" aria-live="assertive" aria-atomic="true" class="lb-sr-only"></div>
+<script type="application/json" id="lb-toast-initial"><?= json_encode($lb_toasts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?></script>
+<script src="<?= BASE_URL ?>assets/admin/toast.js?v=<?= $lb_toast_js ?>"></script>
 <header
     class="h-16 flex items-center justify-between px-3 sm:px-6 bg-surface-light/80 dark:bg-surface-dark/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 z-[100] sticky top-0 gap-2">
     <div class="flex items-center gap-2 lg:hidden shrink-0">

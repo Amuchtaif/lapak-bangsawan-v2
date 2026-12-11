@@ -22,10 +22,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
     $id = intval($_POST['delete_id']);
     if ($conn->query("DELETE FROM categories WHERE id=$id")) {
         log_activity("DELETE_CATEGORY", "Menghapus kategori ID #$id");
-        $_SESSION['status_msg'] = "Category deleted successfully.";
+        $_SESSION['status_msg'] = "Kategori dihapus.";
         $_SESSION['status_type'] = "success";
     } else {
-        $_SESSION['status_msg'] = "Failed to delete category.";
+        $_SESSION['status_msg'] = "Kategori belum dapat dihapus. Coba lagi.";
         $_SESSION['status_type'] = "error";
     }
     header("Location: categories");
@@ -52,12 +52,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $sql = "INSERT INTO categories (name, slug) VALUES ('$name', '$slug')";
             if ($conn->query($sql)) {
                 log_activity("ADD_CATEGORY", "Menambahkan kategori baru: $name");
-                $_SESSION['status_msg'] = "Category added successfully.";
+                $_SESSION['status_msg'] = "Kategori ditambahkan.";
                 $_SESSION['status_type'] = "success";
                 header("Location: categories");
                 exit();
             } else {
-                $error = "Error: " . $conn->error;
+                error_log('[categories] ' . $conn->error);
+                $error = "Kategori belum tersimpan. Periksa isian lalu coba lagi.";
             }
         } elseif (isset($_POST['update_category'])) {
             $id = intval($_POST['id']);
@@ -65,12 +66,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $sql .= " WHERE id=$id";
             if ($conn->query($sql)) {
                 log_activity("UPDATE_CATEGORY", "Memperbarui kategori: $name (ID: $id)");
-                $_SESSION['status_msg'] = "Category updated successfully.";
+                $_SESSION['status_msg'] = "Kategori diperbarui.";
                 $_SESSION['status_type'] = "success";
                 header("Location: categories");
                 exit();
             } else {
-                $error = "Error: " . $conn->error;
+                error_log('[categories] ' . $conn->error);
+                $error = "Kategori belum tersimpan. Periksa isian lalu coba lagi.";
             }
         }
     }
@@ -159,45 +161,11 @@ $result = $conn->query("SELECT * FROM categories ORDER BY id DESC LIMIT $start, 
             <div class="max-w-full mx-auto flex flex-col gap-6 w-full h-full">
                 <!-- Page Content -->
                 <!-- Notification Area -->
-                <?php if (isset($_SESSION['status_msg'])): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span
-                            class="material-icons-round <?php echo $_SESSION['status_type'] == 'success' ? 'text-green-500' : 'text-red-500'; ?>">
-                            <?php echo $_SESSION['status_type'] == 'success' ? 'check_circle' : 'error'; ?>
-                        </span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">
-                                <?php echo $_SESSION['status_type'] == 'success' ? 'Berhasil' : 'Gagal'; ?>
-                            </h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $_SESSION['status_msg']; ?></p>
-                        </div>
-                    </div>
-                    <?php unset($_SESSION['status_msg']);
-                    unset($_SESSION['status_type']); ?>
-                <?php endif; ?>
 
-                <?php if ($success): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-green-500">check_circle</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Berhasil</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $success; ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
 
-                <?php if ($error): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-red-500">error</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Gagal</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $error; ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
+
+
+
 
                 <?php if (isset($_GET['action']) && ($_GET['action'] == 'add' || $_GET['action'] == 'edit')):
                     $edit_row = null;
@@ -387,13 +355,16 @@ $result = $conn->query("SELECT * FROM categories ORDER BY id DESC LIMIT $start, 
         </div>
     </main>
 <script>
-    // Hapus lewat POST (form tersembunyi + token CSRF); modal konfirmasi bersama tetap dipakai.
+    // Hapus lewat POST (form tersembunyi + token CSRF); konfirmasi lewat confirmDialog (assets/admin/toast.js).
     function confirmDeletePost(id) {
-        confirmDelete('#');
-        document.getElementById('confirmDeleteBtn').onclick = function (e) {
-            e.preventDefault();
-            document.getElementById('delete-form-' + id).submit();
-        };
+        confirmDialog({
+            title: 'Hapus kategori ini?',
+            message: 'Data dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+            confirmLabel: 'Hapus kategori',
+            tone: 'danger'
+        }).then(function (ok) {
+            if (ok) document.getElementById('delete-form-' + id).submit();
+        });
     }
 </script>
 </body>

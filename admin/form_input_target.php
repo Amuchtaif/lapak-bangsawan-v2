@@ -130,27 +130,9 @@ $result = $conn->query($sql);
 
                 <!-- Alerts -->
                 <!-- Notification Area -->
-                <?php if ($success_msg): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-green-500">check_circle</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Berhasil</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $success_msg; ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
 
-                <?php if ($error_msg): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-red-500">error</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Gagal</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $error_msg; ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
+
+
 
                 <!-- Filter & Actions Card -->
                 <div class="bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-md p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-md mb-6 sticky top-0 z-30">
@@ -325,19 +307,6 @@ $result = $conn->query($sql);
             document.querySelectorAll('.target-input').forEach(input => {
                 calcRevenue(input);
             });
-
-            // Auto close alerts
-            const alerts = document.querySelectorAll('.auto-close-alert');
-            if (alerts.length > 0) {
-                setTimeout(() => {
-                    alerts.forEach(alert => {
-                        alert.classList.add('opacity-0');
-                        setTimeout(() => {
-                            alert.remove();
-                        }, 500); // Wait for transition
-                    });
-                }, 3000);
-            }
         });
 
         function calcRevenue(input) {
@@ -378,13 +347,19 @@ $result = $conn->query($sql);
         }
 
         function resetInput() {
-            if(confirm('Reset semua input ke 0?')) {
+            confirmDialog({
+                title: 'Reset semua input ke 0?',
+                message: 'Angka yang sudah diisi di halaman ini akan dikosongkan. Data tersimpan tidak berubah.',
+                confirmLabel: 'Reset input',
+                tone: 'primary'
+            }).then(function (ok) {
+                if (!ok) return;
                 const inputs = document.querySelectorAll('.target-input');
                 inputs.forEach(input => {
                     input.value = 0;
                     calcRevenue(input);
                 });
-            }
+            });
         }
     </script>
 </body>

@@ -90,23 +90,7 @@ $result = $conn->query("SELECT * FROM messages ORDER BY created_at DESC LIMIT $s
         <div class="flex-1 overflow-y-auto p-6 md:p-8 scroll-smooth">
             <div class="max-w-full mx-auto flex flex-col gap-6">
                 <!-- Notification Area -->
-                <?php if (isset($_SESSION['status_msg'])): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span
-                            class="material-icons-round <?php echo $_SESSION['status_type'] == 'success' ? 'text-green-500' : 'text-red-500'; ?>">
-                            <?php echo $_SESSION['status_type'] == 'success' ? 'check_circle' : 'error'; ?>
-                        </span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">
-                                <?php echo $_SESSION['status_type'] == 'success' ? 'Berhasil' : 'Gagal'; ?>
-                            </h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $_SESSION['status_msg']; ?></p>
-                        </div>
-                    </div>
-                    <?php unset($_SESSION['status_msg']);
-                    unset($_SESSION['status_type']); ?>
-                <?php endif; ?>
+
 
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
@@ -267,14 +251,17 @@ $result = $conn->query("SELECT * FROM messages ORDER BY created_at DESC LIMIT $s
             <input type="hidden" name="delete_id" id="delete-id-input" value="">
         </form>
         <script>
-            // Hapus pesan lewat POST (form tersembunyi + token CSRF); memakai modal konfirmasi bersama dari footer.
+            // Hapus lewat POST (form tersembunyi + token CSRF); konfirmasi lewat confirmDialog (assets/admin/toast.js).
             function confirmDeleteMessage(id) {
                 document.getElementById('delete-id-input').value = id;
-                confirmDelete('#');
-                document.getElementById('confirmDeleteBtn').onclick = function (e) {
-                    e.preventDefault();
-                    document.getElementById('delete-form').submit();
-                };
+                confirmDialog({
+                    title: 'Hapus pesan ini?',
+                    message: 'Data dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+                    confirmLabel: 'Hapus pesan',
+                    tone: 'danger'
+                }).then(function (ok) {
+                    if (ok) document.getElementById('delete-form').submit();
+                });
             }
         </script>
 

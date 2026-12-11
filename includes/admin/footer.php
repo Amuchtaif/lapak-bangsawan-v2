@@ -16,27 +16,6 @@
 </footer>
 <?php include("modals.php"); ?>
 <script>
-    // Auto-close notifications
-    document.addEventListener('DOMContentLoaded', function () {
-        setTimeout(function () {
-            const alerts = document.querySelectorAll('.auto-close-alert');
-            alerts.forEach(function (alert) {
-                // Add opacity-0 class to trigger fade out if using Tailwind
-                alert.classList.add('opacity-0');
-
-                // Also set inline style just in case
-                alert.style.opacity = '0';
-
-                // Remove from DOM after transition
-                setTimeout(function () {
-                    alert.style.display = 'none';
-                    alert.remove();
-                }, 500);
-            });
-        }, 3000);
-    });
-</script>
-<script>
     document.addEventListener('DOMContentLoaded', () => {
         const toggle = document.getElementById('sidebar-toggle');
         const sidebar = document.getElementById('admin-sidebar');

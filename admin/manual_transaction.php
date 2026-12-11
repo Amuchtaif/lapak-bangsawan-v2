@@ -47,7 +47,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET' && !empty($_SESSION['manual_flash'])) {
     $flash = $_SESSION['manual_flash'];
     unset($_SESSION['manual_flash']);
     $new_id = (int) $flash['order_id'];
-    $success_msg = "Transaksi berhasil! ID Order: #$new_id";
+    $success_msg = "Transaksi tersimpan (ID order #$new_id).";
+    // Aksi opsional di toast sukses: cetak nota langsung (dibaca jembatan toast di header.php).
+    $toast_success_action = [
+        'label' => 'Cetak nota',
+        'href' => 'print_nota?id=' . $new_id . '&size=58mm&auto_print=1',
+        'target' => '_blank',
+    ];
 }
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_transaction'])) {
@@ -78,10 +84,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_transaction']))
             header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?'));
             exit();
         } catch (PosException $e) {
-            $error_msg = "Error: " . $e->getMessage();
+            $error_msg = $e->getMessage();
         } catch (Throwable $e) {
             error_log('[Manual transaction] ' . $e->getMessage());
-            $error_msg = "Error: Terjadi kesalahan di server. Transaksi dibatalkan, coba lagi.";
+            $error_msg = "Terjadi kesalahan di server. Transaksi dibatalkan, coba lagi.";
         }
     }
 }
@@ -239,31 +245,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                     </a>
                 </div>
 
-                <?php if ($success_msg): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-green-500">check_circle</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Berhasil</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400 mb-3"><?php echo htmlspecialchars((string) $success_msg, ENT_QUOTES, 'UTF-8'); ?></p>
-                            <a href="print_nota?id=<?php echo (int) $new_id; ?>&size=58mm&auto_print=1" target="_blank"
-                               class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all shadow-sm">
-                                <span class="material-icons-round text-sm">print</span> Cetak Nota Sekarang
-                            </a>
-                        </div>
-                    </div>
-                <?php endif; ?>
 
-                <?php if ($error_msg): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-red-500">error</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Gagal</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo htmlspecialchars((string) $error_msg, ENT_QUOTES, 'UTF-8'); ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
 
                 <form method="POST" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <input type="hidden" name="submit_transaction" value="1">
@@ -684,7 +666,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
             if (option) {
                 select.tomselect.setValue(option.value);
             } else {
-                alert('Kode produk tidak ditemukan');
+                Toast.warning('Periksa kode produk lalu coba lagi.', 'Kode produk tidak ditemukan');
                 input.value = '';
             }
         }
@@ -907,7 +889,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                 const isIndonesianWA = /^(08|628|8)\d{7,12}$/.test(rawPhone);
                 if (!isIndonesianWA) {
                     e.preventDefault();
-                    alert('Format Nomor WhatsApp pelanggan baru tidak valid! Harap masukkan nomor WhatsApp Indonesia yang benar (contoh: 08123456789) dengan panjang antara 9 hingga 14 angka.');
+                    Toast.warning('Masukkan nomor WhatsApp Indonesia yang benar, contoh 08123456789 (9 sampai 14 angka).', 'Nomor WhatsApp tidak valid');
                     phoneInput.focus();
                 }
             }

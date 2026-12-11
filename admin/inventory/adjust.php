@@ -41,7 +41,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['adjust_stock'])) {
             exit();
         } catch (Exception $e) {
             $conn->rollback();
-            $error = "Gagal memproses penyesuaian: " . $e->getMessage();
+            error_log('[adjust] ' . $e->getMessage());
+            $error = "Penyesuaian stok belum tersimpan. Tidak ada perubahan yang disimpan, coba lagi.";
         }
     } else {
         $error = "Data tidak valid.";
@@ -103,33 +104,9 @@ while ($p = $products_res->fetch_assoc())
         <div class="flex-1 lg:overflow-y-auto p-4 md:p-8 scroll-smooth">
             <div class="max-w-full mx-auto flex flex-col gap-6">
 
-                <?php if (isset($_SESSION['status_msg'])): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-green-500">check_circle</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Berhasil</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400">
-                                <?php echo $_SESSION['status_msg']; ?>
-                            </p>
-                        </div>
-                    </div>
-                    <?php unset($_SESSION['status_msg']);
-                    unset($_SESSION['status_type']); ?>
-                <?php endif; ?>
 
-                <?php if ($error): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-red-500">error</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Gagal</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400">
-                                <?php echo $error; ?>
-                            </p>
-                        </div>
-                    </div>
-                <?php endif; ?>
+
+
 
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <!-- Adjustment Form -->

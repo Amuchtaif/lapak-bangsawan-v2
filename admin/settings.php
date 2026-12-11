@@ -235,7 +235,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
             // Update session if username changed
             $_SESSION['username'] = $username;
         } else {
-            $error_msg = "Gagal menyimpan perubahan: " . $conn->error;
+            error_log('[settings] ' . $conn->error);
+            $error_msg = "Pengaturan belum tersimpan. Coba lagi.";
         }
     }
 }
@@ -281,27 +282,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
 
         <div class="flex-1 overflow-auto p-6">
             <div class="w-full max-w-full mx-auto">
-                <?php if ($success_msg): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-green-500">check_circle</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Berhasil</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $success_msg; ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
 
-                <?php if ($error_msg): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round text-red-500">error</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Gagal</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $error_msg; ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
+
+
 
                 <div
                     class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 md:p-8">
@@ -499,24 +482,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
                     const rows = document.getElementById('closing-rows');
                     let current = null;
 
-                    function showToast(message, ok) {
-                        const el = document.createElement('div');
-                        el.setAttribute('role', 'status');
-                        el.className = 'fixed top-20 right-4 left-4 sm:left-auto sm:w-96 z-[200] bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 flex items-start gap-3 shadow-lg transition-opacity duration-500';
-                        el.innerHTML = '<span class="material-icons-round ' + (ok ? 'text-green-500' : 'text-red-500') + '">' + (ok ? 'check_circle' : 'error') + '</span>'
-                            + '<div><h3 class="font-medium text-slate-900 dark:text-white">' + (ok ? 'Berhasil' : 'Gagal') + '</h3>'
-                            + '<p class="text-sm text-slate-500 dark:text-slate-400"></p></div>';
-                        el.querySelector('p').textContent = message;
-                        document.body.appendChild(el);
-                        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 500); }, 3500);
-                    }
-
-                    // Toast hasil Tutup Buku / Buka Kembali setelah halaman dimuat ulang.
+                    // Toast hasil Tutup Buku / Buka Kembali ditangani assets/admin/toast.js
+                    // lewat kunci legacy 'closingToast' (satu sumber toast admin).
+                    // Pertahankan perilaku lama: gulir ke bagian Tutup Buku setelah aksi sukses.
                     try {
-                        const pending = sessionStorage.getItem('closingToast');
-                        if (pending) {
-                            sessionStorage.removeItem('closingToast');
-                            showToast(pending, true);
+                        if (sessionStorage.getItem('closingScroll')) {
+                            sessionStorage.removeItem('closingScroll');
                             document.getElementById('tutup-buku')?.scrollIntoView({ block: 'start' });
                         }
                     } catch (_) {}
@@ -617,7 +588,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
                             if (ok) {
                                 // Muat ulang halaman penuh agar badge "Buku ditutup" di header ikut segar; toast ditampilkan setelah muat.
                                 closeModal();
-                                try { sessionStorage.setItem('closingToast', msg); } catch (_) {}
+                                try { sessionStorage.setItem('closingToast', msg); sessionStorage.setItem('closingScroll', '1'); } catch (_) {}
                                 const url = new URL(window.location.href);
                                 url.searchParams.delete('error');
                                 url.searchParams.delete('success');

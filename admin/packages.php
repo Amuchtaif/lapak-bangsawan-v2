@@ -135,7 +135,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 exit();
             } catch (Exception $e) {
                 $conn->rollback();
-                $error = "Terjadi kesalahan: " . $e->getMessage();
+                error_log('[packages] ' . $e->getMessage());
+                $error = "Produk paket belum tersimpan. Tidak ada perubahan yang disimpan, coba lagi.";
             }
         }
     }
@@ -254,34 +255,9 @@ $packages_res = $conn->query($q);
             <div class="max-w-full mx-auto flex flex-col gap-6">
 
                 <!-- Alert Messages -->
-                <?php if (isset($_SESSION['status_msg'])): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span
-                            class="material-icons-round <?php echo $_SESSION['status_type'] == 'success' ? 'text-green-500' : 'text-red-500'; ?>">
-                            <?php echo $_SESSION['status_type'] == 'success' ? 'check_circle' : 'error'; ?>
-                        </span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">
-                                <?php echo $_SESSION['status_type'] == 'success' ? 'Berhasil' : 'Gagal'; ?>
-                            </h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $_SESSION['status_msg']; ?></p>
-                        </div>
-                    </div>
-                    <?php unset($_SESSION['status_msg']);
-                    unset($_SESSION['status_type']); ?>
-                <?php endif; ?>
 
-                <?php if ($error): ?>
-                    <div
-                        class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm transition-opacity duration-500">
-                        <span class="material-icons-round text-red-500">error</span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">Gagal</h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $error; ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
+
+
 
                 <!-- Form View (Add/Edit) -->
                 <?php if (isset($_GET['action']) && ($_GET['action'] == 'add' || $_GET['action'] == 'edit')):
@@ -549,7 +525,7 @@ $packages_res = $conn->query($q);
                                                             class="p-1 text-slate-400 hover:text-primary transition-colors" title="Ubah">
                                                             <span class="material-icons-round text-lg">edit</span>
                                                         </a>
-                                                        <form method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus produk paket ini?');">
+                                                        <form method="POST" class="inline" onsubmit="return confirmPackageDelete(event, this);">
                                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                                                             <input type="hidden" name="delete_id" value="<?php echo $row['id']; ?>">
                                                             <button type="submit" class="p-1 text-slate-400 hover:text-red-500 transition-colors" title="Hapus">
@@ -759,7 +735,7 @@ $packages_res = $conn->query($q);
 
             const rows = container.querySelectorAll('.component-row');
             if (rows.length === 0) {
-                alert('Silakan tambahkan setidaknya satu produk komponen!');
+                Toast.warning('Tambahkan setidaknya satu produk komponen.', 'Komponen belum ada');
                 return false;
             }
 
@@ -771,12 +747,12 @@ $packages_res = $conn->query($q);
                 const select = row.querySelector('.component-select');
                 const val = select.value;
                 if (!val) {
-                    alert('Harap pilih produk komponen pada semua baris!');
+                    Toast.warning('Pilih produk komponen pada semua baris.', 'Komponen belum lengkap');
                     isValid = false;
                     return false;
                 }
                 if (selectedProductIds.includes(val)) {
-                    alert('Produk komponen tidak boleh duplikat!');
+                    Toast.warning('Satu produk hanya boleh dipilih sekali.', 'Komponen duplikat');
                     isValid = false;
                     return false;
                 }
@@ -785,7 +761,21 @@ $packages_res = $conn->query($q);
 
             return isValid;
         }
-    </script>
+
+        // Hapus paket (form POST + CSRF): konfirmasi lewat confirmDialog, lalu kirim form.
+        function confirmPackageDelete(ev, form) {
+            ev.preventDefault();
+            confirmDialog({
+                title: 'Hapus produk paket ini?',
+                message: 'Paket dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+                confirmLabel: 'Hapus paket',
+                tone: 'danger'
+            }).then(function (ok) {
+                if (ok) form.submit();
+            });
+            return false;
+        }
+</script>
 </body>
 
 </html>

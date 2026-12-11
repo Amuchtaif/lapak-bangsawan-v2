@@ -41,7 +41,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
             $_SESSION['status_msg'] = "Mitra berhasil dihapus.";
             $_SESSION['status_type'] = "success";
         } else {
-            $_SESSION['status_msg'] = "Gagal menghapus mitra: " . $conn->error;
+            error_log('[partners] ' . $conn->error);
+            $_SESSION['status_msg'] = "Mitra belum dapat dihapus. Coba lagi.";
             $_SESSION['status_type'] = "error";
         }
     }
@@ -73,7 +74,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             header("Location: $base_url");
             exit();
         } else {
-            $error = "Error: " . $conn->error;
+            error_log('[partners] ' . $conn->error);
+            $error = "Mitra belum tersimpan. Periksa isian lalu coba lagi.";
         }
     } elseif (isset($_POST['update_partner'])) {
         $id = intval($_POST['id']);
@@ -84,7 +86,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             header("Location: $base_url");
             exit();
         } else {
-            $error = "Error: " . $conn->error;
+            error_log('[partners] ' . $conn->error);
+            $error = "Mitra belum tersimpan. Periksa isian lalu coba lagi.";
         }
     }
 }
@@ -162,20 +165,7 @@ $result = $conn->query($sql_partners);
             <div class="max-w-full mx-auto flex flex-col gap-6">
 
                 <!-- Notifications -->
-                <?php if (isset($_SESSION['status_msg'])): ?>
-                    <div class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                        <span class="material-icons-round <?php echo $_SESSION['status_type'] == 'success' ? 'text-green-500' : 'text-red-500'; ?>">
-                            <?php echo $_SESSION['status_type'] == 'success' ? 'check_circle' : 'error'; ?>
-                        </span>
-                        <div>
-                            <h3 class="font-medium text-slate-900 dark:text-white">
-                                <?php echo $_SESSION['status_type'] == 'success' ? 'Berhasil' : 'Gagal'; ?>
-                            </h3>
-                            <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo $_SESSION['status_msg']; ?></p>
-                        </div>
-                    </div>
-                    <?php unset($_SESSION['status_msg']); unset($_SESSION['status_type']); ?>
-                <?php endif; ?>
+
 
                 <!-- Form Section -->
                 <?php if (isset($_GET['action']) && ($_GET['action'] == 'add' || $_GET['action'] == 'edit')): ?>
@@ -323,13 +313,16 @@ $result = $conn->query($sql_partners);
     </main>
     <?php include ROOT_PATH . "includes/admin/modals.php"; ?>
 <script>
-    // Hapus lewat POST (form tersembunyi + token CSRF); modal konfirmasi bersama tetap dipakai.
+    // Hapus lewat POST (form tersembunyi + token CSRF); konfirmasi lewat confirmDialog (assets/admin/toast.js).
     function confirmDeletePost(id) {
-        confirmDelete('#');
-        document.getElementById('confirmDeleteBtn').onclick = function (e) {
-            e.preventDefault();
-            document.getElementById('delete-form-' + id).submit();
-        };
+        confirmDialog({
+            title: 'Hapus mitra ini?',
+            message: 'Data dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+            confirmLabel: 'Hapus mitra',
+            tone: 'danger'
+        }).then(function (ok) {
+            if (ok) document.getElementById('delete-form-' + id).submit();
+        });
     }
 </script>
 </body>

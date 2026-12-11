@@ -46,10 +46,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
         $stmt->bind_param("si", $status, $order_id);
         if ($stmt->execute()) {
             log_activity("UPDATE_ORDER_STATUS", "Memperbarui status pesanan #$order_id menjadi " . ucfirst($status));
-            $_SESSION['status_msg'] = "Order status updated successfully to " . ucfirst($status) . ".";
+            $_SESSION['status_msg'] = "Status pesanan diubah menjadi " . ucfirst($status) . ".";
             $_SESSION['status_type'] = "success";
         } else {
-            $_SESSION['status_msg'] = "Failed to update order status.";
+            $_SESSION['status_msg'] = "Status pesanan belum dapat diubah. Coba lagi.";
             $_SESSION['status_type'] = "error";
         }
     }
@@ -102,12 +102,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_order'])) {
         $stmt_do->close();
         $conn->commit();
         log_activity("DELETE_ORDER", "Menghapus pesanan #$order_id");
-        $_SESSION['status_msg'] = "Order #$order_id has been deleted." . (!empty($rel['restored']) ? " Stok hasil timbang dikembalikan." : "");
+        $_SESSION['status_msg'] = "Pesanan #$order_id dihapus." . (!empty($rel['restored']) ? " Stok hasil timbang dikembalikan." : "");
         $_SESSION['status_type'] = "success";
     } catch (Throwable $e) {
         $conn->rollback();
         error_log('Delete order #' . $order_id . ' gagal: ' . $e->getMessage());
-        $_SESSION['status_msg'] = "Failed to delete order.";
+        $_SESSION['status_msg'] = "Pesanan belum dapat dihapus. Coba lagi.";
         $_SESSION['status_type'] = "error";
     }
     header("Location: orders");
@@ -292,24 +292,7 @@ $orders_result = $stmt_ord->get_result();
                     <div class="flex flex-col gap-6">
                         <!-- Notification Area -->
                         <!-- Notification Area -->
-                        <?php if (isset($_SESSION['status_msg'])): ?>
-                            <div
-                                class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                                <span
-                                    class="material-icons-round <?php echo $_SESSION['status_type'] == 'success' ? 'text-green-500' : 'text-red-500'; ?>">
-                                    <?php echo $_SESSION['status_type'] == 'success' ? 'check_circle' : 'error'; ?>
-                                </span>
-                                <div>
-                                    <h3 class="font-medium text-slate-900 dark:text-white">
-                                        <?php echo $_SESSION['status_type'] == 'success' ? 'Berhasil' : 'Gagal'; ?>
-                                    </h3>
-                                    <p class="text-sm text-slate-500 dark:text-slate-400"><?php echo htmlspecialchars((string) $_SESSION['status_msg'], ENT_QUOTES, 'UTF-8'); ?>
-                                    </p>
-                                </div>
-                            </div>
-                            <?php unset($_SESSION['status_msg']);
-                            unset($_SESSION['status_type']); ?>
-                        <?php endif; ?>
+
                         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                             <div class="flex flex-col sm:flex-row sm:items-center gap-3">
                                 <h2 class="text-2xl font-bold text-slate-900 dark:text-white">Pesanan
@@ -913,15 +896,7 @@ $orders_result = $stmt_ord->get_result();
                         }
                     }
                     ?>
-                    <?php if (isset($_GET['error']) && $_GET['error'] !== ''): ?>
-                        <div class="bg-white dark:bg-surface-dark border border-red-200 dark:border-red-800 rounded-lg p-4 flex items-start gap-3 shadow-sm">
-                            <span class="material-icons-round text-red-500">lock</span>
-                            <div>
-                                <h3 class="font-medium text-slate-900 dark:text-white">Akses Dibatasi</h3>
-                                <p class="text-sm text-slate-500 dark:text-slate-400"><?= htmlspecialchars((string) $_GET['error'], ENT_QUOTES, 'UTF-8') ?></p>
-                            </div>
-                        </div>
-                    <?php endif; ?>
+
 
                     <?php if ($outside_unfinished_count > 0 && !$show_outside_unfinished): ?>
                         <div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
@@ -965,25 +940,7 @@ $orders_result = $stmt_ord->get_result();
                     </div>
 
                     <!-- Notification Area -->
-                    <?php if (isset($_SESSION['status_msg'])): ?>
-                        <div
-                            class="bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6 flex items-start gap-3 shadow-sm auto-close-alert transition-opacity duration-500">
-                            <span
-                                class="material-icons-round <?php echo $_SESSION['status_type'] == 'success' ? 'text-green-500' : 'text-red-500'; ?>">
-                                <?php echo $_SESSION['status_type'] == 'success' ? 'check_circle' : 'error'; ?>
-                            </span>
-                            <div>
-                                <h3 class="font-medium text-slate-900 dark:text-white">
-                                    <?php echo $_SESSION['status_type'] == 'success' ? 'Berhasil' : 'Gagal'; ?>
-                                </h3>
-                                <p class="text-sm text-slate-500 dark:text-slate-400">
-                                    <?php echo htmlspecialchars((string) $_SESSION['status_msg'], ENT_QUOTES, 'UTF-8'); ?>
-                                </p>
-                            </div>
-                        </div>
-                        <?php unset($_SESSION['status_msg']);
-                        unset($_SESSION['status_type']); ?>
-                    <?php endif; ?>
+
 
                     <!-- Payment Method Statistics Cards -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
@@ -1404,21 +1361,15 @@ $orders_result = $stmt_ord->get_result();
             }
         });
 
+        // Konfirmasi lewat confirmDialog (assets/admin/toast.js); hasil aksi lewat Toast. Swal hanya untuk dialog berisi input.
         function processShipping(orderId) {
-            Swal.fire({
-                title: 'Konfirmasi Pickup',
-                text: "Apakah Anda yakin ingin memproses Booking Kurir & Pickup untuk pesanan ini?",
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonColor: '#0d59f2',
-                cancelButtonColor: '#ef4444',
-                confirmButtonText: 'Ya, Proses Sekarang',
-                cancelButtonText: 'Batal',
-                reverseButtons: true
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    performShippingRequest(orderId);
-                }
+            confirmDialog({
+                title: 'Proses booking kurir dan pickup?',
+                message: 'Sistem akan memesan kurir untuk pesanan ini ke penyedia logistik.',
+                confirmLabel: 'Proses sekarang',
+                tone: 'primary'
+            }).then((ok) => {
+                if (ok) performShippingRequest(orderId);
             });
         }
 
@@ -1435,15 +1386,7 @@ $orders_result = $stmt_ord->get_result();
             const formData = new FormData();
             formData.append('order_id', orderId);
 
-            // Show loading state
-            Swal.fire({
-                title: 'Memproses...',
-                text: 'Sedang menghubungi server logistik',
-                allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading();
-                }
-            });
+            const busy = Toast.show({ type: 'info', title: 'Memproses', message: 'Menghubungi server logistik.', duration: 0 });
 
             fetch('shipping_api/process_shipping.php', {
                 method: 'POST',
@@ -1452,33 +1395,19 @@ $orders_result = $stmt_ord->get_result();
             })
                 .then(res => res.json())
                 .then(data => {
+                    Toast.dismiss(busy);
                     if (data.success) {
-                        Swal.fire({
-                            title: 'Berhasil!',
-                            text: 'Nomor Resi: ' + data.tracking_id,
-                            icon: 'success',
-                            confirmButtonColor: '#0d59f2'
-                        }).then(() => {
-                            location.reload();
-                        });
+                        Toast.queue({ type: 'success', title: 'Pickup dipesan', message: 'Nomor resi: ' + data.tracking_id });
+                        location.reload();
                     } else {
-                        Swal.fire({
-                            title: 'Gagal!',
-                            text: data.message || 'Gagal memproses pengiriman',
-                            icon: 'error',
-                            confirmButtonColor: '#0d59f2'
-                        });
+                        Toast.error(data.message || 'Pengiriman belum dapat diproses. Coba lagi.', 'Gagal memproses pengiriman');
                         resetButtonState(btn, spinner);
                     }
                 })
                 .catch(err => {
                     console.error(err);
-                    Swal.fire({
-                        title: 'Error!',
-                        text: 'Terjadi kesalahan jaringan atau server.',
-                        icon: 'error',
-                        confirmButtonColor: '#0d59f2'
-                    });
+                    Toast.dismiss(busy);
+                    Toast.error('Periksa koneksi, lalu coba lagi.', 'Gagal menghubungi server');
                     resetButtonState(btn, spinner);
                 });
         }
@@ -1492,22 +1421,21 @@ $orders_result = $stmt_ord->get_result();
         }
 
         function cancelOrder(orderId) {
-            Swal.fire({
-                title: 'Batalkan Pesanan?',
-                text: "Silakan masukkan alasan pembatalan:",
+            // Dialog berisi input: tetap SweetAlert2 (fase 2), tampilan disamakan lewat lbSwalOptions.
+            Swal.fire(Object.assign(lbSwalOptions('danger'), {
+                title: 'Batalkan pesanan?',
+                text: 'Silakan masukkan alasan pembatalan:',
                 input: 'text',
                 inputPlaceholder: 'Misal: Stok habis, Customer minta cancel',
                 showCancelButton: true,
-                confirmButtonColor: '#ef4444',
-                cancelButtonColor: '#64748b',
-                confirmButtonText: 'Ya, Batalkan',
+                confirmButtonText: 'Batalkan pesanan',
                 cancelButtonText: 'Kembali',
                 inputValidator: (value) => {
                     if (!value) {
-                        return 'Alasan pembatalan wajib diisi!'
+                        return 'Alasan pembatalan wajib diisi'
                     }
                 }
-            }).then((result) => {
+            })).then((result) => {
                 if (result.isConfirmed) {
                     performCancelRequest(orderId, result.value);
                 }
@@ -1515,14 +1443,7 @@ $orders_result = $stmt_ord->get_result();
         }
 
         function performCancelRequest(orderId, reason) {
-            Swal.fire({
-                title: 'Memproses...',
-                text: 'Sedang membatalkan pesanan',
-                allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading();
-                }
-            });
+            const busy = Toast.show({ type: 'info', title: 'Memproses', message: 'Sedang membatalkan pesanan.', duration: 0 });
 
             const formData = new FormData();
             formData.append('order_id', orderId);
@@ -1535,59 +1456,42 @@ $orders_result = $stmt_ord->get_result();
             })
                 .then(res => res.json())
                 .then(data => {
+                    Toast.dismiss(busy);
                     if (data.success) {
-                        Swal.fire({
-                            title: 'Dibatalkan!',
-                            text: data.message,
-                            icon: 'success',
-                            confirmButtonColor: '#0d59f2'
-                        }).then(() => {
-                            location.reload();
-                        });
+                        Toast.queue({ type: 'success', title: 'Pesanan dibatalkan', message: data.message });
+                        location.reload();
                     } else {
-                        Swal.fire({
-                            title: 'Gagal Membatalkan',
-                            text: data.message,
-                            icon: 'error',
-                            confirmButtonColor: '#0d59f2'
-                        });
+                        Toast.error(data.message || 'Pesanan belum dapat dibatalkan.', 'Gagal membatalkan pesanan');
                     }
                 })
                 .catch(err => {
                     console.error(err);
-                    Swal.fire({
-                        title: 'Error',
-                        text: 'Gagal menghubungi server',
-                        icon: 'error',
-                        confirmButtonColor: '#0d59f2'
-                    });
+                    Toast.dismiss(busy);
+                    Toast.error('Periksa koneksi, lalu coba lagi.', 'Gagal menghubungi server');
                 });
         }
 
         function syncBiteshipId(orderId) {
-            Swal.fire({
-                title: 'Sync Biteship ID',
-                text: "Sistem akan mencoba mencari ID Biteship berdasarkan Nomor Resi (Waybill) secara otomatis.",
-                icon: 'info',
-                showCancelButton: true,
-                confirmButtonColor: '#f59e0b',
-                cancelButtonColor: '#64748b',
-                confirmButtonText: 'Ya, Sinkronisasi',
-                cancelButtonText: 'Batal'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    performSyncRequest(orderId);
-                }
+            confirmDialog({
+                title: 'Sinkronkan ID Biteship?',
+                message: 'Sistem akan mencari ID Biteship berdasarkan nomor resi (waybill) secara otomatis.',
+                confirmLabel: 'Sinkronkan',
+                tone: 'primary'
+            }).then((ok) => {
+                if (ok) performSyncRequest(orderId);
             });
         }
 
-        // Hapus pesanan: buka modal konfirmasi yang sudah ada, lalu kirim POST + CSRF (bukan GET).
+        // Hapus pesanan: konfirmasi lewat confirmDialog, lalu kirim POST + CSRF (bukan GET).
         function confirmDeleteOrder(orderId) {
-            confirmDelete('#');
-            document.getElementById('confirmDeleteBtn').onclick = function (e) {
-                e.preventDefault();
-                submitDeleteOrder(orderId);
-            };
+            confirmDialog({
+                title: 'Hapus pesanan #' + orderId + '?',
+                message: 'Pesanan ini dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+                confirmLabel: 'Hapus pesanan',
+                tone: 'danger'
+            }).then((ok) => {
+                if (ok) submitDeleteOrder(orderId);
+            });
         }
 
         function submitDeleteOrder(orderId) {
@@ -1611,14 +1515,7 @@ $orders_result = $stmt_ord->get_result();
         }
 
         function performSyncRequest(orderId) {
-            Swal.fire({
-                title: 'Sedang Sinkronisasi...',
-                text: 'Menghubungi Biteship API...',
-                allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading();
-                }
-            });
+            const busy = Toast.show({ type: 'info', title: 'Sinkronisasi', message: 'Menghubungi Biteship API.', duration: 0 });
 
             fetch('../api/sync_biteship_id.php', {
                 method: 'POST',
@@ -1630,32 +1527,18 @@ $orders_result = $stmt_ord->get_result();
             })
                 .then(res => res.json())
                 .then(data => {
+                    Toast.dismiss(busy);
                     if (data.success) {
-                        Swal.fire({
-                            title: 'Berhasil!',
-                            text: data.message + '\nID: ' + data.biteship_id,
-                            icon: 'success',
-                            confirmButtonColor: '#0d59f2'
-                        }).then(() => {
-                            location.reload();
-                        });
+                        Toast.queue({ type: 'success', title: 'ID Biteship disinkronkan', message: (data.message || '') + '\nID: ' + data.biteship_id });
+                        location.reload();
                     } else {
-                        Swal.fire({
-                            title: 'Gagal Sync',
-                            text: data.message,
-                            icon: 'error',
-                            confirmButtonColor: '#0d59f2'
-                        });
+                        Toast.error(data.message || 'ID Biteship belum dapat disinkronkan.', 'Gagal sinkronisasi');
                     }
                 })
                 .catch(err => {
                     console.error(err);
-                    Swal.fire({
-                        title: 'Error',
-                        text: 'Terjadi kesalahan jaringan',
-                        icon: 'error',
-                        confirmButtonColor: '#0d59f2'
-                    });
+                    Toast.dismiss(busy);
+                    Toast.error('Periksa koneksi, lalu coba lagi.', 'Gagal menghubungi server');
                 });
         }
     </script>
