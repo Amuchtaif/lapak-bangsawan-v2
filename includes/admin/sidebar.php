@@ -2,6 +2,7 @@
 $current_page = basename($_SERVER['PHP_SELF']);
 $username = $_SESSION['username'] ?? 'Admin User';
 ?>
+<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/scrollbars.css?v=2">
 <aside id="admin-sidebar"
     class="fixed inset-y-0 left-0 z-50 w-64 bg-surface-light dark:bg-surface-dark border-r border-slate-200 dark:border-slate-800 flex flex-col h-full transform -translate-x-full lg:translate-x-0 lg:static lg:flex transition-transform duration-300 ease-in-out">
     <a href="dashboard" class="h-16 flex items-center px-6 border-b border-slate-100 dark:border-slate-800">

@@ -97,6 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['payment_proof'])) {
 <html class="light" lang="id">
 
 <head>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/scrollbars.css?v=2">
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Pembayaran Order #

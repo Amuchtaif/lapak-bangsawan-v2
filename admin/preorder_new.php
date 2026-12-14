@@ -42,7 +42,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php include ROOT_PATH . "includes/admin/header.php"; ?>
-        <div class="flex-1 overflow-y-auto p-4 md:p-8 scroll-smooth pb-36 md:pb-36">
+        <div class="flex-1 overflow-y-auto p-4 md:p-8 pb-36 md:pb-36" style="overflow-anchor:none">
             <div class="w-full flex flex-col gap-5">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                     <div>
@@ -100,16 +100,13 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
                         <section class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 md:p-5">
                             <h2 class="font-bold text-slate-900 dark:text-white mb-1">3. Tanggal Kirim</h2>
                             <p class="text-xs text-slate-500 mb-3">Admin bisa memilih hari ini sampai H+7 (tanpa batas jam 17:00).</p>
-                            <fieldset class="grid grid-cols-4 md:grid-cols-8 gap-2" id="date-chips">
+                            <fieldset class="grid grid-cols-4 md:grid-cols-8 gap-2" id="date-chips" role="radiogroup" aria-label="Tanggal kirim">
                                 <legend class="sr-only">Pilih tanggal kirim</legend>
                                 <?php foreach ($dates as $d): ?>
-                                    <label class="cursor-pointer relative">
-                                        <input type="radio" name="delivery_date" value="<?= po_e($d['date']) ?>" class="peer sr-only" <?= $d['date'] === $defDate ? 'checked' : '' ?>>
-                                        <span class="flex flex-col items-center justify-center min-h-[64px] rounded-xl border border-slate-200 dark:border-slate-700 text-center px-1 peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:ring-1 peer-checked:ring-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
+                                    <button type="button" role="radio" aria-checked="<?= $d['date'] === $defDate ? 'true' : 'false' ?>" tabindex="<?= $d['date'] === $defDate ? '0' : '-1' ?>" data-date="<?= po_e($d['date']) ?>" class="date-choice flex flex-col items-center justify-center min-h-[64px] rounded-xl border border-slate-200 dark:border-slate-700 text-center px-1 focus-visible:ring-2 focus-visible:ring-primary <?= $d['date'] === $defDate ? 'border-primary bg-primary/5 ring-1 ring-primary' : '' ?>">
                                             <span class="text-[11px] font-semibold text-slate-500"><?= po_e($d['label']) ?></span>
                                             <span class="text-sm font-bold text-slate-900 dark:text-white"><?= po_e(explode(', ', $d['sub'])[1] ?? $d['sub']) ?></span>
-                                        </span>
-                                    </label>
+                                    </button>
                                 <?php endforeach; ?>
                             </fieldset>
                         </section>
@@ -119,12 +116,10 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
                         <!-- Pembayaran -->
                         <section class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 md:p-5">
                             <h2 class="font-bold text-slate-900 dark:text-white mb-3">4. Pembayaran &amp; Ongkir</h2>
-                            <fieldset class="grid grid-cols-2 gap-2">
+                            <fieldset class="grid grid-cols-2 gap-2" id="pay-choices" role="radiogroup" aria-label="Metode pembayaran">
                                 <legend class="sr-only">Metode pembayaran</legend>
-                                <label class="cursor-pointer relative"><input type="radio" name="pay" value="cod" class="peer sr-only" checked>
-                                    <span class="flex flex-col min-h-[64px] justify-center rounded-xl border border-slate-200 dark:border-slate-700 px-3 peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:ring-1 peer-checked:ring-primary"><strong class="text-sm text-slate-900 dark:text-white">COD</strong><span class="text-xs text-slate-500">Bayar saat diterima</span></span></label>
-                                <label class="cursor-pointer relative"><input type="radio" name="pay" value="transfer" class="peer sr-only">
-                                    <span class="flex flex-col min-h-[64px] justify-center rounded-xl border border-slate-200 dark:border-slate-700 px-3 peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:ring-1 peer-checked:ring-primary"><strong class="text-sm text-slate-900 dark:text-white">Transfer</strong><span class="text-xs text-slate-500">Belum dibayar</span></span></label>
+                                <button type="button" role="radio" aria-checked="true" tabindex="0" data-pay="cod" class="pay-choice flex flex-col min-h-[64px] justify-center rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-left focus-visible:ring-2 focus-visible:ring-primary border-primary bg-primary/5 ring-1 ring-primary"><strong class="text-sm text-slate-900 dark:text-white">COD</strong><span class="text-xs text-slate-500">Bayar saat diterima</span></button>
+                                <button type="button" role="radio" aria-checked="false" tabindex="-1" data-pay="transfer" class="pay-choice flex flex-col min-h-[64px] justify-center rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-left focus-visible:ring-2 focus-visible:ring-primary"><strong class="text-sm text-slate-900 dark:text-white">Transfer</strong><span class="text-xs text-slate-500">Belum dibayar</span></button>
                             </fieldset>
                             <p id="pay-note" class="mt-2 text-xs text-slate-500"></p>
                             <label for="ship" class="block text-xs font-semibold text-slate-600 mt-4 mb-1">Ongkir (Rp, kurir toko)</label>
@@ -160,6 +155,8 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
     <script>
         const PRODUCTS = <?= json_encode($products, $flags) ?>;
         const DATE_LABELS = <?= json_encode(array_column($dates, 'sub', 'date'), $flags) ?>;
+        let selectedDate = <?= json_encode($defDate, $flags) ?>;
+        let selectedPay = 'cod';
         const FORM_DATA_URL = PO_BASE + 'do_api/form_data.php';
         const newKey = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
         let idemKey = newKey();
@@ -169,11 +166,14 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
         let customerId = null;
 
         const $ = (id) => document.getElementById(id);
-        // F-01: bila daftar hasil tertutup bar "Simpan", gulir kolom input ke atas layar.
+        // Gulir hanya panel konten PO, bukan dokumen/halaman utama. scrollIntoView() bisa
+        // ikut memindahkan ancestor dan menggeser viewport saat kartu item berubah tinggi.
         const revealList = (ul, input) => requestAnimationFrame(() => {
             const bar = document.querySelector('.absolute.bottom-0.inset-x-0');
             const limit = bar ? bar.getBoundingClientRect().top : window.innerHeight;
-            if (ul.getBoundingClientRect().bottom > limit - 8) input.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            const pane = input.closest('main')?.querySelector('.flex-1.overflow-y-auto');
+            const overflow = ul.getBoundingClientRect().bottom - (limit - 12);
+            if (pane && overflow > 0) pane.scrollTop += overflow;
         });
         const fmtQty = (n) => (Math.round(n * 1000) / 1000).toString().replace('.', ',');
         const parseQty = (s) => { s = String(s).trim().replace(',', '.'); if (!s) return null; const n = Number(s); return isFinite(n) ? n : NaN; };
@@ -199,14 +199,21 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 
         // ---- Pelanggan ----
         let custTimer = null;
+        let custSearchSeq = 0;
         $('cust-search').addEventListener('input', () => {
             clearTimeout(custTimer);
+            const seq = ++custSearchSeq;
+            const ul = $('cust-results');
+            ul.classList.add('hidden');
+            ul.replaceChildren();
             const q = $('cust-search').value.trim();
-            if (q.length < 2) { $('cust-results').classList.add('hidden'); return; }
+            if (q.length < 2) return;
             custTimer = setTimeout(async () => {
                 try {
                     const res = await fetch(FORM_DATA_URL + '?q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
                     const j = await res.json();
+                    // Respons pencarian lama tidak boleh menimpa hasil untuk ketikan terbaru.
+                    if (seq !== custSearchSeq || q !== $('cust-search').value.trim()) return;
                     const list = j.customers || (j.data && j.data.customers) || [];
                     const ul = $('cust-results'); ul.innerHTML = '';
                     if (!list.length) { ul.innerHTML = '<li class="px-3 py-3 text-sm text-slate-500">Tidak ada pelanggan cocok. Isi data baru di bawah.</li>'; }
@@ -219,10 +226,14 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
                         ul.appendChild(li);
                     });
                     ul.classList.remove('hidden'); revealList(ul, $('cust-search'));
-                } catch (e) { poToast('Gagal mencari pelanggan. Isi data baru secara manual.', 'warning'); }
+                } catch (e) {
+                    if (seq === custSearchSeq) poToast('Gagal mencari pelanggan. Isi data baru secara manual.', 'warning');
+                }
             }, 300);
         });
         function chooseCustomer(c) {
+            custSearchSeq++;
+            clearTimeout(custTimer);
             customerId = parseInt(c.id, 10) || null;
             $('c-name').value = c.name || ''; $('c-phone').value = c.phone || ''; $('c-addr').value = c.address || '';
             ['c-name', 'c-phone', 'c-addr'].forEach(i => $(i).readOnly = true);
@@ -294,8 +305,38 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 
         // ---- Ringkasan ----
         const shipVal = () => { const s = String($('ship').value).trim().replace(/[.,]\d{1,2}$/, ''); const n = parseInt(s.replace(/\D/g, ''), 10); return Number.isFinite(n) ? n : 0; }; // L-03/F-02: "15.000,50" & "15000.50" → 15000 (sen dibuang), "15.000" → 15000
-        const payVal = () => document.querySelector('input[name=pay]:checked').value;
-        const dateVal = () => (document.querySelector('input[name=delivery_date]:checked') || {}).value || '';
+        const payVal = () => selectedPay;
+        const dateVal = () => selectedDate;
+        function bindChoiceGroup(container, selector, onSelect) {
+            const buttons = Array.from(container.querySelectorAll(selector));
+            const select = (button, focus = false) => {
+                buttons.forEach((item) => {
+                    const active = item === button;
+                    item.setAttribute('aria-checked', active ? 'true' : 'false');
+                    item.tabIndex = active ? 0 : -1;
+                    item.classList.toggle('border-primary', active);
+                    item.classList.toggle('bg-primary/5', active);
+                    item.classList.toggle('ring-1', active);
+                    item.classList.toggle('ring-primary', active);
+                });
+                onSelect(button);
+                recalc();
+                if (focus) button.focus({ preventScroll: true });
+            };
+            buttons.forEach((button, index) => {
+                button.addEventListener('click', () => select(button));
+                button.addEventListener('keydown', (event) => {
+                    let next = index;
+                    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % buttons.length;
+                    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + buttons.length) % buttons.length;
+                    else if (event.key === 'Home') next = 0;
+                    else if (event.key === 'End') next = buttons.length - 1;
+                    else return;
+                    event.preventDefault();
+                    select(buttons[next], true);
+                });
+            });
+        }
         function recalc() {
             let sub = 0; items.forEach(it => { const p = prod(it.id); if (it.qty > 0) sub += it.qty * p.price; });
             const ship = shipVal(), tot = sub + ship;
@@ -308,7 +349,8 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
                 : 'Transfer: harga tetap; berat timbang hanya dicatat. Status pembayaran: belum dibayar.';
         }
         $('ship').addEventListener('input', recalc);
-        document.querySelectorAll('input[name=pay], input[name=delivery_date]').forEach(r => r.addEventListener('change', recalc));
+        bindChoiceGroup($('date-chips'), '.date-choice', (button) => { selectedDate = button.dataset.date; });
+        bindChoiceGroup($('pay-choices'), '.pay-choice', (button) => { selectedPay = button.dataset.pay; });
 
         // ---- Simpan ----
         $('save').addEventListener('click', async function () {

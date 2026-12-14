@@ -4,6 +4,7 @@
 <html class="light" lang="en">
 
 <head>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/scrollbars.css?v=2">
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Order Success - Lapak Bangsawan</title>

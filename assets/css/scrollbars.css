@@ -1,0 +1,58 @@
+/* Shared scrollbar sizing for the storefront and admin UI. */
+:root {
+    scrollbar-width: thin;
+    scrollbar-color: #94a3b8 transparent;
+}
+
+:root.dark {
+    scrollbar-color: #64748b transparent;
+}
+
+:root * {
+    scrollbar-width: thin;
+    scrollbar-color: #94a3b8 transparent;
+}
+
+:root.dark * {
+    scrollbar-color: #64748b transparent;
+}
+
+:root *::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+}
+
+:root::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+}
+
+:root *::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+:root::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+:root *::-webkit-scrollbar-thumb {
+    background-color: #94a3b8;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+}
+
+:root::-webkit-scrollbar-thumb {
+    background-color: #94a3b8;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+}
+
+:root.dark *::-webkit-scrollbar-thumb {
+    background-color: #64748b;
+}
+
+:root.dark::-webkit-scrollbar-thumb {
+    background-color: #64748b;
+}

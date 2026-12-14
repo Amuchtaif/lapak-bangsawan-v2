@@ -2,6 +2,7 @@
 // includes/public_header.php
 $current_page = basename($_SERVER['PHP_SELF'], ".php");
 ?>
+<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/scrollbars.css?v=2">
 <header
     class="sticky top-0 z-[90] bg-white/95 dark:bg-[#111318]/95 backdrop-blur-xl border-b border-slate-200/50 dark:border-white/5">
     <div class="max-w-[1400px] mx-auto px-4 md:px-10">

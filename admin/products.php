@@ -69,9 +69,24 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
     exit();
 }
 
+/** Jalankan INSERT/UPDATE produk; galat database (mis. short code kembar) jadi pesan, bukan error fatal. */
+function products_try_query(mysqli $conn, string $sql, string &$error): bool
+{
+    try {
+        return (bool) $conn->query($sql);
+    } catch (mysqli_sql_exception $e) {
+        error_log('[products] ' . $e->getMessage());
+        $error = $e->getCode() === 1062
+            ? 'Short code sudah dipakai produk lain. Ganti kodenya, atau kosongkan agar dibuat otomatis.'
+            : 'Produk belum tersimpan. Periksa isian lalu coba lagi.';
+        return false;
+    }
+}
+
 // POST
 $error = '';
 $success = '';
+$form_data = $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : [];
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     // AJAX: Toggle Product Status (Active / Inactive)
     if (isset($_POST['action']) && $_POST['action'] === 'toggle_status') {
@@ -112,11 +127,25 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $description = mysqli_real_escape_string($conn, $_POST['description']);
         $status = (isset($_POST['status']) && in_array($_POST['status'], ['active', 'inactive'])) ? $_POST['status'] : 'active';
 
-        $short_code = mysqli_real_escape_string($conn, $_POST['short_code']);
-        if (empty($short_code)) {
+        $short_code_raw = strtoupper(trim((string) ($_POST['short_code'] ?? '')));
+        if ($short_code_raw === '') {
             // Kode otomatis kosong -> S + yymmdd + 3 digit urutan (maks. 10 karakter, unik)
-            $short_code = generate_short_code($conn, 'S');
+            $short_code_raw = generate_short_code($conn, 'S');
+        } elseif (!preg_match('/^[A-Z0-9_\-]{1,10}$/', $short_code_raw)) {
+            $error = 'Short code maksimal 10 karakter dan hanya boleh huruf, angka, tanda - atau _.';
+        } else {
+            // Short code harus unik: cek dulu agar tidak gagal di database (kolom UNIQUE).
+            $self_id = isset($_POST['update_product']) ? intval($_POST['id'] ?? 0) : 0;
+            $dup = $conn->prepare("SELECT id, name FROM products WHERE short_code = ? AND id <> ? LIMIT 1");
+            $dup->bind_param('si', $short_code_raw, $self_id);
+            $dup->execute();
+            $dup_row = $dup->get_result()->fetch_assoc();
+            $dup->close();
+            if ($dup_row) {
+                $error = 'Short code ' . $short_code_raw . ' sudah dipakai produk "' . trim($dup_row['name']) . '". Ganti kodenya, atau kosongkan agar dibuat otomatis.';
+            }
         }
+        $short_code = mysqli_real_escape_string($conn, $short_code_raw);
         $image_path = '';
         if (isset($_FILES['image']) && $_FILES['image']['error'] == 0) {
             $target_dir = "../assets/uploads/products/";
@@ -129,7 +158,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             }
         }
 
-        if (isset($_POST['add_product'])) {
+        if ($error !== '') {
+            // Validasi gagal: tidak menyimpan; form diisi ulang dari input (lihat bagian form).
+        } elseif (isset($_POST['add_product'])) {
             $weight = intval($_POST['weight'] ?? 1000);
             if ($weight <= 0)
                 $weight = 1000;
@@ -138,15 +169,16 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $partner_id = ($product_type == 'consignment' && !empty($_POST['partner_id'])) ? intval($_POST['partner_id']) : 'NULL';
 
             $sql = "INSERT INTO products (category_id, partner_id, product_type, short_code, name, slug, description, price, buy_price, stock, unit, image, weight, status) VALUES ($category_id, $partner_id, '$product_type', '$short_code', '$name', '$slug', '$description', $price, $buy_price, $stock, '$unit', '$image_path', $weight, '$status')";
-            if ($conn->query($sql)) {
+            if (products_try_query($conn, $sql, $error)) {
                 log_activity("ADD_PRODUCT", "Menambahkan produk baru: $name");
                 $_SESSION['status_msg'] = "Produk ditambahkan.";
                 $_SESSION['status_type'] = "success";
                 header("Location: $filtered_redirect");
                 exit();
             } else {
-                error_log('[products] ' . $conn->error);
-                $error = "Produk belum tersimpan. Periksa isian lalu coba lagi.";
+                if ($error === '') {
+                    $error = "Produk belum tersimpan. Periksa isian lalu coba lagi.";
+                }
             }
         } elseif (isset($_POST['update_product'])) {
             $id = intval($_POST['id']);
@@ -161,15 +193,16 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             if ($image_path)
                 $sql .= ", image='$image_path'";
             $sql .= " WHERE id=$id";
-            if ($conn->query($sql)) {
+            if (products_try_query($conn, $sql, $error)) {
                 log_activity("UPDATE_PRODUCT", "Memperbarui produk: $name (ID: $id)");
                 $_SESSION['status_msg'] = "Produk diperbarui.";
                 $_SESSION['status_type'] = "success";
                 header("Location: $filtered_redirect");
                 exit();
             } else {
-                error_log('[products] ' . $conn->error);
-                $error = "Produk belum tersimpan. Periksa isian lalu coba lagi.";
+                if ($error === '') {
+                    $error = "Produk belum tersimpan. Periksa isian lalu coba lagi.";
+                }
             }
         }
     }
@@ -326,10 +359,11 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                 <!-- Page Content -->
                 <!-- Notification Area -->
 
-
-
-
-
+                <?php if ($error !== ''): ?>
+                    <div role="alert" class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
+                        <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
+                    </div>
+                <?php endif; ?>
 
                 <?php if (isset($_GET['action']) && ($_GET['action'] == 'add' || $_GET['action'] == 'edit')):
                     $edit_row = null;
@@ -358,13 +392,13 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Short
                                         Code (Unique)</label>
                                     <input type="text" name="short_code"
-                                        value="<?php echo htmlspecialchars($edit_row['short_code'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                                        value="<?php echo htmlspecialchars((string) ($form_data['short_code'] ?? ($edit_row['short_code'] ?? '')), ENT_QUOTES, 'UTF-8'); ?>"
                                         class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary">
                                 </div>
                                 <div>
                                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Nama
                                         Produk</label>
-                                    <input type="text" name="name" required value="<?php echo $edit_row['name'] ?? ''; ?>"
+                                    <input type="text" name="name" required value="<?php echo htmlspecialchars((string) ($form_data['name'] ?? ($edit_row['name'] ?? '')), ENT_QUOTES, 'UTF-8'); ?>"
                                         class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary">
                                 </div>
                                 <div>

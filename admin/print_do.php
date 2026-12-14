@@ -44,6 +44,7 @@ $q = function (array $o) use ($mode, $id, $date): string {
 <html lang="id">
 
 <head>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/scrollbars.css?v=2">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= po_e($titles[$mode]) ?> <?= $date ? po_e($date) : '' ?></title>

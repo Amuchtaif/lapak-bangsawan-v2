@@ -56,6 +56,7 @@ $items_q = $conn->query("SELECT oi.product_name, oi.weight, oi.subtotal, COALESC
 <html class="light" lang="id">
 
 <head>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/scrollbars.css?v=2">
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Pesanan Berhasil - Lapak Bangsawan</title>
