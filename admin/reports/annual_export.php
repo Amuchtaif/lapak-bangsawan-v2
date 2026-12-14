@@ -9,7 +9,7 @@ require_once ROOT_PATH . "helpers/annual_report.php";
 $curYear = (int) date('Y');
 $year = isset($_GET['year']) && preg_match('/^\d{4}$/', (string) $_GET['year']) ? (int) $_GET['year'] : (int) period_get()['year'];
 if ($year < PERIOD_MIN_YEAR || $year > $curYear + 1) {
-    header('Location: ' . BASE_URL . 'admin/reports/profit_loss?error=' . urlencode('Tahun laporan tidak valid.'));
+    header('Location: ' . BASE_URL . 'admin/reports/annual?error=' . urlencode('Tahun laporan tidak valid.'));
     exit;
 }
 
@@ -45,6 +45,6 @@ try {
     $x->download("Laporan-Tahunan-Lapak-Bangsawan-$year.xlsx");
 } catch (Throwable $e) {
     error_log('annual_export: ' . $e->getMessage());
-    header('Location: ' . BASE_URL . 'admin/reports/profit_loss?error=' . urlencode('Gagal membuat laporan tahunan. Silakan coba lagi.'));
+    header('Location: ' . BASE_URL . 'admin/reports/annual?year=' . $year . '&error=' . urlencode('Gagal membuat laporan tahunan. Silakan coba lagi.'));
     exit;
 }

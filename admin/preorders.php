@@ -109,18 +109,21 @@ $page_title = "Pre-Order & DO";
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php include ROOT_PATH . "includes/admin/header.php"; ?>
-        <div class="flex-1 overflow-y-auto p-4 md:p-8 scroll-smooth pb-28">
-            <div class="max-w-6xl mx-auto w-full flex flex-col gap-5">
+        <div class="flex-1 overflow-y-auto p-4 md:p-8 scroll-smooth pb-28 md:pb-28">
+            <div class="w-full flex flex-col gap-5">
 
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                     <div>
                         <h1 class="text-xl md:text-2xl font-bold text-slate-900 dark:text-white">Rekap Pre-Order</h1>
                         <p class="text-sm text-slate-500">Pesanan ayam untuk <strong class="text-slate-800 dark:text-slate-200"><?= po_e(po_id_date($date, 'full')) ?></strong></p>
                     </div>
+                    <div class="flex flex-wrap gap-2">
+                    <?= po_manual_button($date) ?>
                     <a href="<?= BASE_URL ?>admin/print_do?mode=rekap&date=<?= po_e($date) ?>" target="_blank" rel="noopener"
                         class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 <?= $orders ? '' : 'pointer-events-none opacity-50' ?>">
                         <span class="material-icons-round text-[18px]">print</span> Cetak Rekap
                     </a>
+                    </div>
                 </div>
 
                 <?php po_render_tabs('rekap', $date, $doCount); ?>
@@ -294,7 +297,7 @@ $page_title = "Pre-Order & DO";
 
         <!-- Bilah aksi (muncul bila ada pilihan) -->
         <div id="bulk-bar" class="hidden absolute bottom-0 inset-x-0 z-20 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] px-4 py-3">
-            <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
+            <div class="w-full flex items-center justify-between gap-3">
                 <p class="text-sm font-semibold text-slate-900 dark:text-white"><span id="bulk-count">0</span> pesanan dipilih</p>
                 <button type="button" id="bulk-create" class="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-lg bg-primary text-white font-bold text-sm hover:bg-blue-700">
                     <span class="material-icons-round text-[18px]">add_task</span> Buat DO Terpilih

@@ -137,6 +137,12 @@ if (!function_exists('po_id_date')) {
             : po_badge('Transfer', '', 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/10');
     }
 
+    /** Tombol "Input PO Manual" (header halaman Pre-Order & DO). */
+    function po_manual_button(string $date): string
+    {
+        return '<a href="' . BASE_URL . 'admin/preorder_new?date=' . po_e($date) . '" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg bg-primary text-white text-sm font-bold hover:bg-blue-700"><span class="material-icons-round text-[18px]">add_circle</span> Input PO Manual</a>';
+    }
+
     /** Nama kurir yang pernah dipakai (untuk datalist). */
     function po_courier_names(mysqli $conn): array
     {

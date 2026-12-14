@@ -67,8 +67,8 @@ if ($action === 'weigh') {
                 $backUrl = BASE_URL . 'admin/delivery_orders?date=' . $do['delivery_date'];
                 $baseTotal = (float) $do['original_total'] > 0 ? (float) $do['original_total'] : (float) $do['order_total'];
                 ?>
-                <div class="flex-1 overflow-y-auto p-4 md:p-8 pb-40">
-                    <div class="max-w-2xl mx-auto w-full flex flex-col gap-4">
+                <div class="flex-1 overflow-y-auto p-4 md:p-8 pb-40 md:pb-40">
+                    <div class="w-full flex flex-col gap-4">
                         <a href="<?= po_e($backUrl) ?>" class="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-slate-800 min-h-[44px]"><span class="material-icons-round text-[18px]">arrow_back</span> Daftar DO <?= po_e(po_id_date($do['delivery_date'])) ?></a>
 
                         <div class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 p-4">
@@ -93,7 +93,7 @@ if ($action === 'weigh') {
                             <span><?= $isCod ? '<strong>COD:</strong> total ikut menyesuaikan berat timbang. Itu yang ditagih ke pelanggan.' : '<strong>Transfer:</strong> harga tetap sesuai pesanan; berat timbang hanya dicatat.' ?></span>
                         </div>
 
-                        <form id="weigh-form" onsubmit="return false" class="flex flex-col gap-3">
+                        <form id="weigh-form" onsubmit="return false" class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-3 items-start">
                             <?php foreach ($wItems as $it):
                                 $orderedW = $it['ordered_weight'] !== null ? (float) $it['ordered_weight'] : (float) $it['weight'];
                                 $curVal = $it['weighed'] ? (float) $it['weight'] : null;
@@ -149,7 +149,7 @@ if ($action === 'weigh') {
 
                 <?php if (!$readOnly): ?>
                     <div class="absolute bottom-0 inset-x-0 z-20 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] px-4 py-3">
-                        <div class="max-w-2xl mx-auto">
+                        <div class="w-full">
                             <div class="flex justify-between items-baseline mb-2 text-sm">
                                 <span class="text-slate-500"><?= $isCod ? 'Total tagihan COD' : 'Total (transfer, tetap)' ?></span>
                                 <span id="grand" class="text-lg font-black text-slate-900 dark:text-white tabular-nums"><?= po_rp($baseTotal) ?></span>
@@ -330,18 +330,19 @@ $cardDefs = [
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php include ROOT_PATH . "includes/admin/header.php"; ?>
         <div class="flex-1 overflow-y-auto p-4 md:p-8 scroll-smooth">
-            <div class="max-w-6xl mx-auto w-full flex flex-col gap-5">
+            <div class="w-full flex flex-col gap-5">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                     <div>
                         <h1 class="text-xl md:text-2xl font-bold text-slate-900 dark:text-white">Delivery Order</h1>
                         <p class="text-sm text-slate-500">Pengiriman <strong class="text-slate-800 dark:text-slate-200"><?= po_e(po_id_date($date, 'full')) ?></strong></p>
                     </div>
+                    <div class="flex flex-wrap gap-2">
+                    <?= po_manual_button($date) ?>
                     <?php if ($all): ?>
-                        <div class="flex flex-wrap gap-2">
                             <a href="<?= BASE_URL ?>admin/print_do?mode=sj&date=<?= po_e($date) ?>" target="_blank" rel="noopener" class="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold hover:bg-slate-50"><span class="material-icons-round text-[18px]">description</span> Cetak Surat Jalan</a>
                             <a href="<?= BASE_URL ?>admin/print_do?mode=antar&date=<?= po_e($date) ?>" target="_blank" rel="noopener" class="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold hover:bg-slate-50"><span class="material-icons-round text-[18px]">route</span> Lembar Antar</a>
-                        </div>
                     <?php endif; ?>
+                    </div>
                 </div>
 
                 <?php po_render_tabs('do', $date, count($all)); ?>
