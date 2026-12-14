@@ -161,11 +161,17 @@ if ($search !== '') {
 }
 $total_pages = ceil($total_expenses / $limit);
 
-// Total in Active Period
-$stmt_tot = $conn->prepare("SELECT COALESCE(SUM(amount), 0) as total FROM operational_expenses WHERE expense_date >= ? AND expense_date < ?");
+// Total in Active Period (separated: Operational vs Inventory Purchase)
+$stmt_tot = $conn->prepare("SELECT COALESCE(SUM(amount), 0) as total,
+    COALESCE(SUM(CASE WHEN category='Pembelian Bahan Baku' THEN amount ELSE 0 END), 0) AS inv_total,
+    COALESCE(SUM(CASE WHEN category<>'Pembelian Bahan Baku' THEN amount ELSE 0 END), 0) AS ops_total
+    FROM operational_expenses WHERE expense_date >= ? AND expense_date < ?");
 $stmt_tot->bind_param("ss", $p_from_date, $p_to_date);
 $stmt_tot->execute();
-$total_this_month = $stmt_tot->get_result()->fetch_assoc()['total'] ?? 0;
+$tot_row = $stmt_tot->get_result()->fetch_assoc() ?: [];
+$total_this_month = (float) ($tot_row['total'] ?? 0);
+$total_inventory_month = (float) ($tot_row['inv_total'] ?? 0);
+$total_ops_month = (float) ($tot_row['ops_total'] ?? 0);
 $stmt_tot->close();
 
 // Total Sewa & Utilitas in Active Period
@@ -282,6 +288,7 @@ $largest_cat_total = $largest_cat_row['total'] ?? 0;
                                         class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Kategori
                                         Pengeluaran</label>
                                     <div class="custom-select-wrapper relative">
+                                        <p class="mb-2 text-xs text-amber-700 dark:text-amber-300">Pembelian Bahan Baku ditampilkan sebagai info pembelian stok dan tidak mengurangi laba, karena biaya produk tercatat di HPP saat terjual.</p>
                                         <select name="category" required class="hidden">
                                             <option value="" disabled selected>Pilih Kategori</option>
                                             <option value="Pembelian Bahan Baku">Pembelian Bahan Baku</option>
@@ -388,15 +395,15 @@ $largest_cat_total = $largest_cat_row['total'] ?? 0;
                             </div>
                             <div class="flex items-start justify-between relative">
                                 <div>
-                                    <p class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Total
-                                        Pengeluaran (<?= htmlspecialchars($active_period_label) ?>)</p>
+                                    <p class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Biaya Operasional (<?= htmlspecialchars($active_period_label) ?>)</p>
                                     <h2 class="text-3xl font-black text-slate-900 dark:text-white">Rp
-                                        <?= number_format($total_this_month, 0, ',', '.') ?>
+                                        <?= number_format($total_ops_month, 0, ',', '.') ?>
                                     </h2>
+                                    <p class="text-xs text-slate-500 mt-1">Pembelian stok: Rp <?= number_format($total_inventory_month, 0, ',', '.') ?> · Total kas keluar: Rp <?= number_format($total_this_month, 0, ',', '.') ?></p>
                                     <div
                                         class="flex items-center gap-2 mt-3 p-1.5 px-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg inline-flex">
                                         <span class="material-icons-round text-primary text-sm">trending_up</span>
-                                        <span class="text-xs font-bold text-primary">Rekapitulasi Aktif</span>
+                                        <span class="text-xs font-bold text-primary">Di luar pembelian bahan baku</span>
                                     </div>
                                 </div>
                                 <div class="p-4 bg-primary rounded-2xl text-white shadow-lg shadow-blue-500/40">

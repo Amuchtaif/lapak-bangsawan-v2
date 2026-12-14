@@ -110,14 +110,14 @@ $sql_partners = "
         FROM order_items oi
         JOIN orders o ON oi.order_id = o.id
         JOIN products prod ON oi.product_id = prod.id
-        WHERE prod.partner_id = p.id AND o.status = 'completed'
+        WHERE prod.partner_id = p.id AND prod.product_type = 'consignment' AND " . financial_final_status_sql('o') . "
     ) as total_sales_revenue,
     (
-        SELECT COALESCE(SUM(oi.weight * prod.buy_price), 0) -- Approx Debt (weight * modal)
+        SELECT COALESCE(SUM(" . financial_partner_cost_expression('oi') . "), 0)
         FROM order_items oi
         JOIN orders o ON oi.order_id = o.id
         JOIN products prod ON oi.product_id = prod.id
-        WHERE prod.partner_id = p.id AND o.status = 'completed'
+        WHERE prod.partner_id = p.id AND prod.product_type = 'consignment' AND " . financial_final_status_sql('o') . "
     ) as total_debt_calculated
     FROM partners p
     ORDER BY p.id DESC

@@ -26,9 +26,7 @@ $grand_total_debt = 0;
 $grand_total_profit = 0;
 $report_data = [];
 
-// Query
-// Note: We join on product name because order_items unfortunately doesn't store product_id in this schema version.
-// This assumes product names are unique and don't change often, or accept that history might drift if names change.
+// Query product sales for consignment partners using historical snapshot buy_price.
 $sql = "
     SELECT 
         p.id AS product_id,
@@ -40,17 +38,16 @@ $sql = "
         pt.name AS partner_name,
         SUM(oi.weight) AS total_qty_sold,
         SUM(oi.subtotal) AS total_revenue_real, -- Real revenue from transaction (price at that time)
-        -- We calculate debt based on CURRENT buy_price as per standard consignment logic often used in simple systems
-        SUM(oi.weight * p.buy_price) AS total_debt
+        SUM(" . financial_partner_cost_expression('oi') . ") AS total_debt
     FROM products p
     JOIN partners pt ON p.partner_id = pt.id
     JOIN order_items oi ON p.id = oi.product_id
     JOIN orders o ON oi.order_id = o.id
     WHERE p.product_type = 'consignment'
-      AND o.status = 'completed'
+      AND " . financial_final_status_sql('o') . "
       AND o.created_at >= ?
       AND o.created_at < ?
-    GROUP BY p.id
+    GROUP BY p.id, p.name, p.unit, p.stock, p.buy_price, p.price, pt.name
     ORDER BY pt.name ASC, p.name ASC
 ";
 

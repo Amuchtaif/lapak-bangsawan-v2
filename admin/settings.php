@@ -34,46 +34,17 @@ function closing_rupiah(?float $v): string
  */
 function closing_live_totals(mysqli $conn): array
 {
+    $years = [];
+    $res = $conn->query("SELECT y FROM (SELECT YEAR(created_at) y FROM orders WHERE " . financial_final_status_sql('orders') . " UNION SELECT YEAR(expense_date) y FROM operational_expenses) years WHERE y IS NOT NULL ORDER BY y");
+    while ($row = $res->fetch_assoc()) $years[] = (int) $row['y'];
     $out = [];
-    $add = function (string $sql, callable $fn) use ($conn, &$out): void {
-        $res = $conn->query($sql);
-        if (!$res) {
-            return;
-        }
-        while ($r = $res->fetch_assoc()) {
-            $y = (int) $r['y'];
-            if (!isset($out[$y])) {
-                $out[$y] = ['total_paid' => 0.0, 'product_revenue' => 0.0, 'discount' => 0.0, 'shipping' => 0.0, 'hpp' => 0.0, 'expenses' => 0.0];
-            }
-            $fn($out[$y], $r);
-        }
-    };
-    $itemTotalsJoin = "LEFT JOIN (SELECT order_id, SUM(subtotal) AS product_total FROM order_items GROUP BY order_id) it ON o.id = it.order_id";
-
-    $add("SELECT YEAR(o.created_at) AS y, COALESCE(SUM(oi.subtotal), 0) AS t
-            FROM order_items oi JOIN orders o ON oi.order_id = o.id
-           WHERE o.status = 'completed' GROUP BY y",
-        function (&$a, $r) { $a['product_revenue'] += (float) $r['t']; });
-    $add("SELECT YEAR(o.created_at) AS y,
-                 COALESCE(SUM(o.total_amount), 0) AS paid,
-                 COALESCE(SUM(CASE WHEN COALESCE(o.shipping_cost, 0) > 0 THEN o.shipping_cost
-                                   ELSE GREATEST(o.total_amount - COALESCE(it.product_total, 0) + COALESCE(o.manual_discount, 0), 0) END), 0) AS ship,
-                 COALESCE(SUM(COALESCE(o.manual_discount, 0)), 0)
-                   + COALESCE(SUM(GREATEST(COALESCE(it.product_total, 0) + COALESCE(o.shipping_cost, 0) - o.total_amount - COALESCE(o.manual_discount, 0), 0)), 0) AS disc
-            FROM orders o $itemTotalsJoin
-           WHERE o.status = 'completed' GROUP BY y",
-        function (&$a, $r) { $a['total_paid'] += (float) $r['paid']; $a['shipping'] += (float) $r['ship']; $a['discount'] += (float) $r['disc']; });
-    $add("SELECT YEAR(o.created_at) AS y, COALESCE(SUM(oi.weight * COALESCE(NULLIF(oi.buy_price, 0), p.buy_price, 0)), 0) AS t
-            FROM order_items oi LEFT JOIN products p ON oi.product_id = p.id JOIN orders o ON oi.order_id = o.id
-           WHERE o.status = 'completed' GROUP BY y",
-        function (&$a, $r) { $a['hpp'] += (float) $r['t']; });
-    $add("SELECT YEAR(expense_date) AS y, COALESCE(SUM(amount), 0) AS t FROM operational_expenses GROUP BY y",
-        function (&$a, $r) { $a['expenses'] += (float) $r['t']; });
-
-    foreach ($out as $y => $a) {
-        $out[$y] = [
-            'total_paid' => round($a['total_paid'], 2),
-            'net_profit' => round($a['product_revenue'] - $a['discount'] - $a['hpp'] + $a['shipping'] - $a['expenses'], 2),
+    foreach (array_unique($years) as $year) {
+        $from = sprintf('%04d-01-01 00:00:00', $year);
+        $to = sprintf('%04d-01-01 00:00:00', $year + 1);
+        $s = financial_period_totals($conn, $from, $to, substr($from, 0, 10), substr($to, 0, 10));
+        $out[$year] = [
+            'total_paid' => round($s['total_paid'], 2),
+            'net_profit' => financial_net_profit($s['product_revenue'], $s['discount'], $s['hpp'], $s['shipping_income'], $s['courier_cost'], $s['operational_expenses']),
         ];
     }
     return $out;

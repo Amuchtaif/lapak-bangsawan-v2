@@ -211,6 +211,14 @@ $response = $biteship->createOrder($payload);
 if ($response['success']) {
     $biteship_data = $response['data'];
     $tracking_id = $biteship_data['courier']['waybill_id'] ?? $biteship_data['id'] ?? '';
+    $quotedCourierCost = $biteship_data['price'] ?? ($biteship_data['courier']['price'] ?? ($biteship_data['shipping_fee'] ?? null));
+    $courier_cost = null;
+    if (is_numeric($quotedCourierCost)) {
+        $rounded = round((float) $quotedCourierCost);
+        if ($rounded >= 0 && $rounded <= 99999999) {
+            $courier_cost = (int) $rounded;
+        }
+    }
 
     if ($tracking_id) {
         // DEBUG: Log the entire response to a file to verify the field name
@@ -225,10 +233,24 @@ if ($response['success']) {
         // Get Biteship Order ID
         $biteship_order_id = $biteship_data['id'] ?? '';
 
-        // Update order with tracking ID and Shipping Label and Biteship ID
+        // Update order with tracking ID, Shipping Label, and Biteship ID (isolated from courier_cost)
         $updateStmt = $conn->prepare("UPDATE orders SET tracking_id = ?, shipping_label_url = ?, biteship_order_id = ?, status = IF(status IN ('pending','confirmed'), 'ready_to_ship', status) WHERE id = ?"); // L-02: jangan menurunkan status (mis. shipped)
         $updateStmt->bind_param("sssi", $tracking_id, $shipping_label_url, $biteship_order_id, $order_id);
         $updateStmt->execute();
+        $updateStmt->close();
+
+        // Save courier_cost in a separate statement so missing column or DB failure never breaks tracking
+        if ($courier_cost !== null && function_exists('financial_has_courier_cost_column') && financial_has_courier_cost_column($conn)) {
+            try {
+                $costStmt = $conn->prepare("UPDATE orders SET courier_cost = COALESCE(?, courier_cost) WHERE id = ?");
+                $courier_cost_db = (string) $courier_cost;
+                $costStmt->bind_param("si", $courier_cost_db, $order_id);
+                $costStmt->execute();
+                $costStmt->close();
+            } catch (Throwable $ce) {
+                error_log('process_shipping courier_cost #' . $order_id . ': ' . $ce->getMessage());
+            }
+        }
 
         echo json_encode([
             'success' => true,

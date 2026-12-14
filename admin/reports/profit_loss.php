@@ -10,151 +10,71 @@ $default_end = date('Y-m-d', strtotime($period_rng['to_date'] . ' -1 day'));
 $start_date = $_GET['start_date'] ?? $default_start;
 $end_date = $_GET['end_date'] ?? $default_end;
 
-// Sanitize date inputs
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $start_date)) $start_date = $default_start;
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $end_date)) $end_date = $default_end;
+// Validate calendar dates and reject reversed ranges.
+$validDate = static function ($value): bool {
+    if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)) return false;
+    return checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+};
+$date_notice = '';
+if (!$validDate($start_date) || !$validDate($end_date)) {
+    if (!$validDate($start_date)) $start_date = $default_start;
+    if (!$validDate($end_date)) $end_date = $default_end;
+    $date_notice = 'Tanggal tidak valid disesuaikan ke rentang periode aktif.';
+}
+if ($start_date > $end_date) {
+    [$start_date, $end_date] = [$end_date, $start_date];
+    $date_notice = 'Tanggal mulai lebih besar dari tanggal akhir; rentang ditukar otomatis.';
+}
 
 $dt_from = $start_date . ' 00:00:00';
 $dt_to = date('Y-m-d', strtotime($end_date . ' +1 day')) . ' 00:00:00';
 $exp_from = $start_date;
 $exp_to = date('Y-m-d', strtotime($end_date . ' +1 day'));
 
-// ============================================================
-// 1. Product Revenue (Omset Produk) — from order_items subtotal
-//    This excludes shipping and is the TRUE product revenue.
-// ============================================================
-$stmt = $conn->prepare("SELECT COALESCE(SUM(oi.subtotal), 0) as total 
-                         FROM order_items oi 
-                         JOIN orders o ON oi.order_id = o.id 
-                         WHERE o.status = 'completed' 
-                         AND o.created_at >= ? AND o.created_at < ?");
-$stmt->bind_param("ss", $dt_from, $dt_to);
-$stmt->execute();
-$product_revenue = $stmt->get_result()->fetch_assoc()['total'];
+$financial = financial_period_totals($conn, $dt_from, $dt_to, $exp_from, $exp_to);
+$product_revenue = $financial['product_revenue'];
+$shipping_income = $financial['shipping_income'];
+$total_discount = $financial['discount'];
+$gross_revenue = $financial['total_paid'];
+$hpp = $financial['hpp'];
+$missing_cost_items = (int) $financial['missing_cost_items'];
+$courier_cost = $financial['courier_cost'];
+$missing_courier_orders = (int) $financial['missing_courier_orders'];
+$inventory_purchase = $financial['inventory_purchase'];
+$total_expenses = $financial['operational_expenses'];
+$discountStmt = $conn->prepare("SELECT COALESCE(SUM(COALESCE(o.manual_discount,0)),0) AS manual_discount,
+    COALESCE(SUM(GREATEST(COALESCE(it.product_total,0)+COALESCE(o.shipping_cost,0)-o.total_amount-COALESCE(o.manual_discount,0),0)),0) AS system_discount
+    FROM orders o LEFT JOIN (SELECT order_id,SUM(subtotal) AS product_total FROM order_items GROUP BY order_id) it ON it.order_id=o.id
+    WHERE " . financial_final_status_sql('o') . " AND o.created_at>=? AND o.created_at<?");
+$discountStmt->bind_param('ss', $dt_from, $dt_to);
+$discountStmt->execute();
+$discountSplit = $discountStmt->get_result()->fetch_assoc() ?: [];
+$manual_discount = (float) ($discountSplit['manual_discount'] ?? 0);
+$system_discount = (float) ($discountSplit['system_discount'] ?? 0);
 
-// ============================================================
-// 2. Shipping Income (Pendapatan Ongkir)
-//    For old orders where shipping_cost was not saved, we calculate  
-//    it as: total_amount - SUM(oi.subtotal) + manual_discount
-//    For new orders, we use the stored shipping_cost value.
-// ============================================================
-$stmt = $conn->prepare("SELECT COALESCE(SUM(
-                            CASE 
-                                WHEN COALESCE(o.shipping_cost, 0) > 0 THEN o.shipping_cost
-                                ELSE GREATEST(o.total_amount - COALESCE(item_totals.product_total, 0) + COALESCE(o.manual_discount, 0), 0)
-                            END
-                         ), 0) as total
-                         FROM orders o
-                         LEFT JOIN (
-                            SELECT order_id, SUM(subtotal) as product_total 
-                            FROM order_items 
-                            GROUP BY order_id
-                         ) item_totals ON o.id = item_totals.order_id
-                         WHERE o.status = 'completed' 
-                         AND o.created_at >= ? AND o.created_at < ?");
-$stmt->bind_param("ss", $dt_from, $dt_to);
-$stmt->execute();
-$shipping_income = $stmt->get_result()->fetch_assoc()['total'];
-
-// ============================================================
-// 3. Total Discounts (Diskon yang diberikan)
-//    We fetch both manual_discount and deduced system/wholesale discount
-// ============================================================
-$stmt = $conn->prepare("
-    SELECT 
-        COALESCE(SUM(COALESCE(o.manual_discount, 0)), 0) as manual_discount,
-        COALESCE(SUM(GREATEST(COALESCE(item_totals.product_total, 0) + COALESCE(o.shipping_cost, 0) - o.total_amount - COALESCE(o.manual_discount, 0), 0)), 0) as system_discount
-    FROM orders o
-    LEFT JOIN (
-        SELECT order_id, SUM(subtotal) as product_total 
-        FROM order_items 
-        GROUP BY order_id
-    ) item_totals ON o.id = item_totals.order_id
-    WHERE o.status = 'completed'
-    AND o.created_at >= ? AND o.created_at < ?
-");
-$stmt->bind_param("ss", $dt_from, $dt_to);
-$stmt->execute();
-$discount_data = $stmt->get_result()->fetch_assoc();
-$manual_discount = $discount_data['manual_discount'];
-$system_discount = $discount_data['system_discount'];
-$total_discount = $manual_discount + $system_discount;
-
-// ============================================================
-// 4. Gross Revenue = total_amount (what customer actually paid)
-//    For cross-validation: should equal product_revenue - discount + shipping
-// ============================================================
-$stmt = $conn->prepare("SELECT COALESCE(SUM(total_amount), 0) as total 
-                         FROM orders 
-                         WHERE status = 'completed' 
-                         AND created_at >= ? AND created_at < ?");
-$stmt->bind_param("ss", $dt_from, $dt_to);
-$stmt->execute();
-$gross_revenue = $stmt->get_result()->fetch_assoc()['total'];
-
-// ============================================================
-// 5. COGS / HPP (Harga Pokok Penjualan) with fallback
-// ============================================================
-$stmt = $conn->prepare("SELECT COALESCE(SUM(oi.weight * COALESCE(NULLIF(oi.buy_price, 0), p.buy_price, 0)), 0) as total 
-                         FROM order_items oi 
-                         LEFT JOIN products p ON oi.product_id = p.id 
-                         JOIN orders o ON oi.order_id = o.id 
-                         WHERE o.status = 'completed' 
-                         AND o.created_at >= ? AND o.created_at < ?");
-$stmt->bind_param("ss", $dt_from, $dt_to);
-$stmt->execute();
-$hpp = $stmt->get_result()->fetch_assoc()['total'];
-
-// ============================================================
-// 6. Calculations
-// ============================================================
-// Laba Kotor = Omset Produk Bersih - HPP (excluding shipping as it's not product margin)
-$gross_profit = $product_revenue - $total_discount - $hpp;
-
-// 7. Operational Expenses
-$stmt = $conn->prepare("SELECT COALESCE(SUM(amount), 0) as total 
-                         FROM operational_expenses 
-                         WHERE expense_date >= ? AND expense_date < ?");
-$stmt->bind_param("ss", $exp_from, $exp_to);
-$stmt->execute();
-$total_expenses = $stmt->get_result()->fetch_assoc()['total'];
-
-// 8. Net Profit = Laba Kotor + Ongkir - Biaya Operasional
-$net_profit = $gross_profit + $shipping_income - $total_expenses;
-
-// 9. Operational Breakdown
-$stmt = $conn->prepare("SELECT category, SUM(amount) as total 
-                         FROM operational_expenses 
-                         WHERE expense_date >= ? AND expense_date < ? 
-                         GROUP BY category 
-                         ORDER BY total DESC");
-$stmt->bind_param("ss", $exp_from, $exp_to);
+// Breakdown excludes stock purchases that are already counted through sold-product HPP.
+$stmt = $conn->prepare("SELECT category, SUM(amount) AS total FROM operational_expenses
+    WHERE expense_date >= ? AND expense_date < ? AND category <> 'Pembelian Bahan Baku'
+    GROUP BY category ORDER BY total DESC");
+$stmt->bind_param('ss', $exp_from, $exp_to);
 $stmt->execute();
 $breakdown_res = $stmt->get_result();
+$order_stmt = $conn->prepare("SELECT COUNT(*) AS total FROM orders WHERE " . financial_final_status_sql('orders') . " AND created_at >= ? AND created_at < ?");
+$order_stmt->bind_param('ss', $dt_from, $dt_to);
+$order_stmt->execute();
+$order_count = $order_stmt->get_result()->fetch_assoc()['total'] ?? 0;
+$hpp_expr = financial_hpp_expression('oi');
+$top_stmt = $conn->prepare("SELECT COALESCE(MIN(oi.product_id), 0) AS product_id, oi.product_name, MAX(p.unit) AS unit,
+    SUM(oi.weight) AS total_weight, SUM(oi.subtotal) AS total_revenue, SUM({$hpp_expr}) AS total_hpp
+    FROM order_items oi LEFT JOIN products p ON oi.product_id=p.id JOIN orders o ON oi.order_id=o.id
+    WHERE " . financial_final_status_sql('o') . " AND o.created_at>=? AND o.created_at<?
+    GROUP BY COALESCE(oi.product_id, oi.product_name), oi.product_name ORDER BY total_revenue DESC LIMIT 10");
+$top_stmt->bind_param('ss', $dt_from, $dt_to);
+$top_stmt->execute();
+$top_products_res = $top_stmt->get_result();
 
-// 10. Order Count
-$stmt = $conn->prepare("SELECT COUNT(*) as total 
-                         FROM orders 
-                         WHERE status = 'completed' 
-                         AND created_at >= ? AND created_at < ?");
-$stmt->bind_param("ss", $dt_from, $dt_to);
-$stmt->execute();
-$order_count = $stmt->get_result()->fetch_assoc()['total'];
-
-// 11. Top Selling Products
-$stmt = $conn->prepare("SELECT oi.product_name, SUM(oi.weight) as total_weight, SUM(oi.subtotal) as total_revenue,
-                         SUM(oi.weight * COALESCE(NULLIF(oi.buy_price, 0), p.buy_price, 0)) as total_hpp
-                         FROM order_items oi
-                         LEFT JOIN products p ON oi.product_id = p.id
-                         JOIN orders o ON oi.order_id = o.id
-                         WHERE o.status = 'completed'
-                         AND o.created_at >= ? AND o.created_at < ?
-                         GROUP BY oi.product_name
-                         ORDER BY total_revenue DESC
-                         LIMIT 10");
-$stmt->bind_param("ss", $dt_from, $dt_to);
-$stmt->execute();
-$top_products_res = $stmt->get_result();
+$gross_profit = $product_revenue - $total_discount - $hpp;
+$net_profit = financial_net_profit($product_revenue, $total_discount, $hpp, $shipping_income, $courier_cost, $total_expenses);
 ?>
 <!DOCTYPE html>
 <html class="light" lang="id">
@@ -299,6 +219,9 @@ $top_products_res = $stmt->get_result();
                     </div>
                 </div>
 
+                <?php if ($date_notice !== ''): ?>
+                    <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800"><?= htmlspecialchars($date_notice, ENT_QUOTES, 'UTF-8') ?></div>
+                <?php endif; ?>
                 <!-- ============================================ -->
                 <!-- SCORECARDS -->
                 <!-- ============================================ -->
@@ -327,7 +250,7 @@ $top_products_res = $stmt->get_result();
                             class="text-2xl font-black <?= $gross_profit >= 0 ? 'text-emerald-600' : 'text-red-600' ?>">
                             Rp <?= number_format($gross_profit, 0, ',', '.') ?>
                         </h3>
-                        <p class="text-xs text-slate-400 mt-1">Omset - HPP</p>
+                                <p class="text-xs text-slate-400 mt-1">Omset − Diskon − HPP</p>
                     </div>
                     <!-- Laba Bersih -->
                     <div
@@ -336,7 +259,7 @@ $top_products_res = $stmt->get_result();
                         <h3 class="text-3xl font-black <?= $net_profit >= 0 ? 'text-green-600' : 'text-red-700' ?>">
                             Rp <?= number_format($net_profit, 0, ',', '.') ?>
                         </h3>
-                        <p class="text-xs text-slate-400 mt-1">Laba Kotor + Ongkir - Operasional</p>
+                        <p class="text-xs text-slate-400 mt-1">Laba Kotor + Laba Ongkir − Biaya Operasional</p>
                     </div>
                 </div>
 
@@ -370,11 +293,6 @@ $top_products_res = $stmt->get_result();
                                     <td class="py-2 text-right font-medium text-slate-900 dark:text-white">Rp
                                         <?= number_format($product_revenue, 0, ',', '.') ?></td>
                                 </tr>
-                                <tr>
-                                    <td class="py-2 pl-4 text-slate-600 dark:text-slate-400">Pendapatan Ongkir</td>
-                                    <td class="py-2 text-right font-medium text-slate-900 dark:text-white">Rp
-                                        <?= number_format($shipping_income, 0, ',', '.') ?></td>
-                                </tr>
                                 <?php if ($manual_discount > 0): ?>
                                     <tr>
                                         <td class="py-2 pl-4 text-amber-600">Diskon Manual</td>
@@ -390,10 +308,10 @@ $top_products_res = $stmt->get_result();
                                     </tr>
                                 <?php endif; ?>
                                 <tr class="border-t border-slate-200 dark:border-slate-700">
-                                    <td class="py-2 pl-4 font-semibold text-slate-900 dark:text-white">Total Pendapatan Bersih
+                                    <td class="py-2 pl-4 font-semibold text-slate-900 dark:text-white">Penjualan Produk Bersih
                                     </td>
                                     <td class="py-2 text-right font-bold text-slate-900 dark:text-white">Rp
-                                        <?= number_format($product_revenue + $shipping_income - $total_discount, 0, ',', '.') ?>
+                                        <?= number_format($product_revenue - $total_discount, 0, ',', '.') ?>
                                     </td>
                                 </tr>
 
@@ -416,6 +334,13 @@ $top_products_res = $stmt->get_result();
                                         Rp <?= number_format($gross_profit, 0, ',', '.') ?></td>
                                 </tr>
 
+                                <tr><td colspan="2" class="pt-6 pb-1 font-bold text-xs uppercase text-slate-500 tracking-wider">Laba Ongkir</td></tr>
+                                <tr><td class="py-2 pl-4 text-slate-600 dark:text-slate-400">Ongkir Diterima</td><td class="py-2 text-right">Rp <?= number_format($shipping_income, 0, ',', '.') ?></td></tr>
+                                <tr><td class="py-2 pl-4 text-slate-600 dark:text-slate-400">Biaya Kurir</td><td class="py-2 text-right">(Rp <?= number_format($courier_cost, 0, ',', '.') ?>)</td></tr>
+                                <tr class="border-t border-slate-200 dark:border-slate-700"><td class="py-2 pl-4 font-semibold">Laba Ongkir</td><td class="py-2 text-right font-bold">Rp <?= number_format($shipping_income - $courier_cost, 0, ',', '.') ?></td></tr>
+                                <?php if ($missing_courier_orders > 0): ?><tr><td colspan="2" class="px-4 py-2 text-amber-700 bg-amber-50 rounded">Peringatan: <?= $missing_courier_orders ?> pesanan belum diisi biaya kurirnya; nilai tersebut dihitung Rp 0.</td></tr><?php endif; ?>
+                                <?php if ($missing_cost_items > 0): ?><tr><td colspan="2" class="px-4 py-2 text-amber-700 bg-amber-50 rounded">Peringatan: <?= $missing_cost_items ?> item tidak memiliki snapshot modal; HPP item tersebut dihitung Rp 0.</td></tr><?php endif; ?>
+
                                 <!-- BIAYA OPERASIONAL -->
                                 <tr>
                                     <td colspan="2"
@@ -426,10 +351,10 @@ $top_products_res = $stmt->get_result();
                                 // Re-query for the formal statement
                                 $stmt2 = $conn->prepare("SELECT category, SUM(amount) as total 
                                                           FROM operational_expenses 
-                                                          WHERE expense_date BETWEEN ? AND ? 
+                                                          WHERE expense_date >= ? AND expense_date < ? AND category <> 'Pembelian Bahan Baku'
                                                           GROUP BY category 
                                                           ORDER BY total DESC");
-                                $stmt2->bind_param("ss", $start_date, $end_date);
+                                $stmt2->bind_param("ss", $exp_from, $exp_to);
                                 $stmt2->execute();
                                 $formal_breakdown = $stmt2->get_result();
                                 if ($formal_breakdown->num_rows > 0):
@@ -454,21 +379,9 @@ $top_products_res = $stmt->get_result();
                                     <td class="py-2 text-right font-bold text-red-600">(Rp
                                         <?= number_format($total_expenses, 0, ',', '.') ?>)</td>
                                 </tr>
+                                <?php if ($inventory_purchase > 0): ?><tr><td colspan="2" class="px-4 py-2 text-xs text-slate-500">Pembelian stok — tidak mengurangi laba (sudah tercakup di HPP): Rp <?= number_format($inventory_purchase, 0, ',', '.') ?></td></tr><?php endif; ?>
 
                                 <!-- ONGKIR REVENUE -->
-                                <?php if ($shipping_income > 0): ?>
-                                    <tr>
-                                        <td colspan="2"
-                                            class="pt-6 pb-1 font-bold text-xs uppercase text-slate-500 tracking-wider">
-                                            Pendapatan Lain</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="py-2 pl-4 text-slate-600 dark:text-slate-400">Pendapatan Ongkos Kirim
-                                        </td>
-                                        <td class="py-2 text-right font-medium text-cyan-600">Rp
-                                            <?= number_format($shipping_income, 0, ',', '.') ?></td>
-                                    </tr>
-                                <?php endif; ?>
 
                                 <!-- LABA BERSIH -->
                                 <tr
@@ -509,7 +422,7 @@ $top_products_res = $stmt->get_result();
                                         <th class="px-6 py-4 text-right">Qty (kg)</th>
                                         <th class="px-6 py-4 text-right">Omset</th>
                                         <th class="px-6 py-4 text-right">HPP</th>
-                                        <th class="px-6 py-4 text-right">Margin</th>
+                                <th class="px-6 py-4 text-right">Margin sebelum diskon</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -559,9 +472,10 @@ $top_products_res = $stmt->get_result();
                         <p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                             <?php 
                             $net_sales = $product_revenue - $total_discount;
-                            if ($net_profit > 0 && $net_sales > 0) {
-                                $margin = ($net_profit / $net_sales) * 100;
-                                $gross_margin = ($gross_profit / $net_sales) * 100;
+                            $net_revenue = $net_sales + $shipping_income;
+                            if ($net_revenue > 0) {
+                                $margin = ($net_profit / $net_revenue) * 100;
+                                $gross_margin = $net_sales > 0 ? ($gross_profit / $net_sales) * 100 : 0;
                                 echo "Margin laba bersih Anda adalah <b>" . number_format($margin, 1) . "%</b>";
                                 echo " dengan margin kotor <b>" . number_format($gross_margin, 1) . "%</b>.";
                             } elseif ($net_profit < 0) {
@@ -595,7 +509,7 @@ $top_products_res = $stmt->get_result();
                                     </div>
                                 </div>
                             </div>
-                        <?php endif; ?>
+                                    <?php endif; ?>
                     </div>
                 </div>
 

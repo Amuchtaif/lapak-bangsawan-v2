@@ -46,20 +46,24 @@ if ($isClosed && !empty($fiscal['summary_json'])) {
     }
 }
 $monthTotal = $monthly ? array_pop($monthly) : null; // baris TOTAL
+$hasCourierColumn = in_array('Biaya Kurir', $monthlyHeaders, true);
 
 // Produk terlaris (10 teratas, pesanan selesai)
 $topItems = [];
 if ($summary) {
-    $rows = $summary['sheets'][2]['rows'];
-    array_pop($rows); // TOTAL
-    $topItems = array_slice($rows, 0, 10);
+    foreach ($summary['sheets'][2]['rows'] as $r) {
+        if (($r[0] ?? '') === 'TOTAL') continue;
+        $topItems[] = $r;
+        if (count($topItems) >= 10) break;
+    }
 }
-// Biaya operasional per kategori
+// Biaya operasional per kategori (tidak termasuk TOTAL / INFO pembelian bahan baku)
 $expByCat = [];
 if ($summary) {
-    $rows = $summary['sheets'][3]['rows'];
-    array_pop($rows);
-    foreach ($rows as $r) {
+    foreach ($summary['sheets'][3]['rows'] as $r) {
+        $tag = (string) ($r[0] ?? '');
+        $catName = (string) ($r[1] ?? '');
+        if ($tag === 'TOTAL' || $tag === 'INFO' || strpos($catName, '[INFO] ') === 0) continue;
         $k = $r[1] !== '' ? $r[1] : 'Lainnya';
         $expByCat[$k] = ($expByCat[$k] ?? 0) + (float) $r[3];
     }
@@ -135,7 +139,7 @@ $exportUrl = BASE_URL . 'admin/reports/annual_export?year=' . $year;
                                 </span>
                             <?php endif; ?>
                         </h1>
-                        <p class="text-sm text-slate-500 mt-1">Omset, HPP, dan laba dihitung dari pesanan berstatus Selesai. Biaya operasional berdasarkan tanggal biaya.</p>
+                        <p class="text-sm text-slate-500 mt-1">Omset, HPP, dan laba dihitung dari pesanan berstatus Selesai &amp; Diterima. Biaya operasional berdasarkan tanggal biaya (di luar pembelian bahan baku).</p>
                     </div>
                     <form method="GET" class="flex items-end gap-3 flex-wrap">
                         <div>
@@ -181,7 +185,21 @@ $exportUrl = BASE_URL . 'admin/reports/annual_export?year=' . $year;
                         </div>
                     <?php endforeach; ?>
                 </div>
-                <p class="text-xs text-slate-500 -mt-3">Diskon <?= $e($rp($totals['discount'] ?? 0)) ?> · Pendapatan ongkir <?= $e($rp($totals['shipping_income'] ?? 0)) ?> · Total dibayar pelanggan <?= $e($rp($totals['total_paid'] ?? 0)) ?></p>
+                <?php
+                $shipIn = (float) ($totals['shipping_income'] ?? 0);
+                $shipCost = (float) ($totals['courier_cost'] ?? 0);
+                $shipProfit = $shipIn - $shipCost;
+                $invPurchase = (float) ($totals['inventory_purchase'] ?? 0);
+                $missCourier = (int) ($totals['missing_courier_orders'] ?? 0);
+                $missCost = (int) ($totals['missing_cost_items'] ?? 0);
+                ?>
+                <p class="text-xs text-slate-500 -mt-3">Diskon <?= $e($rp($totals['discount'] ?? 0)) ?> · Ongkir diterima <?= $e($rp($shipIn)) ?> · Biaya kurir <?= $e($rp($shipCost)) ?> · Laba ongkir <?= $e($rp($shipProfit)) ?> · Total dibayar pelanggan <?= $e($rp($totals['total_paid'] ?? 0)) ?><?= $invPurchase > 0 ? ' · Info pembelian stok (tidak mengurangi laba): ' . $e($rp($invPurchase)) : '' ?></p>
+                <?php if ($missCourier > 0 || $missCost > 0): ?>
+                    <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 space-y-1">
+                        <?php if ($missCourier > 0): ?><div><?= $missCourier ?> pesanan belum diisi biaya kurirnya (dihitung Rp 0 pada biaya kurir).</div><?php endif; ?>
+                        <?php if ($missCost > 0): ?><div><?= $missCost ?> item pesanan tidak memiliki snapshot modal/HPP (dihitung Rp 0).</div><?php endif; ?>
+                    </div>
+                <?php endif; ?>
 
                 <!-- Ringkasan per bulan -->
                 <div class="bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
@@ -197,6 +215,7 @@ $exportUrl = BASE_URL . 'admin/reports/annual_export?year=' . $year;
                                     <th class="px-4 py-3 text-right">Omset Produk</th>
                                     <th class="px-4 py-3 text-right">Diskon</th>
                                     <th class="px-4 py-3 text-right">Ongkir</th>
+                                    <?php if ($hasCourierColumn): ?><th class="px-4 py-3 text-right">Biaya Kurir</th><?php endif; ?>
                                     <th class="px-4 py-3 text-right">HPP</th>
                                     <th class="px-4 py-3 text-right">Laba Kotor</th>
                                     <th class="px-4 py-3 text-right">Biaya Ops.</th>
@@ -213,10 +232,11 @@ $exportUrl = BASE_URL . 'admin/reports/annual_export?year=' . $year;
                                         <td class="px-4 py-2.5 text-right tabular-nums"><?= $e($rp($m[2])) ?></td>
                                         <td class="px-4 py-2.5 text-right tabular-nums"><?= $e($rp($m[3])) ?></td>
                                         <td class="px-4 py-2.5 text-right tabular-nums"><?= $e($rp($m[4])) ?></td>
-                                        <td class="px-4 py-2.5 text-right tabular-nums"><?= $e($rp($m[6])) ?></td>
-                                        <td class="px-4 py-2.5 text-right tabular-nums"><?= $e($rp($m[7])) ?></td>
-                                        <td class="px-4 py-2.5 text-right tabular-nums"><?= $e($rp($m[8])) ?></td>
-                                        <td class="px-4 py-2.5 text-right tabular-nums font-semibold <?= (float) $m[9] < 0 ? 'text-red-600' : 'text-slate-900 dark:text-white' ?>"><?= $e($rp($m[9])) ?></td>
+                                        <?php if ($hasCourierColumn): ?><td class="px-4 py-2.5 text-right tabular-nums"><?= $e($rp($m[5])) ?></td><?php endif; ?>
+                                        <td class="px-4 py-2.5 text-right tabular-nums"><?= $e($rp($m[$hasCourierColumn ? 7 : 6])) ?></td>
+                                        <td class="px-4 py-2.5 text-right tabular-nums"><?= $e($rp($m[$hasCourierColumn ? 8 : 7])) ?></td>
+                                        <td class="px-4 py-2.5 text-right tabular-nums"><?= $e($rp($m[$hasCourierColumn ? 9 : 8])) ?></td>
+                                        <?php $netIx = $hasCourierColumn ? 10 : 9; ?><td class="px-4 py-2.5 text-right tabular-nums font-semibold <?= (float) $m[$netIx] < 0 ? 'text-red-600' : 'text-slate-900 dark:text-white' ?>"><?= $e($rp($m[$netIx])) ?></td>
                                         <td class="px-4 py-2.5"><div class="h-2 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden"><div class="h-full bg-blue-500 rounded-full" style="width: <?= round($pct, 1) ?>%"></div></div></td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -229,10 +249,11 @@ $exportUrl = BASE_URL . 'admin/reports/annual_export?year=' . $year;
                                         <td class="px-4 py-3 text-right tabular-nums"><?= $e($rp($monthTotal[2])) ?></td>
                                         <td class="px-4 py-3 text-right tabular-nums"><?= $e($rp($monthTotal[3])) ?></td>
                                         <td class="px-4 py-3 text-right tabular-nums"><?= $e($rp($monthTotal[4])) ?></td>
-                                        <td class="px-4 py-3 text-right tabular-nums"><?= $e($rp($monthTotal[6])) ?></td>
-                                        <td class="px-4 py-3 text-right tabular-nums"><?= $e($rp($monthTotal[7])) ?></td>
-                                        <td class="px-4 py-3 text-right tabular-nums"><?= $e($rp($monthTotal[8])) ?></td>
-                                        <td class="px-4 py-3 text-right tabular-nums <?= (float) $monthTotal[9] < 0 ? 'text-red-600' : '' ?>"><?= $e($rp($monthTotal[9])) ?></td>
+                                        <?php if ($hasCourierColumn): ?><td class="px-4 py-3 text-right tabular-nums"><?= $e($rp($monthTotal[5])) ?></td><?php endif; ?>
+                                        <td class="px-4 py-3 text-right tabular-nums"><?= $e($rp($monthTotal[$hasCourierColumn ? 7 : 6])) ?></td>
+                                        <td class="px-4 py-3 text-right tabular-nums"><?= $e($rp($monthTotal[$hasCourierColumn ? 8 : 7])) ?></td>
+                                        <td class="px-4 py-3 text-right tabular-nums"><?= $e($rp($monthTotal[$hasCourierColumn ? 9 : 8])) ?></td>
+                                        <?php $netIx = $hasCourierColumn ? 10 : 9; ?><td class="px-4 py-3 text-right tabular-nums <?= (float) $monthTotal[$netIx] < 0 ? 'text-red-600' : '' ?>"><?= $e($rp($monthTotal[$netIx])) ?></td>
                                         <td></td>
                                     </tr>
                                 </tfoot>
@@ -245,7 +266,7 @@ $exportUrl = BASE_URL . 'admin/reports/annual_export?year=' . $year;
                     <!-- Produk terlaris -->
                     <div class="xl:col-span-2 bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
                         <div class="p-5 border-b border-slate-100 dark:border-slate-800">
-                            <h2 class="font-bold text-slate-900 dark:text-white flex items-center gap-2"><span class="material-icons-round text-emerald-500">star</span>10 Produk Terlaris</h2>
+                            <h2 class="font-bold text-slate-900 dark:text-white flex items-center gap-2"><span class="material-icons-round text-emerald-500">star</span>10 Produk Terlaris<?= $isClosed ? ' <span class="text-xs font-normal text-slate-400">(data terkini)</span>' : '' ?></h2>
                         </div>
                         <?php if (!$topItems): ?>
                             <p class="p-6 text-sm text-slate-500">Belum ada pesanan selesai di tahun <?= $year ?>.</p>
@@ -274,7 +295,7 @@ $exportUrl = BASE_URL . 'admin/reports/annual_export?year=' . $year;
                         <!-- Biaya per kategori -->
                         <div class="bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
                             <div class="p-5 border-b border-slate-100 dark:border-slate-800">
-                                <h2 class="font-bold text-slate-900 dark:text-white flex items-center gap-2"><span class="material-icons-round text-amber-500">receipt_long</span>Biaya per Kategori</h2>
+                                <h2 class="font-bold text-slate-900 dark:text-white flex items-center gap-2"><span class="material-icons-round text-amber-500">receipt_long</span>Biaya per Kategori<?= $isClosed ? ' <span class="text-xs font-normal text-slate-400">(data terkini)</span>' : '' ?></h2>
                             </div>
                             <?php if (!$expByCat): ?>
                                 <p class="p-6 text-sm text-slate-500">Belum ada biaya operasional di tahun <?= $year ?>.</p>
@@ -290,7 +311,7 @@ $exportUrl = BASE_URL . 'admin/reports/annual_export?year=' . $year;
                         <!-- Pesanan per status -->
                         <div class="bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
                             <div class="p-5 border-b border-slate-100 dark:border-slate-800">
-                                <h2 class="font-bold text-slate-900 dark:text-white flex items-center gap-2"><span class="material-icons-round text-blue-500">fact_check</span>Semua Pesanan per Status</h2>
+                                <h2 class="font-bold text-slate-900 dark:text-white flex items-center gap-2"><span class="material-icons-round text-blue-500">fact_check</span>Semua Pesanan per Status<?= $isClosed ? ' <span class="text-xs font-normal text-slate-400">(data terkini)</span>' : '' ?></h2>
                             </div>
                             <?php if (!$byStatus): ?>
                                 <p class="p-6 text-sm text-slate-500">Belum ada pesanan di tahun <?= $year ?>.</p>

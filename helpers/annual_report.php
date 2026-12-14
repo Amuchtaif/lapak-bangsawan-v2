@@ -41,66 +41,78 @@ if (!function_exists('annual_summary')) {
         $fromDate = $yRange['from_date'];
         $toDate = $yRange['to_date'];
         $itemTotalsJoin = "LEFT JOIN (SELECT order_id, SUM(subtotal) AS product_total FROM order_items GROUP BY order_id) item_totals ON o.id = item_totals.order_id";
+        $finalStatus = financial_final_status_sql('o');
+        $hppExpr = financial_hpp_expression('oi');
+        $hasCourier = financial_has_courier_cost_column($conn);
+        $shipExpr = financial_shipping_income_expr('o', 'item_totals');
+        $discExpr = financial_discount_expr('o', 'item_totals');
+        $courierSelect = $hasCourier
+            ? "COALESCE(SUM(COALESCE(o.courier_cost, 0)), 0) AS courier_cost, COALESCE(SUM(" . financial_missing_courier_expr('o', 'item_totals') . "), 0) AS missing_courier_orders"
+            : "0 AS courier_cost, 0 AS missing_courier_orders";
 
         // ---- Sheet 1: Ringkasan per bulan (rumus = profit_loss.php) ----
         $productRevenue = annual_by_month(annual_fetch_all($conn,
             "SELECT MONTH(o.created_at) AS m, COALESCE(SUM(oi.subtotal), 0) AS total
                FROM order_items oi JOIN orders o ON oi.order_id = o.id
-              WHERE o.status = 'completed' AND o.created_at >= ? AND o.created_at < ?
+              WHERE $finalStatus AND o.created_at >= ? AND o.created_at < ?
               GROUP BY m", 'ss', [$from, $to]), 'total');
 
         $orderAgg = annual_fetch_all($conn,
             "SELECT MONTH(o.created_at) AS m,
                     COUNT(*) AS order_count,
                     COALESCE(SUM(o.total_amount), 0) AS gross_revenue,
-                    COALESCE(SUM(CASE WHEN COALESCE(o.shipping_cost, 0) > 0 THEN o.shipping_cost
-                                      ELSE GREATEST(o.total_amount - COALESCE(item_totals.product_total, 0) + COALESCE(o.manual_discount, 0), 0) END), 0) AS shipping_income,
-                    COALESCE(SUM(COALESCE(o.manual_discount, 0)), 0) AS manual_discount,
-                    COALESCE(SUM(GREATEST(COALESCE(item_totals.product_total, 0) + COALESCE(o.shipping_cost, 0) - o.total_amount - COALESCE(o.manual_discount, 0), 0)), 0) AS system_discount
+                    COALESCE(SUM($shipExpr), 0) AS shipping_income,
+                    COALESCE(SUM($discExpr), 0) AS discount,
+                    $courierSelect
                FROM orders o $itemTotalsJoin
-              WHERE o.status = 'completed' AND o.created_at >= ? AND o.created_at < ?
+              WHERE $finalStatus AND o.created_at >= ? AND o.created_at < ?
               GROUP BY m", 'ss', [$from, $to]);
         $orderCount = annual_by_month($orderAgg, 'order_count');
         $grossRevenue = annual_by_month($orderAgg, 'gross_revenue');
         $shippingIncome = annual_by_month($orderAgg, 'shipping_income');
-        $manualDiscount = annual_by_month($orderAgg, 'manual_discount');
-        $systemDiscount = annual_by_month($orderAgg, 'system_discount');
+        $discountByMonth = annual_by_month($orderAgg, 'discount');
+        $courierCost = annual_by_month($orderAgg, 'courier_cost');
+        $missingCourierOrders = array_sum(array_column($orderAgg, 'missing_courier_orders'));
 
-        $hpp = annual_by_month(annual_fetch_all($conn,
-            "SELECT MONTH(o.created_at) AS m, COALESCE(SUM(oi.weight * COALESCE(NULLIF(oi.buy_price, 0), p.buy_price, 0)), 0) AS total
+        $hppAgg = annual_fetch_all($conn,
+            "SELECT MONTH(o.created_at) AS m, COALESCE(SUM($hppExpr), 0) AS total,
+                    COALESCE(SUM(CASE WHEN oi.buy_price IS NULL OR oi.buy_price=0 THEN 1 ELSE 0 END),0) AS missing_cost_items
                FROM order_items oi LEFT JOIN products p ON oi.product_id = p.id JOIN orders o ON oi.order_id = o.id
-              WHERE o.status = 'completed' AND o.created_at >= ? AND o.created_at < ?
-              GROUP BY m", 'ss', [$from, $to]), 'total');
+              WHERE $finalStatus AND o.created_at >= ? AND o.created_at < ?
+              GROUP BY m", 'ss', [$from, $to]);
+        $hpp = annual_by_month($hppAgg, 'total');
+        $missingCostItems = (int) array_sum(array_column($hppAgg, 'missing_cost_items'));
 
-        $expenses = annual_by_month(annual_fetch_all($conn,
-            "SELECT MONTH(expense_date) AS m, COALESCE(SUM(amount), 0) AS total
-               FROM operational_expenses WHERE expense_date >= ? AND expense_date < ?
-              GROUP BY m", 'ss', [$fromDate, $toDate]), 'total');
+        $expenseAgg = annual_fetch_all($conn,
+            "SELECT MONTH(expense_date) AS m, COALESCE(SUM(CASE WHEN category='Pembelian Bahan Baku' THEN amount ELSE 0 END),0) AS inventory_purchase,
+                    COALESCE(SUM(CASE WHEN category<>'Pembelian Bahan Baku' THEN amount ELSE 0 END),0) AS total
+               FROM operational_expenses WHERE expense_date >= ? AND expense_date < ? GROUP BY m", 'ss', [$fromDate, $toDate]);
+        $expenses = annual_by_month($expenseAgg, 'total');
+        $inventoryPurchases = annual_by_month($expenseAgg, 'inventory_purchase');
 
         $summaryRows = [];
         $tot = array_fill(0, 10, 0.0);
         for ($m = 1; $m <= 12; $m++) {
-            $discount = $manualDiscount[$m] + $systemDiscount[$m];
+            $discount = $discountByMonth[$m];
             $grossProfit = $productRevenue[$m] - $discount - $hpp[$m];
-            $netProfit = $grossProfit + $shippingIncome[$m] - $expenses[$m];
-            $vals = [(int) $orderCount[$m], $productRevenue[$m], $discount, $shippingIncome[$m], $grossRevenue[$m],
+            $netProfit = financial_net_profit($productRevenue[$m], $discount, $hpp[$m], $shippingIncome[$m], $courierCost[$m], $expenses[$m]);
+            $vals = [(int) $orderCount[$m], $productRevenue[$m], $discount, $shippingIncome[$m], $courierCost[$m], $grossRevenue[$m],
                 $hpp[$m], $grossProfit, $expenses[$m], $netProfit];
             foreach ($vals as $i => $v) {
                 $tot[$i] += $v;
             }
             $summaryRows[] = array_merge([$monthNames[$m]], $vals);
         }
-        $summaryRows[] = array_merge(['TOTAL ' . $year], [(int) $tot[0]], array_slice($tot, 1, 8));
+        $summaryRows[] = array_merge(['TOTAL ' . $year], [(int) $tot[0]], array_slice($tot, 1, 9));
 
         // ---- Sheet 2: Pesanan (semua status) ----
+        $courierCol = $hasCourier ? 'o.courier_cost' : 'NULL AS courier_cost';
         $orders = annual_fetch_all($conn,
             "SELECT o.created_at, o.order_number, o.channel, o.customer_name, o.status, o.payment_method,
                     COALESCE(item_totals.product_total, 0) AS subtotal,
-                    COALESCE(o.manual_discount, 0) AS manual_discount,
-                    GREATEST(COALESCE(item_totals.product_total, 0) + COALESCE(o.shipping_cost, 0) - o.total_amount - COALESCE(o.manual_discount, 0), 0) AS system_discount,
-                    CASE WHEN COALESCE(o.shipping_cost, 0) > 0 THEN o.shipping_cost
-                         ELSE GREATEST(o.total_amount - COALESCE(item_totals.product_total, 0) + COALESCE(o.manual_discount, 0), 0) END AS shipping,
-                    o.total_amount
+                    ($discExpr) AS discount,
+                    ($shipExpr) AS shipping,
+                    o.total_amount, $courierCol
                FROM orders o $itemTotalsJoin
               WHERE o.created_at >= ? AND o.created_at < ?
               ORDER BY o.created_at ASC, o.id ASC", 'ss', [$from, $to]);
@@ -117,19 +129,20 @@ if (!function_exists('annual_summary')) {
                 $statusLabel[$o['status']] ?? (string) $o['status'],
                 (string) $o['payment_method'],
                 (float) $o['subtotal'],
-                (float) $o['manual_discount'] + (float) $o['system_discount'],
+                (float) $o['discount'],
                 (float) $o['shipping'],
                 (float) $o['total_amount'],
+                $o['courier_cost'] === null ? null : (float) $o['courier_cost'],
             ];
         }
 
         // ---- Sheet 3: Item Terjual (pesanan selesai) ----
         $items = annual_fetch_all($conn,
             "SELECT oi.product_name, MAX(p.unit) AS unit, SUM(oi.weight) AS qty, SUM(oi.subtotal) AS revenue,
-                    SUM(oi.weight * COALESCE(NULLIF(oi.buy_price, 0), p.buy_price, 0)) AS hpp
+                    SUM($hppExpr) AS hpp
                FROM order_items oi LEFT JOIN products p ON oi.product_id = p.id JOIN orders o ON oi.order_id = o.id
-              WHERE o.status = 'completed' AND o.created_at >= ? AND o.created_at < ?
-              GROUP BY oi.product_name
+              WHERE $finalStatus AND o.created_at >= ? AND o.created_at < ?
+              GROUP BY COALESCE(oi.product_id, oi.product_name), oi.product_name
               ORDER BY revenue DESC", 'ss', [$from, $to]);
         $itemRows = [];
         $itTot = [0.0, 0.0, 0.0];
@@ -149,11 +162,18 @@ if (!function_exists('annual_summary')) {
               WHERE expense_date >= ? AND expense_date < ? ORDER BY expense_date ASC, id ASC", 'ss', [$fromDate, $toDate]);
         $expRows = [];
         $expTot = 0.0;
+        $inventoryTotal = 0.0;
         foreach ($exp as $e) {
+            if (financial_is_inventory_purchase((string) $e['category'])) {
+                $inventoryTotal += (float) $e['amount'];
+                $expRows[] = [(string) $e['expense_date'], '[INFO] ' . (string) $e['category'], (string) ($e['description'] ?? ''), (float) $e['amount']];
+                continue;
+            }
             $expRows[] = [(string) $e['expense_date'], (string) $e['category'], (string) ($e['description'] ?? ''), (float) $e['amount']];
             $expTot += (float) $e['amount'];
         }
         $expRows[] = ['TOTAL', '', '', $expTot];
+        if ($inventoryTotal > 0) $expRows[] = ['INFO', 'Pembelian stok — tidak mengurangi laba (sudah tercakup di HPP)', '', $inventoryTotal];
 
         // ---- Sheet 5: Konsinyasi per bulan (logika consignment_report.php) ----
         $consRows = [];
@@ -161,15 +181,16 @@ if (!function_exists('annual_summary')) {
         for ($m = 1; $m <= 12; $m++) {
             $r = period_range(['year' => $year, 'month' => $m]);
             $rows = annual_fetch_all($conn,
-                "SELECT p.name AS product_name, p.unit, p.buy_price AS partner_price, pt.name AS partner_name,
-                        SUM(oi.weight) AS total_qty_sold, SUM(oi.subtotal) AS total_revenue_real, SUM(oi.weight * p.buy_price) AS total_debt
+                "SELECT p.name AS product_name, p.unit, pt.name AS partner_name,
+                        SUM(oi.weight) AS total_qty_sold, SUM(oi.subtotal) AS total_revenue_real, SUM(" . financial_partner_cost_expression('oi') . ") AS total_debt,
+                        CASE WHEN SUM(oi.weight) > 0 THEN SUM(" . financial_partner_cost_expression('oi') . ") / SUM(oi.weight) ELSE 0 END AS partner_price
                    FROM products p
                    JOIN partners pt ON p.partner_id = pt.id
                    JOIN order_items oi ON p.id = oi.product_id
                    JOIN orders o ON oi.order_id = o.id
-                  WHERE p.product_type = 'consignment' AND o.status = 'completed'
+                   WHERE p.product_type = 'consignment' AND $finalStatus
                     AND o.created_at >= ? AND o.created_at < ?
-                  GROUP BY p.id
+                  GROUP BY p.id, p.name, p.unit, pt.name
                   ORDER BY pt.name ASC, p.name ASC", 'ss', [$r['from'], $r['to']]);
             foreach ($rows as $c) {
                 $rev = (float) $c['total_revenue_real'];
@@ -192,23 +213,27 @@ if (!function_exists('annual_summary')) {
                 'product_revenue' => round($tot[1], 2),
                 'discount' => round($tot[2], 2),
                 'shipping_income' => round($tot[3], 2),
-                'total_paid' => round($tot[4], 2),
-                'hpp' => round($tot[5], 2),
-                'gross_profit' => round($tot[6], 2),
-                'operational_expenses' => round($tot[7], 2),
-                'net_profit' => round($tot[8], 2),
+                'courier_cost' => round($tot[4], 2),
+                'total_paid' => round($tot[5], 2),
+                'hpp' => round($tot[6], 2),
+                'gross_profit' => round($tot[7], 2),
+                'operational_expenses' => round($tot[8], 2),
+                'inventory_purchase' => round(array_sum($inventoryPurchases), 2),
+                'missing_courier_orders' => (int) $missingCourierOrders,
+                'missing_cost_items' => $missingCostItems,
+                'net_profit' => round($tot[9], 2),
             ],
             'sheets' => [
                 ['name' => 'Ringkasan',
-                    'headers' => ['Bulan', 'Pesanan Selesai', 'Omset Produk', 'Diskon', 'Pendapatan Ongkir', 'Total Dibayar Pelanggan', 'HPP', 'Laba Kotor', 'Biaya Operasional', 'Laba Bersih'],
+                    'headers' => ['Bulan', 'Pesanan Selesai', 'Omset Produk', 'Diskon', 'Ongkir Diterima', 'Biaya Kurir', 'Total Dibayar Pelanggan', 'HPP', 'Laba Kotor Produk', 'Biaya Operasional', 'Laba Bersih'],
                     'rows' => $summaryRows,
-                    'opts' => ['formats' => [1 => 'int', 2 => 'int', 3 => 'int', 4 => 'int', 5 => 'int', 6 => 'int', 7 => 'int', 8 => 'int', 9 => 'int'], 'total_row' => true]],
+                    'opts' => ['formats' => [1 => 'int', 2 => 'int', 3 => 'int', 4 => 'int', 5 => 'int', 6 => 'int', 7 => 'int', 8 => 'int', 9 => 'int', 10 => 'int'], 'total_row' => true]],
                 ['name' => 'Pesanan',
-                    'headers' => ['Tanggal', 'Nomor Pesanan', 'Kanal', 'Pelanggan', 'Status', 'Metode Bayar', 'Subtotal', 'Diskon', 'Ongkir', 'Total'],
+                    'headers' => ['Tanggal', 'Nomor Pesanan', 'Kanal', 'Pelanggan', 'Status', 'Metode Bayar', 'Subtotal', 'Diskon', 'Ongkir', 'Total', 'Biaya Kurir'],
                     'rows' => $orderRows,
-                    'opts' => ['formats' => [0 => 'text', 1 => 'text', 6 => 'int', 7 => 'int', 8 => 'int', 9 => 'int']]],
+                    'opts' => ['formats' => [0 => 'text', 1 => 'text', 6 => 'int', 7 => 'int', 8 => 'int', 9 => 'int', 10 => 'int']]],
                 ['name' => 'Item Terjual',
-                    'headers' => ['Produk', 'Satuan', 'Qty/Berat', 'Pendapatan', 'HPP', 'Laba Kotor'],
+                    'headers' => ['Produk', 'Satuan', 'Qty/Berat', 'Pendapatan', 'HPP', 'Laba Kotor (sebelum diskon pesanan)'],
                     'rows' => $itemRows,
                     'opts' => ['formats' => [2 => 'dec', 3 => 'int', 4 => 'int', 5 => 'int'], 'total_row' => true]],
                 ['name' => 'Biaya Operasional',
@@ -216,7 +241,7 @@ if (!function_exists('annual_summary')) {
                     'rows' => $expRows,
                     'opts' => ['formats' => [0 => 'text', 3 => 'int'], 'total_row' => true, 'max_width' => 60]],
                 ['name' => 'Konsinyasi',
-                    'headers' => ['Bulan', 'Mitra', 'Produk', 'Satuan', 'Qty Terjual', 'Harga Mitra (kini)', 'Pendapatan', 'Utang ke Mitra', 'Laba Internal'],
+                    'headers' => ['Bulan', 'Mitra', 'Produk', 'Satuan', 'Qty Terjual', 'Harga Mitra (Snapshot)', 'Pendapatan', 'Utang ke Mitra', 'Laba Internal'],
                     'rows' => $consRows,
                     'opts' => ['formats' => [4 => 'dec', 5 => 'int', 6 => 'int', 7 => 'int', 8 => 'int'], 'total_row' => true]],
             ],

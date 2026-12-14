@@ -24,6 +24,54 @@ function po_status_block(mysqli $conn, int $order_id, string $status): ?string
     return null;
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_courier_cost'])) {
+    $order_id = (int) ($_POST['order_id'] ?? 0);
+    $raw = trim((string) ($_POST['courier_cost'] ?? ''));
+    if (!csrf_valid(csrf_request_token())) {
+        $_SESSION['status_msg'] = 'Token keamanan tidak valid.';
+        $_SESSION['status_type'] = 'error';
+    } elseif (!function_exists('financial_has_courier_cost_column') || !financial_has_courier_cost_column($conn)) {
+        $_SESSION['status_msg'] = 'Kolom biaya kurir belum tersedia pada database.';
+        $_SESSION['status_type'] = 'error';
+    } elseif ($order_id <= 0 || ($raw !== '' && (!preg_match('/^\d+$/', $raw) || (int) $raw > 99999999))) {
+        $_SESSION['status_msg'] = 'Biaya kurir harus berupa rupiah bulat antara Rp 0 hingga Rp 99.999.999.';
+        $_SESSION['status_type'] = 'error';
+    } else {
+        try {
+            $chk = $conn->prepare('SELECT id FROM orders WHERE id=? LIMIT 1');
+            $chk->bind_param('i', $order_id);
+            $chk->execute();
+            $exists = $chk->get_result()->fetch_assoc();
+            $chk->close();
+            if (!$exists) {
+                $_SESSION['status_msg'] = 'Pesanan tidak ditemukan.';
+                $_SESSION['status_type'] = 'error';
+            } else {
+                order_assert_editable($conn, $order_id);
+                if ($raw === '') {
+                    $st = $conn->prepare('UPDATE orders SET courier_cost=NULL WHERE id=?');
+                    $st->bind_param('i', $order_id);
+                } else {
+                    $cost = (int) $raw;
+                    $st = $conn->prepare('UPDATE orders SET courier_cost=? WHERE id=?');
+                    $st->bind_param('ii', $cost, $order_id);
+                }
+                $st->execute();
+                $st->close();
+                log_activity('UPDATE_COURIER_COST', "Mengubah biaya kurir pesanan #$order_id");
+                $_SESSION['status_msg'] = 'Biaya kurir pesanan berhasil diperbarui.';
+                $_SESSION['status_type'] = 'success';
+            }
+        } catch (Throwable $e) {
+            error_log('Update courier cost #' . $order_id . ': ' . $e->getMessage());
+            $_SESSION['status_msg'] = 'Biaya kurir belum dapat diperbarui. Periksa kunci periode atau coba lagi.';
+            $_SESSION['status_type'] = 'error';
+        }
+    }
+    header('Location: orders?action=view&id=' . $order_id);
+    exit();
+}
+
 // Update Status
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
     $order_id = intval($_POST['order_id'] ?? 0);
@@ -844,6 +892,21 @@ $orders_result = $stmt_ord->get_result();
                                                 Rp <?php echo number_format($shipping_cost, 0, ',', '.'); ?>
                                             </td>
                                         </tr>
+                                        <?php if (function_exists('financial_has_courier_cost_column') && financial_has_courier_cost_column($conn)): ?>
+                                        <tr class="bg-white dark:bg-surface-dark border-b border-slate-200 dark:border-slate-800">
+                                            <td colspan="4" class="px-6 py-4">
+                                                <form method="POST" class="flex flex-wrap items-end justify-end gap-3">
+                                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                                                    <input type="hidden" name="order_id" value="<?= (int) $order_data['id'] ?>">
+                                                    <input type="hidden" name="update_courier_cost" value="1">
+                                                    <label class="text-sm font-medium">Biaya kurir (Rp bulat)
+                                                        <input type="number" name="courier_cost" min="0" max="99999999" step="1" value="<?= !isset($order_data['courier_cost']) || $order_data['courier_cost'] === null ? '' : (int) $order_data['courier_cost'] ?>" placeholder="Belum diisi" <?= $detail_is_locked ? 'disabled' : '' ?> class="ml-2 w-40 rounded-lg border-slate-300 dark:bg-slate-900">
+                                                    </label>
+                                                    <?php if (!$detail_is_locked): ?><button class="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white">Simpan biaya kurir</button><?php else: ?><span class="text-xs text-amber-600">Periode terkunci; hanya dapat dilihat.</span><?php endif; ?>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                        <?php endif; ?>
                                         <tr class="bg-slate-50 dark:bg-slate-800/20">
                                             <td colspan="3"
                                                 class="px-6 py-4 text-right font-bold text-slate-900 dark:text-white whitespace-nowrap">

@@ -10,7 +10,7 @@ $p_from = $period_rng['from'];
 $p_to = $period_rng['to'];
 
 // Revenue (Completed) within active period
-$stmt_rev = $conn->prepare("SELECT COALESCE(SUM(total_amount), 0) as r FROM orders WHERE status='completed' AND created_at >= ? AND created_at < ?");
+$stmt_rev = $conn->prepare("SELECT COALESCE(SUM(total_amount), 0) as r FROM orders WHERE " . financial_final_status_sql('orders') . " AND created_at >= ? AND created_at < ?");
 $stmt_rev->bind_param("ss", $p_from, $p_to);
 $stmt_rev->execute();
 $revenue = $stmt_rev->get_result()->fetch_assoc()['r'] ?? 0;
@@ -71,7 +71,7 @@ $selected_year = (int) $active_period['year'];
 $prev_year = $selected_year - 1;
 
 if ($period == '7_days') {
-    $stmt_day = $conn->prepare("SELECT COALESCE(SUM(total_amount), 0) as total FROM orders WHERE status='completed' AND created_at >= ? AND created_at < ?");
+    $stmt_day = $conn->prepare("SELECT COALESCE(SUM(total_amount), 0) as total FROM orders WHERE " . financial_final_status_sql('orders') . " AND created_at >= ? AND created_at < ?");
     for ($i = 6; $i >= 0; $i--) {
         $date = date('Y-m-d', strtotime("-$i days"));
         $d_from = $date . ' 00:00:00';
@@ -84,7 +84,7 @@ if ($period == '7_days') {
     }
     $stmt_day->close();
 } elseif ($period == '30_days') {
-    $stmt_day = $conn->prepare("SELECT COALESCE(SUM(total_amount), 0) as total FROM orders WHERE status='completed' AND created_at >= ? AND created_at < ?");
+    $stmt_day = $conn->prepare("SELECT COALESCE(SUM(total_amount), 0) as total FROM orders WHERE " . financial_final_status_sql('orders') . " AND created_at >= ? AND created_at < ?");
     for ($i = 29; $i >= 0; $i--) {
         $date = date('Y-m-d', strtotime("-$i days"));
         $d_from = $date . ' 00:00:00';
@@ -100,7 +100,7 @@ if ($period == '7_days') {
     $period = 'this_year';
     $yr_from = sprintf('%04d-01-01 00:00:00', $selected_year);
     $yr_to = sprintf('%04d-01-01 00:00:00', $selected_year + 1);
-    $stmt_yr = $conn->prepare("SELECT MONTH(created_at) as m, COALESCE(SUM(total_amount), 0) as total FROM orders WHERE status='completed' AND created_at >= ? AND created_at < ? GROUP BY MONTH(created_at)");
+    $stmt_yr = $conn->prepare("SELECT MONTH(created_at) as m, COALESCE(SUM(total_amount), 0) as total FROM orders WHERE " . financial_final_status_sql('orders') . " AND created_at >= ? AND created_at < ? GROUP BY MONTH(created_at)");
     $stmt_yr->bind_param("ss", $yr_from, $yr_to);
     $stmt_yr->execute();
     $res_yr = $stmt_yr->get_result();
@@ -114,7 +114,7 @@ if ($period == '7_days') {
     // Previous year comparison if data exists
     $prev_from = sprintf('%04d-01-01 00:00:00', $prev_year);
     $prev_to = sprintf('%04d-01-01 00:00:00', $selected_year);
-    $stmt_prev = $conn->prepare("SELECT MONTH(created_at) as m, COALESCE(SUM(total_amount), 0) as total FROM orders WHERE status='completed' AND created_at >= ? AND created_at < ? GROUP BY MONTH(created_at)");
+    $stmt_prev = $conn->prepare("SELECT MONTH(created_at) as m, COALESCE(SUM(total_amount), 0) as total FROM orders WHERE " . financial_final_status_sql('orders') . " AND created_at >= ? AND created_at < ? GROUP BY MONTH(created_at)");
     $stmt_prev->bind_param("ss", $prev_from, $prev_to);
     $stmt_prev->execute();
     $res_prev = $stmt_prev->get_result();

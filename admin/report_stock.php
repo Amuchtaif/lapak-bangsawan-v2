@@ -58,7 +58,7 @@ LEFT JOIN (
     FROM order_items oi
     JOIN orders o ON oi.order_id = o.id
     WHERE o.created_at >= ? AND o.created_at < ?
-      AND o.status = 'completed'
+      AND " . financial_final_status_sql('o') . "
     GROUP BY product_id
 ) sales ON p.id = sales.product_id
 WHERE p.status = 'active'

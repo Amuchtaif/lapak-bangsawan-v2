@@ -28,14 +28,17 @@ $selected_month_param = sprintf('%04d-%02d', $chart_year, $chart_month);
 // Fetch Daily Sales Report for the selected date
 $sql = "
 SELECT 
+    MIN(oi.product_id) AS product_id,
     oi.product_name,
+    MAX(p.unit) AS unit,
     SUM(oi.weight) as total_qty,
     SUM(oi.subtotal) as total_sales
 FROM order_items oi
 JOIN orders o ON oi.order_id = o.id
+LEFT JOIN products p ON oi.product_id = p.id
 WHERE o.created_at >= ? AND o.created_at < ?
-  AND o.status = 'completed'
-GROUP BY oi.product_name
+  AND " . financial_final_status_sql('o') . "
+GROUP BY COALESCE(oi.product_id, oi.product_name), oi.product_name
 ORDER BY total_sales DESC
 ";
 
@@ -46,19 +49,27 @@ $result = $stmt_daily->get_result();
 
 $report_data = [];
 $total_day_sales = 0;
-$total_day_qty = 0;
+$unit_totals = [];
 
 if ($result) {
     while ($row = $result->fetch_assoc()) {
         $report_data[] = $row;
         $total_day_sales += $row['total_sales'];
-        $total_day_qty += $row['total_qty'];
+        $u = strtolower(trim((string) ($row['unit'] ?? 'kg')));
+        if ($u === '') $u = 'kg';
+        $unit_totals[$u] = ($unit_totals[$u] ?? 0.0) + (float) $row['total_qty'];
     }
 }
+$unit_parts = [];
+foreach ($unit_totals as $u => $qty) {
+    $dec = $u === 'kg' ? 1 : 0;
+    $unit_parts[] = number_format($qty, $dec, ',', '.') . ' ' . $u;
+}
+$unit_summary_text = $unit_parts ? implode(' · ', $unit_parts) : '0 kg';
 $stmt_daily->close();
 
 // Fetch Total Orders for the day
-$stmt_ord = $conn->prepare("SELECT COUNT(*) as total_orders FROM orders WHERE created_at >= ? AND created_at < ? AND status = 'completed'");
+$stmt_ord = $conn->prepare("SELECT COUNT(*) as total_orders FROM orders o WHERE created_at >= ? AND created_at < ? AND " . financial_final_status_sql('o'));
 $stmt_ord->bind_param("ss", $day_from, $day_to);
 $stmt_ord->execute();
 $total_orders = $stmt_ord->get_result()->fetch_assoc()['total_orders'] ?? 0;
@@ -72,7 +83,7 @@ $monthly_sales_sql = "
         DATE(created_at) as sale_date,
         SUM(total_amount) as daily_total
     FROM orders 
-    WHERE status = 'completed' 
+    WHERE " . financial_final_status_sql('orders') . "
       AND created_at >= ?
       AND created_at < ?
     GROUP BY DATE(created_at)
@@ -184,7 +195,7 @@ $stmt_ms->close();
                     <!-- Card 1: Total Sales Revenue -->
                     <div class="bg-gradient-to-br from-primary to-blue-700 text-white p-6 rounded-2xl shadow-lg relative overflow-hidden group hover:shadow-primary/30 transition-all duration-300">
                         <div class="relative z-10">
-                            <p class="text-blue-100/80 text-xs font-bold uppercase tracking-wider">Total Penjualan</p>
+                            <p class="text-blue-100/80 text-xs font-bold uppercase tracking-wider">Penjualan Produk (sebelum diskon &amp; ongkir)</p>
                             <h3 class="text-3xl font-black mt-2 tracking-tight">Rp <?php echo number_format($total_day_sales, 0, ',', '.'); ?></h3>
                         </div>
                         <span class="material-icons-round absolute -right-4 -bottom-4 text-8xl text-white opacity-10 group-hover:scale-110 transition-transform duration-500">payments</span>
@@ -192,8 +203,8 @@ $stmt_ms->close();
 
                     <!-- Card 2: Total Quantity Sold -->
                     <div class="bg-surface-light dark:bg-surface-dark p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden group hover:shadow-md transition-all">
-                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Berat Terjual</p>
-                        <h3 class="text-3xl font-black text-slate-900 dark:text-white mt-2 tracking-tight"><?php echo number_format($total_day_qty, 1, ',', '.'); ?> <span class="text-xs font-bold text-slate-400">kg</span></h3>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Jumlah Terjual per Satuan</p>
+                        <h3 class="text-xl font-black text-slate-900 dark:text-white mt-2 tracking-tight"><?php echo htmlspecialchars($unit_summary_text, ENT_QUOTES, 'UTF-8'); ?></h3>
                         <span class="material-icons-round absolute -right-4 -bottom-4 text-8xl text-slate-100 dark:text-slate-800/40 group-hover:scale-110 transition-transform duration-500">scale</span>
                     </div>
 
@@ -217,7 +228,7 @@ $stmt_ms->close();
                     <div class="flex items-center justify-between mb-6">
                         <div>
                             <h2 class="text-lg font-bold text-slate-900 dark:text-white text-base">Tren Penjualan Bulan <?php echo date('F Y', strtotime($selected_month_param . '-01')); ?></h2>
-                            <p class="text-xs text-slate-500 dark:text-slate-400">Akumulasi penjualan harian sepanjang bulan</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Total dibayar pelanggan per hari (sesudah diskon, termasuk ongkir)</p>
                         </div>
                         <div class="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-bold">
                             Monthly View
@@ -239,9 +250,9 @@ $stmt_ms->close();
                             <thead class="bg-slate-50 dark:bg-slate-800/50 text-xs uppercase font-semibold text-slate-500">
                                 <tr>
                                     <th class="px-6 py-4">Nama Produk</th>
-                                    <th class="px-6 py-4 text-center">Total Berat (kg)</th>
+                                    <th class="px-6 py-4 text-center">Jumlah</th>
                                     <th class="px-6 py-4 text-right">Total Penjualan (Rp)</th>
-                                    <th class="px-6 py-4 text-right">Rata-rata Harga / kg</th>
+                                    <th class="px-6 py-4 text-right">Rata-rata Harga / unit</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -259,13 +270,13 @@ $stmt_ms->close();
                                                 <?php echo htmlspecialchars($row['product_name']); ?>
                                             </td>
                                             <td class="px-6 py-4 text-center font-bold">
-                                                <?php echo number_format($row['total_qty'], 1, ',', '.'); ?>
+                                                <?php echo number_format($row['total_qty'], strtolower((string) ($row['unit'] ?? 'kg')) === 'pcs' ? 0 : 1, ',', '.'); ?> <?php echo htmlspecialchars((string) ($row['unit'] ?: 'kg')); ?>
                                             </td>
                                             <td class="px-6 py-4 text-right font-black text-primary">
                                                 Rp <?php echo number_format($row['total_sales'], 0, ',', '.'); ?>
                                             </td>
                                             <td class="px-6 py-4 text-right text-slate-400">
-                                                Rp <?php echo number_format($row['total_sales'] / $row['total_qty'], 0, ',', '.'); ?>
+                                                Rp <?php echo number_format((float) $row['total_qty'] > 0 ? $row['total_sales'] / $row['total_qty'] : 0, 0, ',', '.'); ?>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
@@ -275,7 +286,7 @@ $stmt_ms->close();
                                 <tfoot class="bg-slate-50 dark:bg-slate-800/50 font-bold text-slate-900 dark:text-white">
                                     <tr>
                                         <td class="px-6 py-4 uppercase">Total Keseluruhan</td>
-                                        <td class="px-6 py-4 text-center"><?php echo number_format($total_day_qty, 1, ',', '.'); ?> kg</td>
+                                        <td class="px-6 py-4 text-center"><?php echo htmlspecialchars($unit_summary_text, ENT_QUOTES, 'UTF-8'); ?></td>
                                         <td class="px-6 py-4 text-right">Rp <?php echo number_format($total_day_sales, 0, ',', '.'); ?></td>
                                         <td class="px-6 py-4"></td>
                                     </tr>
@@ -303,7 +314,7 @@ $stmt_ms->close();
                 data: {
                     labels: <?php echo json_encode(array_values($chart_labels)); ?>,
                     datasets: [{
-                        label: 'Total Penjualan (Rp)',
+                        label: 'Total dibayar pelanggan (Rp)',
                         data: <?php echo json_encode(array_values($chart_values)); ?>,
                         borderColor: '#0d59f2',
                         borderWidth: 3,
