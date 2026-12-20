@@ -163,8 +163,8 @@ $total_pages = ceil($total_expenses / $limit);
 
 // Total in Active Period (separated: Operational vs Inventory Purchase)
 $stmt_tot = $conn->prepare("SELECT COALESCE(SUM(amount), 0) as total,
-    COALESCE(SUM(CASE WHEN category='Pembelian Bahan Baku' THEN amount ELSE 0 END), 0) AS inv_total,
-    COALESCE(SUM(CASE WHEN category<>'Pembelian Bahan Baku' THEN amount ELSE 0 END), 0) AS ops_total
+    COALESCE(SUM(CASE WHEN LOWER(TRIM(category))='pembelian bahan baku' THEN amount ELSE 0 END), 0) AS inv_total,
+    COALESCE(SUM(CASE WHEN LOWER(TRIM(category))<>'pembelian bahan baku' THEN amount ELSE 0 END), 0) AS ops_total
     FROM operational_expenses WHERE expense_date >= ? AND expense_date < ?");
 $stmt_tot->bind_param("ss", $p_from_date, $p_to_date);
 $stmt_tot->execute();
@@ -491,7 +491,7 @@ $largest_cat_total = $largest_cat_row['total'] ?? 0;
                                                     $cat = $row['category'];
                                                     $bg = 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
                                                     $icon = 'category';
-                                                    if ($cat == 'Pembelian Bahan Baku') {
+                                                    if (financial_is_inventory_purchase((string) $cat)) {
                                                         $bg = 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400';
                                                         $icon = 'shopping_cart';
                                                     }

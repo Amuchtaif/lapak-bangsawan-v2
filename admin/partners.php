@@ -118,7 +118,17 @@ $sql_partners = "
         JOIN orders o ON oi.order_id = o.id
         JOIN products prod ON oi.product_id = prod.id
         WHERE prod.partner_id = p.id AND prod.product_type = 'consignment' AND " . financial_final_status_sql('o') . "
-    ) as total_debt_calculated
+    ) as total_debt_calculated,
+    (
+        SELECT COUNT(*) FROM order_items oi JOIN orders o ON oi.order_id = o.id JOIN products prod ON oi.product_id = prod.id
+        WHERE prod.partner_id = p.id AND prod.product_type = 'consignment' AND " . financial_final_status_sql('o') . "
+          AND (oi.buy_price IS NULL OR oi.buy_price=0) AND COALESCE(prod.buy_price,0)>0
+    ) as estimated_cost_items,
+    (
+        SELECT COUNT(*) FROM order_items oi JOIN orders o ON oi.order_id = o.id JOIN products prod ON oi.product_id = prod.id
+        WHERE prod.partner_id = p.id AND prod.product_type = 'consignment' AND " . financial_final_status_sql('o') . "
+          AND (oi.buy_price IS NULL OR oi.buy_price=0) AND COALESCE(prod.buy_price,0)<=0
+    ) as no_cost_items
     FROM partners p
     ORDER BY p.id DESC
 ";
@@ -269,6 +279,8 @@ $result = $conn->query($sql_partners);
                                                 </td>
                                                 <td class="px-6 py-4 text-right font-mono text-slate-900 dark:text-white">
                                                     Rp <?php echo number_format($row['total_debt_calculated'], 0, ',', '.'); ?>
+                                                    <?php if ((int) $row['estimated_cost_items'] > 0): ?><small class="block text-amber-700"><?= (int) $row['estimated_cost_items'] ?> item memakai perkiraan modal dari harga produk.</small><?php endif; ?>
+                                                    <?php if ((int) $row['no_cost_items'] > 0): ?><small class="block text-amber-700"><?= (int) $row['no_cost_items'] ?> item tidak punya modal sama sekali, dihitung Rp 0.</small><?php endif; ?>
                                                 </td>
                                                 <td class="px-6 py-4 text-center">
                                                     <?php if($row['status'] == 'active'): ?>

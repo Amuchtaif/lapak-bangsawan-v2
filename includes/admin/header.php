@@ -66,21 +66,23 @@ if (isset($_GET['error']) && is_string($_GET['error'])) {
 }
 $lb_toast_css = @filemtime(dirname(__DIR__, 2) . '/assets/admin/toast.css') ?: 1;
 $lb_toast_js = @filemtime(dirname(__DIR__, 2) . '/assets/admin/toast.js') ?: 1;
+$lb_glass_css = @filemtime(dirname(__DIR__, 2) . '/assets/css/liquid-glass.css') ?: 1;
 ?>
 <link rel="stylesheet" href="<?= BASE_URL ?>assets/admin/toast.css?v=<?= $lb_toast_css ?>">
+<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/liquid-glass.css?v=<?= $lb_glass_css ?>">
 <div id="lb-toast-polite" role="status" aria-live="polite" aria-atomic="true" class="lb-sr-only"></div>
 <div id="lb-toast-assertive" role="alert" aria-live="assertive" aria-atomic="true" class="lb-sr-only"></div>
 <script type="application/json" id="lb-toast-initial"><?= json_encode($lb_toasts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?></script>
 <script src="<?= BASE_URL ?>assets/admin/toast.js?v=<?= $lb_toast_js ?>"></script>
 <header
-    class="h-16 flex items-center justify-between px-3 sm:px-6 bg-surface-light/80 dark:bg-surface-dark/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 z-[100] sticky top-0 gap-2">
+    class="lb-glass h-16 flex items-center justify-between px-3 sm:px-6 z-[100] sticky top-0 gap-2">
     <div class="flex items-center gap-2 lg:hidden shrink-0">
         <button id="sidebar-toggle"
-            class="p-2 -ml-1 sm:-ml-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">
+            class="p-2 -ml-1 sm:-ml-2 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">
             <span class="material-icons-round">menu</span>
         </button>
     </div>
-    <div class="hidden lg:flex items-center text-sm breadcrumbs text-slate-500 min-w-0">
+    <div class="hidden lg:flex items-center text-sm breadcrumbs text-slate-700 dark:text-slate-300 min-w-0">
         <span class="material-icons-round text-lg mr-2">home</span>
         <span class="mx-2">/</span>
         <span class="font-medium text-slate-900 dark:text-white truncate">
@@ -98,14 +100,14 @@ $lb_toast_js = @filemtime(dirname(__DIR__, 2) . '/assets/admin/toast.js') ?: 1;
                 echo '<input type="hidden" name="' . htmlspecialchars((string) $gk, ENT_QUOTES, 'UTF-8') . '" value="' . htmlspecialchars((string) $gv, ENT_QUOTES, 'UTF-8') . '">';
             }
             ?>
-            <span class="material-icons-round text-slate-400 text-base hidden sm:inline-block">calendar_month</span>
+            <span class="material-icons-round text-slate-500 dark:text-slate-400 text-base hidden sm:inline-block">calendar_month</span>
             <select name="year" onchange="this.form.submit()" aria-label="Pilih Tahun"
                 class="bg-transparent border-0 py-1 pl-1 pr-6 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 focus:ring-0 cursor-pointer">
                 <?php foreach ($header_years as $hy): ?>
                     <option value="<?= (int) $hy ?>" <?= (int) $header_period['year'] === (int) $hy ? 'selected' : '' ?>><?= (int) $hy ?></option>
                 <?php endforeach; ?>
             </select>
-            <span class="text-slate-300 dark:text-slate-600 text-xs">/</span>
+            <span class="text-slate-600 dark:text-slate-400 text-xs" aria-hidden="true">/</span>
             <select name="month" onchange="this.form.submit()" aria-label="Pilih Bulan"
                 class="bg-transparent border-0 py-1 pl-1 pr-6 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 focus:ring-0 cursor-pointer max-w-[110px] sm:max-w-none">
                 <?php foreach ($header_months as $hm_val => $hm_label): ?>
@@ -125,7 +127,7 @@ $lb_toast_js = @filemtime(dirname(__DIR__, 2) . '/assets/admin/toast.js') ?: 1;
         <!-- Search Bar -->
         <div class="hidden md:flex relative group">
             <span
-                class="absolute left-3 top-1/2 -translate-y-1/2 material-icons-round text-slate-400 text-lg group-focus-within:text-primary transition-colors">search</span>
+                class="absolute left-3 top-1/2 -translate-y-1/2 material-icons-round text-slate-500 dark:text-slate-400 text-lg group-focus-within:text-primary transition-colors">search</span>
             <form action="products" method="GET">
                 <input
                     class="pl-10 pr-4 py-2 w-64 bg-slate-100 dark:bg-slate-800 border-none rounded-lg text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-primary/50 transition-all"
@@ -137,7 +139,7 @@ $lb_toast_js = @filemtime(dirname(__DIR__, 2) . '/assets/admin/toast.js') ?: 1;
         <!-- Notification Dropdown -->
         <div id="notification-container" class="relative">
             <button onclick="toggleNotifications()"
-                class="relative p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors focus:outline-none">
+                class="relative p-2 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors focus:outline-none">
                 <span class="material-icons-round">notifications</span>
                 <?php
                 $total_notif = (isset($empty_stock_count) ? $empty_stock_count : 0) + (isset($low_stock_count) ? $low_stock_count : 0) + (isset($unread_msg_count) ? $unread_msg_count : 0) + (!empty($price_notif_needed) ? 1 : 0);

@@ -26,19 +26,21 @@ $grand_total_debt = 0;
 $grand_total_profit = 0;
 $report_data = [];
 
-// Query product sales for consignment partners using historical snapshot buy_price.
+// Utang mitra memakai modal saat terjual, dengan perkiraan harga produk saat ini bila data lama kosong.
 $sql = "
     SELECT 
         p.id AS product_id,
         p.name AS product_name,
         p.unit, 
         p.stock AS current_stock,
-        p.buy_price AS partner_price,
         p.price AS current_selling_price,
         pt.name AS partner_name,
         SUM(oi.weight) AS total_qty_sold,
         SUM(oi.subtotal) AS total_revenue_real, -- Real revenue from transaction (price at that time)
-        SUM(" . financial_partner_cost_expression('oi') . ") AS total_debt
+        SUM(" . financial_partner_cost_expression('oi', 'p') . ") AS total_debt,
+        CASE WHEN SUM(oi.weight)>0 THEN SUM(" . financial_partner_cost_expression('oi', 'p') . ") / SUM(oi.weight) ELSE 0 END AS partner_price,
+        SUM(CASE WHEN (oi.buy_price IS NULL OR oi.buy_price=0) AND COALESCE(p.buy_price,0)>0 THEN 1 ELSE 0 END) AS estimated_cost_items,
+        SUM(CASE WHEN (oi.buy_price IS NULL OR oi.buy_price=0) AND COALESCE(p.buy_price,0)<=0 THEN 1 ELSE 0 END) AS no_cost_items
     FROM products p
     JOIN partners pt ON p.partner_id = pt.id
     JOIN order_items oi ON p.id = oi.product_id
@@ -47,7 +49,7 @@ $sql = "
       AND " . financial_final_status_sql('o') . "
       AND o.created_at >= ?
       AND o.created_at < ?
-    GROUP BY p.id, p.name, p.unit, p.stock, p.buy_price, p.price, pt.name
+    GROUP BY p.id, p.name, p.unit, p.stock, p.price, pt.name
     ORDER BY pt.name ASC, p.name ASC
 ";
 
@@ -176,7 +178,7 @@ if ($stmt) {
                                         <th class="px-6 py-4">Produk</th>
                                         <th class="px-6 py-4 text-center">Sisa Stok</th>
                                         <th class="px-6 py-4 text-center">Terjual</th>
-                                        <th class="px-6 py-4 text-right">Harga Modal (Mitra)</th>
+                                        <th class="px-6 py-4 text-right">Harga Rata-rata Saat Terjual</th>
                                         <th class="px-6 py-4 text-right">Total Hutang (Mitra)</th>
                                         <th class="px-6 py-4 text-right">Laba Internal</th>
                                     </tr>
@@ -194,6 +196,8 @@ if ($stmt) {
                                                 <td class="px-6 py-4">
                                                     <div class="flex flex-col">
                                                         <span class="font-medium"><?= htmlspecialchars($row['product_name']) ?></span>
+                                                        <?php if ((int) $row['estimated_cost_items'] > 0): ?><small class="block text-amber-700"><?= (int) $row['estimated_cost_items'] ?> item memakai perkiraan modal dari harga produk.</small><?php endif; ?>
+                                                        <?php if ((int) $row['no_cost_items'] > 0): ?><small class="block text-amber-700"><?= (int) $row['no_cost_items'] ?> item tidak punya modal sama sekali, dihitung Rp 0.</small><?php endif; ?>
                                                     </div>
                                                 </td>
                                                 <td class="px-6 py-4 text-center">
@@ -207,7 +211,7 @@ if ($stmt) {
                                                     <?= $row['total_qty_sold'] ?>
                                                 </td>
                                                 <td class="px-6 py-4 text-right">
-                                                    Rp <?= number_format($row['partner_price'], 0, ',', '.') ?>
+                                                    Rp <?= number_format($row['partner_price'], 2, ',', '.') ?>
                                                 </td>
                                                 <td class="px-6 py-4 text-right font-medium text-red-600 dark:text-red-400 bg-red-50/50 dark:bg-red-900/10">
                                                     Rp <?= number_format($row['total_debt'], 0, ',', '.') ?>

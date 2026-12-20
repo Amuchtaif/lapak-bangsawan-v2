@@ -191,13 +191,15 @@ $exportUrl = BASE_URL . 'admin/reports/annual_export?year=' . $year;
                 $shipProfit = $shipIn - $shipCost;
                 $invPurchase = (float) ($totals['inventory_purchase'] ?? 0);
                 $missCourier = (int) ($totals['missing_courier_orders'] ?? 0);
-                $missCost = (int) ($totals['missing_cost_items'] ?? 0);
+                $estimatedCost = (int) ($totals['estimated_cost_items'] ?? 0);
+                $noCost = (int) ($totals['no_cost_items'] ?? 0);
                 ?>
                 <p class="text-xs text-slate-500 -mt-3">Diskon <?= $e($rp($totals['discount'] ?? 0)) ?> · Ongkir diterima <?= $e($rp($shipIn)) ?> · Biaya kurir <?= $e($rp($shipCost)) ?> · Laba ongkir <?= $e($rp($shipProfit)) ?> · Total dibayar pelanggan <?= $e($rp($totals['total_paid'] ?? 0)) ?><?= $invPurchase > 0 ? ' · Info pembelian stok (tidak mengurangi laba): ' . $e($rp($invPurchase)) : '' ?></p>
-                <?php if ($missCourier > 0 || $missCost > 0): ?>
+                <?php if ($missCourier > 0 || $estimatedCost > 0 || $noCost > 0): ?>
                     <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 space-y-1">
                         <?php if ($missCourier > 0): ?><div><?= $missCourier ?> pesanan belum diisi biaya kurirnya (dihitung Rp 0 pada biaya kurir).</div><?php endif; ?>
-                        <?php if ($missCost > 0): ?><div><?= $missCost ?> item pesanan tidak memiliki snapshot modal/HPP (dihitung Rp 0).</div><?php endif; ?>
+                        <?php if ($estimatedCost > 0): ?><div><?= $estimatedCost ?> item memakai perkiraan modal dari harga produk.</div><?php endif; ?>
+                        <?php if ($noCost > 0): ?><div><?= $noCost ?> item tidak punya modal sama sekali, dihitung Rp 0.</div><?php endif; ?>
                     </div>
                 <?php endif; ?>
 

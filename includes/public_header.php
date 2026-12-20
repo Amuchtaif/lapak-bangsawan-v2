@@ -1,10 +1,12 @@
 <?php
 // includes/public_header.php
 $current_page = basename($_SERVER['PHP_SELF'], ".php");
+$lb_glass_css = @filemtime(ROOT_PATH . 'assets/css/liquid-glass.css') ?: 1;
 ?>
 <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/scrollbars.css?v=2">
+<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/liquid-glass.css?v=<?= $lb_glass_css ?>">
 <header
-    class="sticky top-0 z-[90] bg-white/95 dark:bg-[#111318]/95 backdrop-blur-xl border-b border-slate-200/50 dark:border-white/5">
+    class="lb-glass sticky top-0 z-[90]">
     <div class="max-w-[1400px] mx-auto px-4 md:px-10">
         <div class="flex items-center justify-between h-20">
             <!-- Logo -->
@@ -16,7 +18,7 @@ $current_page = basename($_SERVER['PHP_SELF'], ".php");
                 <div class="flex flex-col">
                     <span
                         class="text-base font-black tracking-tight text-slate-900 dark:text-white leading-none">LAPAK</span>
-                    <span class="text-[10px] font-bold text-primary tracking-[0.2em] leading-none mt-1">BANGSAWAN</span>
+                    <span class="text-[10px] font-bold text-blue-800 dark:text-blue-300 tracking-[0.2em] leading-none mt-1">BANGSAWAN</span>
                 </div>
             </a>
 
@@ -36,13 +38,13 @@ $current_page = basename($_SERVER['PHP_SELF'], ".php");
                     <a href="<?= BASE_URL . $item['url'] ?>"
                         class="group flex items-center gap-3 px-4 py-2 rounded-xl transition-all <?= $is_active ? 'bg-primary/5' : 'hover:bg-slate-50 dark:hover:bg-white/5' ?>">
                         <div
-                            class="size-9 rounded-lg flex items-center justify-center transition-all <?= $is_active ? 'bg-primary text-white shadow-lg shadow-primary/30' : 'bg-slate-100 dark:bg-white/5 text-slate-400 group-hover:text-primary' ?>">
+                            class="size-9 rounded-lg flex items-center justify-center transition-all <?= $is_active ? 'bg-primary text-white shadow-lg shadow-primary/30' : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 group-hover:text-primary dark:group-hover:text-blue-300' ?>">
                             <span class="material-symbols-outlined !text-[20px]"><?= $item['icon'] ?></span>
                         </div>
                         <div class="flex flex-col">
                             <span
-                                class="text-sm font-bold transition-colors <?= $is_active ? 'text-primary' : 'text-slate-700 dark:text-slate-300 group-hover:text-primary' ?>"><?= $item['label'] ?></span>
-                            <span class="text-[9px] font-medium text-slate-400 tracking-tighter"><?= $item['desc'] ?></span>
+                                class="text-sm font-bold transition-colors <?= $is_active ? 'text-blue-800 dark:text-blue-300' : 'text-slate-700 dark:text-slate-300 group-hover:text-blue-800 dark:group-hover:text-blue-300' ?>"><?= $item['label'] ?></span>
+                            <span class="text-[10px] font-medium text-slate-700 dark:text-slate-300 tracking-tighter"><?= $item['desc'] ?></span>
                         </div>
                     </a>
                 <?php endforeach; ?>
@@ -51,14 +53,14 @@ $current_page = basename($_SERVER['PHP_SELF'], ".php");
             <!-- Right Actions -->
             <div class="flex items-center gap-3">
                 <a href="<?= BASE_URL ?>cart"
-                    class="relative group p-2 text-slate-600 dark:text-slate-400 hover:text-primary transition-colors">
+                    class="relative group p-2 text-slate-700 dark:text-slate-300 hover:text-blue-800 dark:hover:text-blue-300 transition-colors">
                     <span class="material-symbols-outlined !text-[28px]">shopping_cart</span>
                     <span id="cart-badge-header"
                         class="absolute top-1.5 right-1.5 size-2 bg-red-500 rounded-full border-2 border-white dark:border-[#111318] hidden"></span>
                 </a>
 
                 <button id="mobile-menu-btn"
-                    class="lg:hidden p-2 text-slate-600 dark:text-slate-400 hover:text-primary transition-colors">
+                    class="lg:hidden p-2 text-slate-700 dark:text-slate-300 hover:text-blue-800 dark:hover:text-blue-300 transition-colors">
                     <span class="material-symbols-outlined !text-[32px]">menu</span>
                 </button>
             </div>

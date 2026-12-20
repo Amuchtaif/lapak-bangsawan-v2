@@ -30,7 +30,7 @@ function closing_rupiah(?float $v): string
 /**
  * CB-08: angka hidup (Pendapatan = total dibayar pesanan selesai, Laba Bersih) untuk semua tahun sekaligus,
  * dengan rumus yang sama dengan annual_summary()/profit_loss.php, tanpa membangun sheet per pesanan.
- * @return array<int, array{total_paid: float, net_profit: float}>
+ * @return array<int, array{total_paid: float, net_profit: float, estimated_cost_items: float, no_cost_items: float}>
  */
 function closing_live_totals(mysqli $conn): array
 {
@@ -45,6 +45,8 @@ function closing_live_totals(mysqli $conn): array
         $out[$year] = [
             'total_paid' => round($s['total_paid'], 2),
             'net_profit' => financial_net_profit($s['product_revenue'], $s['discount'], $s['hpp'], $s['shipping_income'], $s['courier_cost'], $s['operational_expenses']),
+            'estimated_cost_items' => $s['estimated_cost_items'],
+            'no_cost_items' => $s['no_cost_items'],
         ];
     }
     return $out;
@@ -68,7 +70,7 @@ function closing_render_rows(mysqli $conn): void
             if ($live === null) {
                 $live = closing_live_totals($conn);
             }
-            $summary = $live[$year] ?? ['total_paid' => 0, 'net_profit' => 0];
+            $summary = $live[$year] ?? ['total_paid' => 0, 'net_profit' => 0, 'estimated_cost_items' => 0, 'no_cost_items' => 0];
         }
         $figure_note = $is_snapshot
             ? '<span class="block text-[11px] font-normal text-amber-600 dark:text-amber-400">final</span>'
@@ -76,6 +78,8 @@ function closing_render_rows(mysqli $conn): void
         $revenue = closing_pick_number($summary, ['total_paid']);
         $net = closing_pick_number($summary, ['net_profit']);
         $unfinished = (int) ($r['unfinished_orders'] ?? 0);
+        $estimatedCost = (int) (closing_pick_number($summary, ['estimated_cost_items']) ?? 0);
+        $noCost = (int) (closing_pick_number($summary, ['no_cost_items']) ?? 0);
 
         if ($status === 'closed') {
             $badge = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"><span class="material-icons-round text-sm">lock</span>Ditutup</span>';
@@ -100,7 +104,14 @@ function closing_render_rows(mysqli $conn): void
             . ($meta !== '' ? '<span class="text-[11px] text-slate-400 max-w-[220px] truncate" title="' . htmlspecialchars($meta, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($meta, ENT_QUOTES, 'UTF-8') . '</span>' : '')
             . '</div></td>';
         echo '<td data-label="Pendapatan" class="px-4 py-3 text-right whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200"><span>' . closing_rupiah($revenue) . $figure_note . '</span></td>';
-        echo '<td data-label="Laba Bersih" class="px-4 py-3 text-right whitespace-nowrap font-semibold ' . (($net ?? 0) < 0 ? 'text-red-600' : 'text-slate-700 dark:text-slate-200') . '"><span>' . closing_rupiah($net) . $figure_note . '</span></td>';
+        echo '<td data-label="Laba Bersih" class="px-4 py-3 text-right whitespace-nowrap font-semibold ' . (($net ?? 0) < 0 ? 'text-red-600' : 'text-slate-700 dark:text-slate-200') . '"><span>' . closing_rupiah($net) . $figure_note . '</span>';
+        if ($estimatedCost || $noCost) {
+            echo '<span class="block text-[10px] font-normal text-amber-700">';
+            if ($estimatedCost) echo $estimatedCost . ' item memakai perkiraan modal dari harga produk. ';
+            if ($noCost) echo $noCost . ' item tidak punya modal sama sekali, dihitung Rp 0.';
+            echo '</span>';
+        }
+        echo '</td>';
         echo '<td data-label="Pesanan belum selesai" class="px-4 py-3 text-center whitespace-nowrap">';
         if ($unfinished > 0) {
             echo '<a href="orders?year=' . $year . '&month=0&status=unfinished" class="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-semibold hover:underline">' . $unfinished . ' <span class="material-icons-round text-sm">open_in_new</span></a>';

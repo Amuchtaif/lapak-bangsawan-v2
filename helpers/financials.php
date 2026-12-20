@@ -11,20 +11,23 @@ if (!function_exists('financial_final_status_sql')) {
 }
 
 if (!function_exists('financial_hpp_expression')) {
-    /** Historical cost snapshot only; missing snapshots contribute zero. */
-    function financial_hpp_expression(string $itemAlias = 'oi'): string
+    /** Use the sale-time cost, then the current product cost when no sale-time value was saved. */
+    function financial_hpp_expression(string $itemAlias = 'oi', string $productAlias = 'p'): string
     {
         if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $itemAlias)) {
             throw new InvalidArgumentException('Invalid SQL alias');
         }
-        return "({$itemAlias}.weight * COALESCE({$itemAlias}.buy_price, 0))";
+        if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $productAlias)) {
+            throw new InvalidArgumentException('Invalid SQL alias');
+        }
+        return "({$itemAlias}.weight * COALESCE(NULLIF({$itemAlias}.buy_price, 0), NULLIF({$productAlias}.buy_price, 0), 0))";
     }
 }
 
 if (!function_exists('financial_partner_cost_expression')) {
-    function financial_partner_cost_expression(string $itemAlias = 'oi'): string
+    function financial_partner_cost_expression(string $itemAlias = 'oi', string $productAlias = 'prod'): string
     {
-        return financial_hpp_expression($itemAlias);
+        return financial_hpp_expression($itemAlias, $productAlias);
     }
 }
 
@@ -102,10 +105,12 @@ if (!function_exists('financial_period_totals')) {
             ? "COALESCE(SUM(COALESCE(o.courier_cost,0)),0) AS courier_cost, COALESCE(SUM(" . financial_missing_courier_expr('o', 'it') . "),0) AS missing_courier_orders"
             : "0 AS courier_cost, 0 AS missing_courier_orders";
 
+        $hppExpr = financial_hpp_expression('oi', 'p');
         $stmt = $conn->prepare("SELECT COALESCE(SUM(oi.subtotal),0) AS product_revenue,
-            COALESCE(SUM(oi.weight * COALESCE(oi.buy_price,0)),0) AS hpp,
-            COALESCE(SUM(CASE WHEN oi.buy_price IS NULL OR oi.buy_price = 0 THEN 1 ELSE 0 END),0) AS missing_cost_items
-            FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE {$status} AND o.created_at>=? AND o.created_at<?");
+            COALESCE(SUM({$hppExpr}),0) AS hpp,
+            COALESCE(SUM(CASE WHEN (oi.buy_price IS NULL OR oi.buy_price = 0) AND COALESCE(p.buy_price,0) > 0 THEN 1 ELSE 0 END),0) AS estimated_cost_items,
+            COALESCE(SUM(CASE WHEN (oi.buy_price IS NULL OR oi.buy_price = 0) AND COALESCE(p.buy_price,0) <= 0 THEN 1 ELSE 0 END),0) AS no_cost_items
+            FROM order_items oi LEFT JOIN products p ON p.id=oi.product_id JOIN orders o ON o.id=oi.order_id WHERE {$status} AND o.created_at>=? AND o.created_at<?");
         $stmt->bind_param('ss', $from, $to);
         $stmt->execute();
         $items = $stmt->get_result()->fetch_assoc() ?: [];
@@ -122,8 +127,8 @@ if (!function_exists('financial_period_totals')) {
         $orders = $stmt->get_result()->fetch_assoc() ?: [];
         $stmt->close();
 
-        $stmt = $conn->prepare("SELECT COALESCE(SUM(CASE WHEN category='Pembelian Bahan Baku' THEN amount ELSE 0 END),0) AS inventory_purchase,
-            COALESCE(SUM(CASE WHEN category<>'Pembelian Bahan Baku' THEN amount ELSE 0 END),0) AS operational_expenses
+        $stmt = $conn->prepare("SELECT COALESCE(SUM(CASE WHEN LOWER(TRIM(category))='pembelian bahan baku' THEN amount ELSE 0 END),0) AS inventory_purchase,
+            COALESCE(SUM(CASE WHEN LOWER(TRIM(category))<>'pembelian bahan baku' THEN amount ELSE 0 END),0) AS operational_expenses
             FROM operational_expenses WHERE expense_date>=? AND expense_date<?");
         $stmt->bind_param('ss', $expenseFrom, $expenseTo);
         $stmt->execute();

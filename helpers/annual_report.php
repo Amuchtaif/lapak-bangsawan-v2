@@ -42,7 +42,7 @@ if (!function_exists('annual_summary')) {
         $toDate = $yRange['to_date'];
         $itemTotalsJoin = "LEFT JOIN (SELECT order_id, SUM(subtotal) AS product_total FROM order_items GROUP BY order_id) item_totals ON o.id = item_totals.order_id";
         $finalStatus = financial_final_status_sql('o');
-        $hppExpr = financial_hpp_expression('oi');
+        $hppExpr = financial_hpp_expression('oi', 'p');
         $hasCourier = financial_has_courier_cost_column($conn);
         $shipExpr = financial_shipping_income_expr('o', 'item_totals');
         $discExpr = financial_discount_expr('o', 'item_totals');
@@ -76,16 +76,18 @@ if (!function_exists('annual_summary')) {
 
         $hppAgg = annual_fetch_all($conn,
             "SELECT MONTH(o.created_at) AS m, COALESCE(SUM($hppExpr), 0) AS total,
-                    COALESCE(SUM(CASE WHEN oi.buy_price IS NULL OR oi.buy_price=0 THEN 1 ELSE 0 END),0) AS missing_cost_items
+                    COALESCE(SUM(CASE WHEN (oi.buy_price IS NULL OR oi.buy_price=0) AND COALESCE(p.buy_price,0)>0 THEN 1 ELSE 0 END),0) AS estimated_cost_items,
+                    COALESCE(SUM(CASE WHEN (oi.buy_price IS NULL OR oi.buy_price=0) AND COALESCE(p.buy_price,0)<=0 THEN 1 ELSE 0 END),0) AS no_cost_items
                FROM order_items oi LEFT JOIN products p ON oi.product_id = p.id JOIN orders o ON oi.order_id = o.id
               WHERE $finalStatus AND o.created_at >= ? AND o.created_at < ?
               GROUP BY m", 'ss', [$from, $to]);
         $hpp = annual_by_month($hppAgg, 'total');
-        $missingCostItems = (int) array_sum(array_column($hppAgg, 'missing_cost_items'));
+        $estimatedCostItems = (int) array_sum(array_column($hppAgg, 'estimated_cost_items'));
+        $noCostItems = (int) array_sum(array_column($hppAgg, 'no_cost_items'));
 
         $expenseAgg = annual_fetch_all($conn,
-            "SELECT MONTH(expense_date) AS m, COALESCE(SUM(CASE WHEN category='Pembelian Bahan Baku' THEN amount ELSE 0 END),0) AS inventory_purchase,
-                    COALESCE(SUM(CASE WHEN category<>'Pembelian Bahan Baku' THEN amount ELSE 0 END),0) AS total
+            "SELECT MONTH(expense_date) AS m, COALESCE(SUM(CASE WHEN LOWER(TRIM(category))='pembelian bahan baku' THEN amount ELSE 0 END),0) AS inventory_purchase,
+                    COALESCE(SUM(CASE WHEN LOWER(TRIM(category))<>'pembelian bahan baku' THEN amount ELSE 0 END),0) AS total
                FROM operational_expenses WHERE expense_date >= ? AND expense_date < ? GROUP BY m", 'ss', [$fromDate, $toDate]);
         $expenses = annual_by_month($expenseAgg, 'total');
         $inventoryPurchases = annual_by_month($expenseAgg, 'inventory_purchase');
@@ -177,13 +179,15 @@ if (!function_exists('annual_summary')) {
 
         // ---- Sheet 5: Konsinyasi per bulan (logika consignment_report.php) ----
         $consRows = [];
-        $cTot = [0.0, 0.0, 0.0];
+        $cTot = [0.0, 0.0, 0.0, 0, 0];
         for ($m = 1; $m <= 12; $m++) {
             $r = period_range(['year' => $year, 'month' => $m]);
             $rows = annual_fetch_all($conn,
                 "SELECT p.name AS product_name, p.unit, pt.name AS partner_name,
-                        SUM(oi.weight) AS total_qty_sold, SUM(oi.subtotal) AS total_revenue_real, SUM(" . financial_partner_cost_expression('oi') . ") AS total_debt,
-                        CASE WHEN SUM(oi.weight) > 0 THEN SUM(" . financial_partner_cost_expression('oi') . ") / SUM(oi.weight) ELSE 0 END AS partner_price
+                        SUM(oi.weight) AS total_qty_sold, SUM(oi.subtotal) AS total_revenue_real, SUM(" . financial_partner_cost_expression('oi', 'p') . ") AS total_debt,
+                        SUM(CASE WHEN (oi.buy_price IS NULL OR oi.buy_price=0) AND COALESCE(p.buy_price,0)>0 THEN 1 ELSE 0 END) AS estimated_cost_items,
+                        SUM(CASE WHEN (oi.buy_price IS NULL OR oi.buy_price=0) AND COALESCE(p.buy_price,0)<=0 THEN 1 ELSE 0 END) AS no_cost_items,
+                        CASE WHEN SUM(oi.weight) > 0 THEN SUM(" . financial_partner_cost_expression('oi', 'p') . ") / SUM(oi.weight) ELSE 0 END AS partner_price
                    FROM products p
                    JOIN partners pt ON p.partner_id = pt.id
                    JOIN order_items oi ON p.id = oi.product_id
@@ -197,13 +201,16 @@ if (!function_exists('annual_summary')) {
                 $debt = (float) $c['total_debt'];
                 $profit = $rev - $debt;
                 $consRows[] = [$monthNames[$m], (string) $c['partner_name'], (string) $c['product_name'], (string) ($c['unit'] ?: 'kg'),
-                    (float) $c['total_qty_sold'], (float) $c['partner_price'], $rev, $debt, $profit];
+                    (float) $c['total_qty_sold'], (float) $c['partner_price'], $rev, $debt, $profit,
+                    (int) $c['estimated_cost_items'], (int) $c['no_cost_items']];
                 $cTot[0] += $rev;
                 $cTot[1] += $debt;
                 $cTot[2] += $profit;
+                $cTot[3] += (int) $c['estimated_cost_items'];
+                $cTot[4] += (int) $c['no_cost_items'];
             }
         }
-        $consRows[] = ['TOTAL', '', '', '', '', '', $cTot[0], $cTot[1], $cTot[2]];
+        $consRows[] = ['TOTAL', '', '', '', '', '', $cTot[0], $cTot[1], $cTot[2], $cTot[3], $cTot[4]];
 
         return [
             'year' => $year,
@@ -220,7 +227,8 @@ if (!function_exists('annual_summary')) {
                 'operational_expenses' => round($tot[8], 2),
                 'inventory_purchase' => round(array_sum($inventoryPurchases), 2),
                 'missing_courier_orders' => (int) $missingCourierOrders,
-                'missing_cost_items' => $missingCostItems,
+                'estimated_cost_items' => $estimatedCostItems,
+                'no_cost_items' => $noCostItems,
                 'net_profit' => round($tot[9], 2),
             ],
             'sheets' => [
@@ -241,9 +249,16 @@ if (!function_exists('annual_summary')) {
                     'rows' => $expRows,
                     'opts' => ['formats' => [0 => 'text', 3 => 'int'], 'total_row' => true, 'max_width' => 60]],
                 ['name' => 'Konsinyasi',
-                    'headers' => ['Bulan', 'Mitra', 'Produk', 'Satuan', 'Qty Terjual', 'Harga Mitra (Snapshot)', 'Pendapatan', 'Utang ke Mitra', 'Laba Internal'],
+                    'headers' => ['Bulan', 'Mitra', 'Produk', 'Satuan', 'Qty Terjual', 'Harga Mitra Saat Terjual', 'Pendapatan', 'Utang ke Mitra', 'Laba Internal', 'Item Pakai Perkiraan', 'Item Tanpa Modal'],
                     'rows' => $consRows,
                     'opts' => ['formats' => [4 => 'dec', 5 => 'int', 6 => 'int', 7 => 'int', 8 => 'int'], 'total_row' => true]],
+                ['name' => 'Catatan Modal',
+                    'headers' => ['Keterangan', 'Jumlah Item'],
+                    'rows' => [
+                        ['Item memakai perkiraan modal dari harga produk', $estimatedCostItems],
+                        ['Item tidak punya modal sama sekali, dihitung Rp 0', $noCostItems],
+                    ],
+                    'opts' => ['formats' => [1 => 'int']]],
             ],
         ];
     }

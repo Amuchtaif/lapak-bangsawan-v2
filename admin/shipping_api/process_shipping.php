@@ -242,7 +242,7 @@ if ($response['success']) {
         // Save courier_cost in a separate statement so missing column or DB failure never breaks tracking
         if ($courier_cost !== null && function_exists('financial_has_courier_cost_column') && financial_has_courier_cost_column($conn)) {
             try {
-                $costStmt = $conn->prepare("UPDATE orders SET courier_cost = COALESCE(?, courier_cost) WHERE id = ?");
+                $costStmt = $conn->prepare("UPDATE orders SET courier_cost = IF(courier_cost IS NULL, ?, courier_cost) WHERE id = ?");
                 $courier_cost_db = (string) $courier_cost;
                 $costStmt->bind_param("si", $courier_cost_db, $order_id);
                 $costStmt->execute();

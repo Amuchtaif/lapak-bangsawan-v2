@@ -371,6 +371,15 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                         $eid = intval($_GET['id']);
                         $edit_row = mysqli_fetch_assoc($conn->query("SELECT * FROM products WHERE id=$eid"));
                     }
+                    $form_value = static function (string $key, $fallback = '') use ($form_data): string {
+                        $value = $form_data[$key] ?? $fallback;
+                        return is_scalar($value) ? (string) $value : (string) $fallback;
+                    };
+                    $form_category_id = $form_value('category_id', $edit_row['category_id'] ?? '');
+                    $form_product_type = $form_value('product_type', $edit_row['product_type'] ?? 'internal');
+                    $form_partner_id = $form_value('partner_id', $edit_row['partner_id'] ?? '');
+                    $form_unit = $form_value('unit', $edit_row['unit'] ?? 'kg');
+                    $form_status = $form_value('status', $edit_row['status'] ?? 'active');
                     ?>
                     <!-- Form View -->
                     <div
@@ -409,7 +418,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                             <option value="">Pilih Kategori</option>
                                             <?php foreach ($categories as $cat): ?>
                                                 <option value="<?php echo $cat['id']; ?>"
-                                                    data-name="<?php echo htmlspecialchars($cat['name']); ?>" <?php echo (isset($edit_row) && $edit_row['category_id'] == $cat['id']) ? 'selected' : ''; ?>>
+                                                    data-name="<?php echo htmlspecialchars($cat['name'], ENT_QUOTES, 'UTF-8'); ?>" <?php echo (string) $form_category_id === (string) $cat['id'] ? 'selected' : ''; ?>>
                                                     <?php echo htmlspecialchars($cat['name']); ?>
                                                 </option>
                                             <?php endforeach; ?>
@@ -419,15 +428,13 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                             <span class="selected-label truncate">
                                                 <?php
                                                 $current_cat_name = 'Pilih Kategori';
-                                                if (isset($edit_row)) {
-                                                    foreach ($categories as $cat) {
-                                                        if ($cat['id'] == $edit_row['category_id']) {
-                                                            $current_cat_name = $cat['name'];
-                                                            break;
-                                                        }
+                                                foreach ($categories as $cat) {
+                                                    if ((string) $cat['id'] === (string) $form_category_id) {
+                                                        $current_cat_name = $cat['name'];
+                                                        break;
                                                     }
                                                 }
-                                                echo htmlspecialchars($current_cat_name);
+                                                echo htmlspecialchars($current_cat_name, ENT_QUOTES, 'UTF-8');
                                                 ?>
                                             </span>
                                             <span
@@ -439,7 +446,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                 <div class="custom-option px-4 py-2.5 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm"
                                                     data-value="">Pilih Kategori</div>
                                                 <?php foreach ($categories as $cat): ?>
-                                                    <div class="custom-option px-4 py-2.5 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo (isset($edit_row) && $edit_row['category_id'] == $cat['id']) ? 'bg-primary/10 text-primary font-bold' : ''; ?>"
+                                                    <div class="custom-option px-4 py-2.5 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo (string) $form_category_id === (string) $cat['id'] ? 'bg-primary/10 text-primary font-bold' : ''; ?>"
                                                         data-value="<?php echo $cat['id']; ?>">
                                                         <?php echo htmlspecialchars($cat['name']); ?>
                                                     </div>
@@ -452,17 +459,17 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                 <div class="col-span-1 md:col-span-2 lg:col-span-1">
                                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Tipe Produk</label>
                                     <select name="product_type" id="product-type-select" onchange="togglePartnerSelect()" class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary mb-4 p-2.5">
-                                        <option value="internal" <?php echo (isset($edit_row) && ($edit_row['product_type'] ?? 'internal') == 'internal') ? 'selected' : ''; ?>>Internal (Milik Sendiri)</option>
-                                        <option value="consignment" <?php echo (isset($edit_row) && ($edit_row['product_type'] ?? '') == 'consignment') ? 'selected' : ''; ?>>Mitra Laba (Konsinyasi)</option>
+                                        <option value="internal" <?= $form_product_type === 'internal' ? 'selected' : '' ?>>Internal (Milik Sendiri)</option>
+                                        <option value="consignment" <?= $form_product_type === 'consignment' ? 'selected' : '' ?>>Mitra Laba (Konsinyasi)</option>
                                     </select>
 
-                                    <div id="partner-select-container" class="<?php echo (isset($edit_row) && ($edit_row['product_type'] ?? '') == 'consignment') ? '' : 'hidden'; ?>">
+                                    <div id="partner-select-container" class="<?= $form_product_type === 'consignment' ? '' : 'hidden' ?>">
                                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Pilih Mitra</label>
                                         <select name="partner_id" class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary mb-4 p-2.5">
                                             <option value="">-- Pilih Mitra --</option>
                                             <?php foreach ($partners as $p): ?>
-                                                <option value="<?php echo $p['id']; ?>" <?php echo (isset($edit_row) && ($edit_row['partner_id'] ?? 0) == $p['id']) ? 'selected' : ''; ?>>
-                                                    <?php echo htmlspecialchars($p['name']); ?>
+                                                <option value="<?php echo (int) $p['id']; ?>" <?php echo (string) $form_partner_id === (string) $p['id'] ? 'selected' : ''; ?>>
+                                                    <?php echo htmlspecialchars($p['name'], ENT_QUOTES, 'UTF-8'); ?>
                                                 </option>
                                             <?php endforeach; ?>
                                         </select>
@@ -477,7 +484,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                 <span
                                                     class="absolute left-4 text-sm font-bold text-slate-400 group-focus-within:text-primary transition-colors">Rp</span>
                                                 <input type="text" name="buy_price" id="buy-price-input"
-                                                    value="<?php echo isset($edit_row['buy_price']) ? number_format($edit_row['buy_price'], 0, ',', '.') : ''; ?>"
+                                                    value="<?= htmlspecialchars($form_value('buy_price', isset($edit_row['buy_price']) ? number_format((float) $edit_row['buy_price'], 0, ',', '.') : ''), ENT_QUOTES, 'UTF-8') ?>"
                                                     required
                                                     class="currency-input w-full pl-11 rounded-xl border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-4 focus:ring-primary/10 focus:border-primary font-bold transition-all">
                                             </div>
@@ -489,7 +496,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                 <span
                                                     class="absolute left-4 text-sm font-bold text-slate-400 group-focus-within:text-primary transition-colors">Rp</span>
                                                 <input type="text" name="price" id="price-input"
-                                                    value="<?php echo isset($edit_row['price']) ? number_format($edit_row['price'], 0, ',', '.') : ''; ?>"
+                                                    value="<?= htmlspecialchars($form_value('price', isset($edit_row['price']) ? number_format((float) $edit_row['price'], 0, ',', '.') : ''), ENT_QUOTES, 'UTF-8') ?>"
                                                     required
                                                     class="currency-input w-full pl-11 rounded-xl border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-4 focus:ring-primary/10 focus:border-primary font-bold transition-all">
                                             </div>
@@ -505,7 +512,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                     <label
                                         class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Stok</label>
                                     <input type="number" step="0.5" name="stock" id="stock-input" required
-                                        value="<?php echo $edit_row['stock'] ?? ''; ?>"
+                                        value="<?= htmlspecialchars($form_value('stock', $edit_row['stock'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                                         class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary">
                                     <p id="stock-hint" class="text-xs text-slate-500 mt-1 hidden">For Frozen Food, stock
                                         must be an integer.</p>
@@ -515,14 +522,14 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                         class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Unit</label>
                                     <div class="custom-select-wrapper relative">
                                         <select name="unit" required class="hidden">
-                                            <option value="kg" <?php echo (isset($edit_row) && $edit_row['unit'] == 'kg') || !isset($edit_row) ? 'selected' : ''; ?>>kg</option>
-                                            <option value="pcs" <?php echo (isset($edit_row) && $edit_row['unit'] == 'pcs') ? 'selected' : ''; ?>>pcs</option>
-                                            <option value="box" <?php echo (isset($edit_row) && $edit_row['unit'] == 'box') ? 'selected' : ''; ?>>box</option>
+                                            <option value="kg" <?= $form_unit === 'kg' ? 'selected' : '' ?>>kg</option>
+                                            <option value="pcs" <?= $form_unit === 'pcs' ? 'selected' : '' ?>>pcs</option>
+                                            <option value="box" <?= $form_unit === 'box' ? 'selected' : '' ?>>box</option>
                                         </select>
                                         <button type="button"
                                             class="custom-select-trigger w-full flex items-center justify-between rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white px-4 py-2.5 text-sm focus:ring-primary focus:border-primary transition-all text-left">
                                             <span class="selected-label truncate">
-                                                <?php echo $edit_row['unit'] ?? 'kg'; ?>
+                                                <?= htmlspecialchars($form_unit, ENT_QUOTES, 'UTF-8') ?>
                                             </span>
                                             <span
                                                 class="material-icons-round text-slate-400 selected-icon transition-transform">expand_more</span>
@@ -530,11 +537,11 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                         <div
                                             class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl opacity-0 translate-y-2 transition-all duration-200 overflow-hidden">
                                             <div class="max-h-60 overflow-y-auto p-2 dropdown-options-scroll">
-                                                <div class="custom-option px-4 py-2.5 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo (!isset($edit_row) || $edit_row['unit'] == 'kg') ? 'bg-primary/10 text-primary font-bold' : ''; ?>"
+                                                <div class="custom-option px-4 py-2.5 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $form_unit === 'kg' ? 'bg-primary/10 text-primary font-bold' : '' ?>"
                                                     data-value="kg">kg</div>
-                                                <div class="custom-option px-4 py-2.5 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo (isset($edit_row) && $edit_row['unit'] == 'pcs') ? 'bg-primary/10 text-primary font-bold' : ''; ?>"
+                                                <div class="custom-option px-4 py-2.5 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $form_unit === 'pcs' ? 'bg-primary/10 text-primary font-bold' : '' ?>"
                                                     data-value="pcs">pcs</div>
-                                                <div class="custom-option px-4 py-2.5 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo (isset($edit_row) && $edit_row['unit'] == 'box') ? 'bg-primary/10 text-primary font-bold' : ''; ?>"
+                                                <div class="custom-option px-4 py-2.5 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $form_unit === 'box' ? 'bg-primary/10 text-primary font-bold' : '' ?>"
                                                     data-value="box">box</div>
                                             </div>
                                         </div>
@@ -544,7 +551,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Berat
                                         Produk (Gram)</label>
                                     <input type="number" name="weight" required
-                                        value="<?php echo $edit_row['weight'] ?? '1000'; ?>"
+                                        value="<?= htmlspecialchars($form_value('weight', $edit_row['weight'] ?? '1000'), ENT_QUOTES, 'UTF-8') ?>"
                                         class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary">
                                     <p class="text-xs text-slate-500 mt-1">Wajib diisi dalam satuan Gram. Contoh: 1kg = 1000
                                     </p>
@@ -552,8 +559,8 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                 <div>
                                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Status Produk</label>
                                     <select name="status" class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary p-2.5">
-                                        <option value="active" <?php echo (!isset($edit_row) || ($edit_row['status'] ?? 'active') == 'active') ? 'selected' : ''; ?>>Aktif (Tampil di Toko & Sistem)</option>
-                                        <option value="inactive" <?php echo (isset($edit_row) && ($edit_row['status'] ?? '') == 'inactive') ? 'selected' : ''; ?>>Nonaktif (Sembunyikan dari Toko & Sistem)</option>
+                                        <option value="active" <?= $form_status === 'active' ? 'selected' : '' ?>>Aktif (Tampil di Toko & Sistem)</option>
+                                        <option value="inactive" <?= $form_status === 'inactive' ? 'selected' : '' ?>>Nonaktif (Sembunyikan dari Toko & Sistem)</option>
                                     </select>
                                     <p class="text-xs text-slate-500 mt-1">Produk nonaktif disembunyikan dari market, transaksi POS, dan input target.</p>
                                 </div>
@@ -563,7 +570,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                 <label
                                     class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Deskripsi</label>
                                 <textarea name="description" rows="4"
-                                    class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary"><?php echo $edit_row['description'] ?? ''; ?></textarea>
+                                    class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary"><?= htmlspecialchars($form_value('description', $edit_row['description'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
                             </div>
 
                             <div>
@@ -573,7 +580,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                     class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20">
                                 <?php if (isset($edit_row['image']) && $edit_row['image']): ?>
                                     <div class="mt-2 text-xs text-slate-500">Gambar Saat Ini:</div>
-                                    <img src="../<?php echo $edit_row['image']; ?>"
+                                    <img src="../<?php echo htmlspecialchars((string) $edit_row['image'], ENT_QUOTES, 'UTF-8'); ?>"
                                         class="h-16 w-16 object-cover rounded mt-1 border border-slate-200">
                                 <?php endif; ?>
                             </div>

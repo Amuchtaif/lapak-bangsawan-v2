@@ -77,8 +77,8 @@
     </style>
 </head>
 
-<body class="bg-background-light dark:bg-background-dark text-[#111318] dark:text-white font-display">
-    <div class="relative flex h-auto min-h-screen w-full flex-col overflow-x-hidden">
+<body class="bg-background-light dark:bg-background-dark text-[#111318] dark:text-white font-display overflow-x-hidden">
+    <div class="relative flex h-auto min-h-screen w-full flex-col">
         <!-- Navigation -->
         <?php include ROOT_PATH . "includes/public_header.php"; ?>
         <!-- Main Content Area -->

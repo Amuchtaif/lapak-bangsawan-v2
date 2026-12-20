@@ -1,0 +1,151 @@
+/* ==========================================================================
+   Liquid Glass Topbar — Lapak Bangsawan
+   Efek kaca translusen (blur + saturasi + kilau spekular + garis lensa)
+   untuk topbar publik (includes/public_header.php) dan admin
+   (includes/admin/header.php). CSS saja: tanpa JS, font, atau CDN baru.
+   Semua aturan dibatasi pada header.lb-glass agar tidak bocor ke komponen lain.
+   ========================================================================== */
+
+header.lb-glass {
+    --lb-glass-blur: 22px;
+    --lb-glass-sat: 180%;
+    position: sticky;
+    isolation: isolate;
+    /* Tint dasar kaca: putih susu dengan gradasi vertikal tipis.
+       Kepekatan dijaga agar di atas konten hitam pun latar efektif di bawah
+       teks tidak lebih gelap dari sekitar abu-abu 205 (putih ~80%), sehingga
+       teks slate-700 / blue-800 tetap >= 4.5:1 (lihat TASK-012-F1). */
+    background-color: rgba(255, 255, 255, 0.68);
+    background-image: linear-gradient(180deg,
+            rgba(255, 255, 255, 0.66) 0%,
+            rgba(255, 255, 255, 0.44) 44%,
+            rgba(255, 255, 255, 0.50) 100%);
+    -webkit-backdrop-filter: blur(var(--lb-glass-blur)) saturate(var(--lb-glass-sat)) brightness(1.04);
+    backdrop-filter: blur(var(--lb-glass-blur)) saturate(var(--lb-glass-sat)) brightness(1.04);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow:
+        /* kilau atas (tepi kaca menangkap cahaya) */
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        /* pantulan dalam di tepi bawah (kesan tebal kaca) */
+        inset 0 -14px 18px -18px rgba(15, 23, 42, 0.22),
+        /* bayangan jatuh yang lembut */
+        0 12px 32px -20px rgba(15, 23, 42, 0.4),
+        0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+/* Kilau spekular: cahaya dari kiri atas + pantulan warna primary samar. */
+header.lb-glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(120% 150% at 10% -50%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 58%),
+        radial-gradient(90% 130% at 86% -70%, rgba(13, 89, 242, 0.16) 0%, rgba(13, 89, 242, 0) 62%);
+}
+
+/* Garis lensa di tepi bawah: cahaya terpusat, memudar ke ujung. */
+header.lb-glass::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg,
+            rgba(255, 255, 255, 0) 0%,
+            rgba(255, 255, 255, 0.8) 12%,
+            rgba(13, 89, 242, 0.3) 50%,
+            rgba(255, 255, 255, 0.8) 88%,
+            rgba(255, 255, 255, 0) 100%);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode (Tailwind darkMode: "class" -> .dark di <html>)
+   -------------------------------------------------------------------------- */
+.dark header.lb-glass {
+    /* Lebih pekat dari versi awal: di atas konten putih, teks slate-300 /
+       blue-300 harus tetap >= 4.5:1. */
+    background-color: rgba(17, 24, 39, 0.84);
+    background-image: linear-gradient(180deg,
+            rgba(51, 65, 85, 0.5) 0%,
+            rgba(17, 24, 39, 0.42) 46%,
+            rgba(15, 23, 42, 0.56) 100%);
+    -webkit-backdrop-filter: blur(var(--lb-glass-blur)) saturate(160%) brightness(0.92);
+    backdrop-filter: blur(var(--lb-glass-blur)) saturate(160%) brightness(0.92);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -14px 18px -18px rgba(0, 0, 0, 0.7),
+        0 12px 32px -20px rgba(0, 0, 0, 0.8),
+        0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.dark header.lb-glass::before {
+    background:
+        radial-gradient(120% 150% at 10% -50%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 58%),
+        radial-gradient(90% 130% at 86% -70%, rgba(96, 165, 250, 0.22) 0%, rgba(96, 165, 250, 0) 62%);
+}
+
+.dark header.lb-glass::after {
+    background: linear-gradient(90deg,
+            rgba(255, 255, 255, 0) 0%,
+            rgba(255, 255, 255, 0.24) 12%,
+            rgba(96, 165, 250, 0.38) 50%,
+            rgba(255, 255, 255, 0.24) 88%,
+            rgba(255, 255, 255, 0) 100%);
+}
+
+/* --------------------------------------------------------------------------
+   Fokus keyboard: cincin biru yang terbaca di atas kaca (light: blue-700,
+   dark: blue-300; >= 3:1 pada kasus terburuk). Cincin bawaan browser
+   (hitam di dark mode, oranye di admin) hilang di atas kaca.
+   -------------------------------------------------------------------------- */
+header.lb-glass :is(a, button, select, input, summary, [tabindex]):focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: 2px;
+}
+
+.dark header.lb-glass :is(a, button, select, input, summary, [tabindex]):focus-visible {
+    outline-color: #93c5fd;
+}
+
+/* Layar kecil: blur lebih ringan supaya header sticky tidak tersendat. */
+@media (max-width: 767.98px) {
+    header.lb-glass {
+        --lb-glass-blur: 14px;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Fallback: browser tanpa backdrop-filter -> latar hampir solid (tetap rapi).
+   -------------------------------------------------------------------------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    header.lb-glass {
+        background-image: none;
+        background-color: rgba(255, 255, 255, 0.97);
+    }
+
+    .dark header.lb-glass {
+        background-image: none;
+        background-color: rgba(17, 19, 24, 0.97);
+    }
+}
+
+/* Pengguna yang meminta transparansi dikurangi (mis. low vision). */
+@media (prefers-reduced-transparency: reduce) {
+    header.lb-glass {
+        background-image: none;
+        background-color: #ffffff;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    .dark header.lb-glass {
+        background-color: #111318;
+    }
+}
+
+/* Tidak ada animasi, jadi prefers-reduced-motion otomatis terpenuhi. */

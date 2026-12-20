@@ -17,11 +17,10 @@ $validDate = static function ($value): bool {
 };
 $date_notice = '';
 if (!$validDate($start_date) || !$validDate($end_date)) {
-    if (!$validDate($start_date)) $start_date = $default_start;
-    if (!$validDate($end_date)) $end_date = $default_end;
+    $start_date = $default_start;
+    $end_date = $default_end;
     $date_notice = 'Tanggal tidak valid disesuaikan ke rentang periode aktif.';
-}
-if ($start_date > $end_date) {
+} elseif ($start_date > $end_date) {
     [$start_date, $end_date] = [$end_date, $start_date];
     $date_notice = 'Tanggal mulai lebih besar dari tanggal akhir; rentang ditukar otomatis.';
 }
@@ -37,7 +36,6 @@ $shipping_income = $financial['shipping_income'];
 $total_discount = $financial['discount'];
 $gross_revenue = $financial['total_paid'];
 $hpp = $financial['hpp'];
-$missing_cost_items = (int) $financial['missing_cost_items'];
 $courier_cost = $financial['courier_cost'];
 $missing_courier_orders = (int) $financial['missing_courier_orders'];
 $inventory_purchase = $financial['inventory_purchase'];
@@ -54,7 +52,7 @@ $system_discount = (float) ($discountSplit['system_discount'] ?? 0);
 
 // Breakdown excludes stock purchases that are already counted through sold-product HPP.
 $stmt = $conn->prepare("SELECT category, SUM(amount) AS total FROM operational_expenses
-    WHERE expense_date >= ? AND expense_date < ? AND category <> 'Pembelian Bahan Baku'
+    WHERE expense_date >= ? AND expense_date < ? AND LOWER(TRIM(category)) <> 'pembelian bahan baku'
     GROUP BY category ORDER BY total DESC");
 $stmt->bind_param('ss', $exp_from, $exp_to);
 $stmt->execute();
@@ -339,7 +337,10 @@ $net_profit = financial_net_profit($product_revenue, $total_discount, $hpp, $shi
                                 <tr><td class="py-2 pl-4 text-slate-600 dark:text-slate-400">Biaya Kurir</td><td class="py-2 text-right">(Rp <?= number_format($courier_cost, 0, ',', '.') ?>)</td></tr>
                                 <tr class="border-t border-slate-200 dark:border-slate-700"><td class="py-2 pl-4 font-semibold">Laba Ongkir</td><td class="py-2 text-right font-bold">Rp <?= number_format($shipping_income - $courier_cost, 0, ',', '.') ?></td></tr>
                                 <?php if ($missing_courier_orders > 0): ?><tr><td colspan="2" class="px-4 py-2 text-amber-700 bg-amber-50 rounded">Peringatan: <?= $missing_courier_orders ?> pesanan belum diisi biaya kurirnya; nilai tersebut dihitung Rp 0.</td></tr><?php endif; ?>
-                                <?php if ($missing_cost_items > 0): ?><tr><td colspan="2" class="px-4 py-2 text-amber-700 bg-amber-50 rounded">Peringatan: <?= $missing_cost_items ?> item tidak memiliki snapshot modal; HPP item tersebut dihitung Rp 0.</td></tr><?php endif; ?>
+                                <?php if ($financial['estimated_cost_items'] > 0 || $financial['no_cost_items'] > 0): ?><tr><td colspan="2" class="px-4 py-2 text-amber-700 bg-amber-50 rounded space-y-1">
+                                    <?php if ($financial['estimated_cost_items'] > 0): ?><div><?= (int) $financial['estimated_cost_items'] ?> item memakai perkiraan modal dari harga produk.</div><?php endif; ?>
+                                    <?php if ($financial['no_cost_items'] > 0): ?><div><?= (int) $financial['no_cost_items'] ?> item tidak punya modal sama sekali, dihitung Rp 0.</div><?php endif; ?>
+                                </td></tr><?php endif; ?>
 
                                 <!-- BIAYA OPERASIONAL -->
                                 <tr>
@@ -351,7 +352,7 @@ $net_profit = financial_net_profit($product_revenue, $total_discount, $hpp, $shi
                                 // Re-query for the formal statement
                                 $stmt2 = $conn->prepare("SELECT category, SUM(amount) as total 
                                                           FROM operational_expenses 
-                                                          WHERE expense_date >= ? AND expense_date < ? AND category <> 'Pembelian Bahan Baku'
+                                                          WHERE expense_date >= ? AND expense_date < ? AND LOWER(TRIM(category)) <> 'pembelian bahan baku'
                                                           GROUP BY category 
                                                           ORDER BY total DESC");
                                 $stmt2->bind_param("ss", $exp_from, $exp_to);

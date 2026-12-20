@@ -5,7 +5,7 @@ require_once __DIR__ . '/_guard.php';
 
 $in = do_api_boot('GET');
 $products = [];
-$res = $conn->query("SELECT id, name, unit, price, stock, category_id FROM products WHERE status = 'active' AND is_package = 0 ORDER BY name ASC, id ASC");
+$res = $conn->query("SELECT id, name, unit, price, stock, category_id FROM products WHERE status = 'active' AND (is_package = 0 OR is_package IS NULL) ORDER BY name ASC, id ASC");
 while ($p = $res->fetch_assoc()) {
     $products[] = ['id' => (int) $p['id'], 'name' => trim($p['name']), 'unit' => $p['unit'] ?: 'kg', 'price' => (float) $p['price'],
         'stock' => (float) $p['stock'], 'is_preorder' => preorder_is_poultry_category($p['category_id'])];

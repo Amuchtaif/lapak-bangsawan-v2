@@ -31,7 +31,7 @@
                     <div class="flex flex-col gap-3 text-sm text-[#606e8a] dark:text-[#a0aec0]">
                         <div class="flex items-center gap-3">
                             <span class="material-symbols-outlined text-[20px]">mail</span>
-                            <span><?= get_setting('contact_email', 'lapakbangsawan@gmail.com') ?></span>
+                            <span class="min-w-0 break-words"><?= str_replace('@', '<wbr>@', htmlspecialchars((string) get_setting('contact_email', 'lapakbangsawan@gmail.com'), ENT_QUOTES, 'UTF-8')) ?></span>
                         </div>
                         <a href="https://wa.me/<?= get_setting('contact_wa', '62859110022099') ?>"
                             class="flex items-center gap-3 hover:text-primary transition-colors">
