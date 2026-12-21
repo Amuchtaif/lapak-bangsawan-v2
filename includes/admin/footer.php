@@ -75,20 +75,43 @@
 
 <!-- Custom Select Component Logic -->
 <style>
+    .custom-select-wrapper {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .custom-select-active {
+        position: relative;
+        z-index: 60;
+    }
+
+    .custom-select-trigger {
+        min-width: 0;
+        max-width: 100%;
+    }
+
     .custom-select-active .selected-icon {
         transform: rotate(180deg);
     }
 
     .custom-select-options {
         z-index: 1000;
-        max-width: calc(100vw - 2rem);
+        left: 0;
+        right: 0;
+        max-width: 100%;
+        box-sizing: border-box;
     }
 
     .selected-label,
     .custom-option {
+        min-width: 0;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+    }
+
+    .selected-label {
+        flex: 1 1 auto;
     }
 </style>
 <script>
@@ -96,34 +119,51 @@
         initCustomSelects();
     });
 
+    function closeCustomSelect(wrapper) {
+        if (!wrapper) return;
+        wrapper.classList.remove('custom-select-active');
+        const options = wrapper.querySelector('.custom-select-options');
+        if (!options) return;
+        options.classList.add('opacity-0', 'translate-y-2');
+        if (wrapper._hideTimer) clearTimeout(wrapper._hideTimer);
+        wrapper._hideTimer = setTimeout(() => {
+            if (!wrapper.classList.contains('custom-select-active')) {
+                options.classList.add('hidden');
+            }
+        }, 200);
+    }
+
     function initCustomSelects() {
         // Toggle dropdown
         document.addEventListener('click', function (e) {
             const trigger = e.target.closest('.custom-select-trigger');
             if (trigger) {
                 const wrapper = trigger.closest('.custom-select-wrapper');
-                const options = wrapper.querySelector('.custom-select-options');
+                const options = wrapper ? wrapper.querySelector('.custom-select-options') : null;
+                if (!wrapper || !options) return;
 
                 // Close other dropdowns
                 document.querySelectorAll('.custom-select-wrapper').forEach(w => {
                     if (w !== wrapper) {
                         w.classList.remove('custom-select-active');
-                        w.querySelector('.custom-select-options').classList.add('hidden', 'opacity-0', 'translate-y-2');
+                        if (w._hideTimer) clearTimeout(w._hideTimer);
+                        const otherOpts = w.querySelector('.custom-select-options');
+                        if (otherOpts) otherOpts.classList.add('hidden', 'opacity-0', 'translate-y-2');
                     }
                 });
 
                 // Toggle this one
                 const isActive = wrapper.classList.toggle('custom-select-active');
+                if (wrapper._hideTimer) clearTimeout(wrapper._hideTimer);
                 if (isActive) {
                     options.classList.remove('hidden');
                     setTimeout(() => {
-                        options.classList.remove('opacity-0', 'translate-y-2');
+                        if (wrapper.classList.contains('custom-select-active')) {
+                            options.classList.remove('opacity-0', 'translate-y-2');
+                        }
                     }, 10);
                 } else {
-                    options.classList.add('opacity-0', 'translate-y-2');
-                    setTimeout(() => {
-                        options.classList.add('hidden');
-                    }, 200);
+                    closeCustomSelect(wrapper);
                 }
                 return;
             }
@@ -131,12 +171,7 @@
             // Close when clicking outside
             if (!e.target.closest('.custom-select-wrapper')) {
                 document.querySelectorAll('.custom-select-wrapper').forEach(w => {
-                    w.classList.remove('custom-select-active');
-                    const options = w.querySelector('.custom-select-options');
-                    options.classList.add('opacity-0', 'translate-y-2');
-                    setTimeout(() => {
-                        options.classList.add('hidden');
-                    }, 200);
+                    closeCustomSelect(w);
                 });
             }
         });
@@ -162,12 +197,7 @@
                 }
 
                 // Close dropdown
-                wrapper.classList.remove('custom-select-active');
-                const options = wrapper.querySelector('.custom-select-options');
-                options.classList.add('opacity-0', 'translate-y-2');
-                setTimeout(() => {
-                    options.classList.add('hidden');
-                }, 200);
+                closeCustomSelect(wrapper);
 
                 // Re-style options
                 wrapper.querySelectorAll('.custom-option').forEach(opt => {

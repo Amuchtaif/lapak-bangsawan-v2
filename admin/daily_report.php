@@ -122,9 +122,9 @@ $stmt_ms->close();
     <title>Laporan Harian - Admin Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
-        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script id="tailwind-config">
         tailwind.config = {
@@ -132,14 +132,15 @@ $stmt_ms->close();
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "background-light": "#f5f6f8",
                         "background-dark": "#101622",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                     },
                     fontFamily: {
-                        "display": ["Inter", "sans-serif"]
+                        "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"]
                     },
                 },
             },
@@ -148,7 +149,7 @@ $stmt_ms->close();
 </head>
 
 <body
-    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased overflow-hidden h-screen flex">
+    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
 
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
 
@@ -171,7 +172,7 @@ $stmt_ms->close();
                     <div class="flex flex-wrap items-center gap-3">
                         <form action="" method="GET" class="flex flex-wrap items-center gap-3" id="filterForm">
                             <div class="relative">
-                                <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest absolute -top-5 left-0">Pilih Bulan (Grafik)</label>
+                                <label class="text-[10px] font-bold text-slate-400 tracking-tight absolute -top-5 left-0">Pilih Bulan (Grafik)</label>
                                 <span
                                     class="absolute left-3 top-1/2 -translate-y-1/2 material-icons-round text-slate-400 text-sm">calendar_month</span>
                                 <input type="month" name="month" value="<?php echo $selected_month_param; ?>"
@@ -179,7 +180,7 @@ $stmt_ms->close();
                                     onchange="this.form.submit()">
                             </div>
                             <div class="relative">
-                                <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest absolute -top-5 left-0">Pilih Hari (Laporan)</label>
+                                <label class="text-[10px] font-bold text-slate-400 tracking-tight absolute -top-5 left-0">Pilih Hari (Laporan)</label>
                                 <span
                                     class="absolute left-3 top-1/2 -translate-y-1/2 material-icons-round text-slate-400 text-sm">calendar_today</span>
                                 <input type="date" name="date" value="<?php echo $date_param; ?>"
@@ -191,35 +192,45 @@ $stmt_ms->close();
                 </div>
 
                 <!-- Summary Cards -->
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                     <!-- Card 1: Total Sales Revenue -->
-                    <div class="bg-gradient-to-br from-primary to-blue-700 text-white p-6 rounded-2xl shadow-lg relative overflow-hidden group hover:shadow-primary/30 transition-all duration-300">
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border border-l-4 border-l-primary">
+                        <i class="fa-solid fa-wallet lb-kpi-bg-icon text-primary" aria-hidden="true"></i>
                         <div class="relative z-10">
-                            <p class="text-blue-100/80 text-xs font-bold uppercase tracking-wider">Penjualan Produk (sebelum diskon &amp; ongkir)</p>
-                            <h3 class="text-3xl font-black mt-2 tracking-tight">Rp <?php echo number_format($total_day_sales, 0, ',', '.'); ?></h3>
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Penjualan produk</p>
+                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-2 tabular-nums whitespace-nowrap">Rp <?php echo number_format($total_day_sales, 0, ',', '.'); ?></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Sebelum diskon &amp; ongkir</p>
                         </div>
-                        <span class="material-icons-round absolute -right-4 -bottom-4 text-8xl text-white opacity-10 group-hover:scale-110 transition-transform duration-500">payments</span>
                     </div>
 
                     <!-- Card 2: Total Quantity Sold -->
-                    <div class="bg-surface-light dark:bg-surface-dark p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden group hover:shadow-md transition-all">
-                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Jumlah Terjual per Satuan</p>
-                        <h3 class="text-xl font-black text-slate-900 dark:text-white mt-2 tracking-tight"><?php echo htmlspecialchars($unit_summary_text, ENT_QUOTES, 'UTF-8'); ?></h3>
-                        <span class="material-icons-round absolute -right-4 -bottom-4 text-8xl text-slate-100 dark:text-slate-800/40 group-hover:scale-110 transition-transform duration-500">scale</span>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border">
+                        <i class="fa-solid fa-scale-balanced lb-kpi-bg-icon text-blue-500" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Jumlah terjual per satuan</p>
+                            <h3 class="text-xl font-bold text-slate-900 dark:text-white mt-2 tabular-nums truncate" title="<?php echo htmlspecialchars($unit_summary_text, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($unit_summary_text, ENT_QUOTES, 'UTF-8'); ?></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Ringkasan unit terjual</p>
+                        </div>
                     </div>
 
                     <!-- Card 3: Total Products Sold -->
-                    <div class="bg-surface-light dark:bg-surface-dark p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden group hover:shadow-md transition-all">
-                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Jenis Produk</p>
-                        <h3 class="text-3xl font-black text-slate-900 dark:text-white mt-2 tracking-tight"><?php echo count($report_data); ?></h3>
-                        <span class="material-icons-round absolute -right-4 -bottom-4 text-8xl text-slate-100 dark:text-slate-800/40 group-hover:scale-110 transition-transform duration-500">category</span>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border">
+                        <i class="fa-solid fa-tags lb-kpi-bg-icon text-indigo-500" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Jenis produk</p>
+                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-2 tabular-nums"><?php echo count($report_data); ?></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">SKU terjual hari ini</p>
+                        </div>
                     </div>
 
                     <!-- Card 4: Total Orders -->
-                    <div class="bg-surface-light dark:bg-surface-dark p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden group hover:shadow-md transition-all">
-                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Pesanan</p>
-                        <h3 class="text-3xl font-black text-slate-900 dark:text-white mt-2 tracking-tight"><?php echo number_format($total_orders); ?></h3>
-                        <span class="material-icons-round absolute -right-4 -bottom-4 text-8xl text-slate-100 dark:text-slate-800/40 group-hover:scale-110 transition-transform duration-500">shopping_bag</span>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border">
+                        <i class="fa-solid fa-bag-shopping lb-kpi-bg-icon text-emerald-500" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total pesanan</p>
+                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-2 tabular-nums"><?php echo number_format($total_orders, 0, ',', '.'); ?></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Transaksi selesai</p>
+                        </div>
                     </div>
                 </div>
 
@@ -272,7 +283,7 @@ $stmt_ms->close();
                                             <td class="px-6 py-4 text-center font-bold">
                                                 <?php echo number_format($row['total_qty'], strtolower((string) ($row['unit'] ?? 'kg')) === 'pcs' ? 0 : 1, ',', '.'); ?> <?php echo htmlspecialchars((string) ($row['unit'] ?: 'kg')); ?>
                                             </td>
-                                            <td class="px-6 py-4 text-right font-black text-primary">
+                                            <td class="px-6 py-4 text-right font-bold text-primary">
                                                 Rp <?php echo number_format($row['total_sales'], 0, ',', '.'); ?>
                                             </td>
                                             <td class="px-6 py-4 text-right text-slate-400">
@@ -316,12 +327,12 @@ $stmt_ms->close();
                     datasets: [{
                         label: 'Total dibayar pelanggan (Rp)',
                         data: <?php echo json_encode(array_values($chart_values)); ?>,
-                        borderColor: '#0d59f2',
+                        borderColor: '#1d4ed8',
                         borderWidth: 3,
                         backgroundColor: gradient,
                         fill: true,
                         tension: 0.4,
-                        pointBackgroundColor: '#0d59f2',
+                        pointBackgroundColor: '#1d4ed8',
                         pointBorderColor: '#fff',
                         pointBorderWidth: 2,
                         pointRadius: 4,

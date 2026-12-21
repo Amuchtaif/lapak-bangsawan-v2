@@ -33,7 +33,7 @@ if (isset($_POST['username'])) {
 }
 ?>
 <!DOCTYPE html>
-<html class="light" lang="en">
+<html class="light" lang="id">
 
 <head>
     <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/scrollbars.css?v=2">

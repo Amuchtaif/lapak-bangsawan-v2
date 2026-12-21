@@ -1,22 +1,19 @@
 <?php require_once dirname(__DIR__) . '/config/init.php'; ?>
 <!DOCTYPE html>
 
-<html class="light" lang="en">
+<html class="light" lang="id">
 
 <head>
     <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/scrollbars.css?v=2">
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-    <title>Order Success - Lapak Bangsawan</title>
+    <title>Pesanan Berhasil - Lapak Bangsawan</title>
     <!-- Fonts -->
     <link href="https://fonts.googleapis.com" rel="preconnect" />
     <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap"
         rel="stylesheet" />
     <!-- Material Symbols -->
-    <link
-        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
-        rel="stylesheet" />
     <link
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
         rel="stylesheet" />

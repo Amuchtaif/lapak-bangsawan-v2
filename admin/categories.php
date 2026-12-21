@@ -96,7 +96,7 @@ $total_pages = ceil($total_categories / $limit);
 $result = $conn->query("SELECT * FROM categories ORDER BY id DESC LIMIT $start, $limit");
 ?>
 <!DOCTYPE html>
-<html class="light" lang="en">
+<html class="light" lang="id">
 
 <head>
     <meta charset="utf-8" />
@@ -104,26 +104,24 @@ $result = $conn->query("SELECT * FROM categories ORDER BY id DESC LIMIT $start, 
     <title>Category Management - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap"
-        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
-    <link
-        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
-        rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "background-light": "#f5f6f8",
                         "background-dark": "#101622",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                     },
                     fontFamily: {
-                        "display": ["Inter", "sans-serif"]
+                        "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"]
                     },
                     borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "2xl": "1rem", "full": "9999px" },
                 },
@@ -152,7 +150,7 @@ $result = $conn->query("SELECT * FROM categories ORDER BY id DESC LIMIT $start, 
 </head>
 
 <body
-    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased overflow-hidden h-screen flex">
+    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php $page_title = "Kategori";

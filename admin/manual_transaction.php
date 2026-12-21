@@ -144,9 +144,9 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
     <title>Input Transaksi Manual - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap"
-        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <!-- Tom Select CSS -->
     <link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
@@ -161,7 +161,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
         }
 
         .ts-control:focus-within {
-            border-color: #0d59f2;
+            border-color: #1d4ed8;
             box-shadow: 0 0 0 3px rgba(13, 89, 242, 0.1);
         }
 
@@ -191,7 +191,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
         }
 
         .dark .ts-control:focus-within {
-            border-color: #0d59f2;
+            border-color: #1d4ed8;
             box-shadow: 0 0 0 3px rgba(13, 89, 242, 0.2);
         }
 
@@ -215,13 +215,14 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "background-light": "#f5f6f8",
                         "background-dark": "#101622",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                     },
-                    fontFamily: { "display": ["Inter", "sans-serif"] },
+                    fontFamily: { "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"] },
                 },
             },
         }
@@ -229,7 +230,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
 </head>
 
 <body
-    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased overflow-hidden h-screen flex">
+    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php $page_title = "Input Transaksi Manual";
@@ -381,7 +382,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                         <div
                             class="bg-surface-light dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
                             <h2
-                                class="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 uppercase tracking-wider">
+                                class="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 tracking-normal">
                                 <span class="material-icons-round text-primary text-sm">event</span>
                                 Waktu Transaksi
                             </h2>
@@ -395,7 +396,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                         <div
                             class="bg-surface-light dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
                             <h2
-                                class="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 uppercase tracking-wider">
+                                class="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 tracking-normal">
                                 <span class="material-icons-round text-primary text-sm">payments</span>
                                 Metode Pembayaran
                             </h2>
@@ -417,7 +418,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                         <div
                             class="bg-surface-light dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
                             <h2
-                                class="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 uppercase tracking-wider">
+                                class="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 tracking-normal">
                                 <span class="material-icons-round text-primary text-sm">notes</span>
                                 Catatan Pesanan
                             </h2>
@@ -430,7 +431,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                         <div
                             class="bg-surface-light dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
                             <h2
-                                class="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 uppercase tracking-wider">
+                                class="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 tracking-normal">
                                 <span class="material-icons-round text-primary text-sm">loyalty</span>
                                 Diskon Manual
                             </h2>
@@ -449,7 +450,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
                         <div
                             class="bg-surface-light dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
                             <h2
-                                class="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 uppercase tracking-wider">
+                                class="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 tracking-normal">
                                 <span class="material-icons-round text-primary text-sm">local_shipping</span>
                                 Ongkos Kirim (Ongkir)
                             </h2>
@@ -493,7 +494,7 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
 
                             <div class="flex justify-between items-end mb-8">
                                 <span class="text-slate-500 font-bold">Total Bayar</span>
-                                <span id="summary_total" class="text-2xl font-black text-primary">Rp 0</span>
+                                <span id="summary_total" class="text-2xl font-bold text-primary">Rp 0</span>
                             </div>
 
                             <button type="submit"

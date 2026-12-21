@@ -196,22 +196,24 @@ if (isset($_SESSION['latest_batch_id'])) {
     <title>Quick Update Harga Harian - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <script>
         tailwind.config = {
             darkMode: "class",
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "primary-dark": "#0a47c2",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                         "background-light": "#f5f6f8",
                         "background-dark": "#101622",
                     },
-                    fontFamily: { "display": ["Inter", "sans-serif"] },
+                    fontFamily: { "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"] },
                 },
             },
         }
@@ -220,11 +222,11 @@ if (isset($_SESSION['latest_batch_id'])) {
         .table-input:focus {
             outline: none;
             box-shadow: 0 0 0 2px rgba(13, 89, 242, 0.25);
-            border-color: #0d59f2;
+            border-color: #1d4ed8;
         }
         .row-changed {
             background-color: rgba(13, 89, 242, 0.05) !important;
-            border-left: 4px solid #0d59f2;
+            border-left: 4px solid #1d4ed8;
         }
         .dark .row-changed {
             background-color: rgba(13, 89, 242, 0.15) !important;
@@ -306,7 +308,7 @@ if (isset($_SESSION['latest_batch_id'])) {
                     <div class="bg-surface-light dark:bg-surface-dark p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Produk Aktif</p>
+                                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-normal">Total Produk Aktif</p>
                                 <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-1"><?= number_format($total_active) ?></h3>
                                 <p class="text-xs text-slate-400 mt-0.5">Produk siap dijual</p>
                             </div>
@@ -320,7 +322,7 @@ if (isset($_SESSION['latest_batch_id'])) {
                     <div class="bg-surface-light dark:bg-surface-dark p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Diupdate Hari Ini</p>
+                                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-normal">Diupdate Hari Ini</p>
                                 <div class="flex items-baseline gap-2 mt-1">
                                     <h3 class="text-2xl font-bold <?= $total_updated_today > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' ?>">
                                         <?= number_format($total_updated_today) ?>
@@ -339,7 +341,7 @@ if (isset($_SESSION['latest_batch_id'])) {
                     <div class="bg-surface-light dark:bg-surface-dark p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Update Terakhir</p>
+                                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-normal">Update Terakhir</p>
                                 <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-1 truncate">
                                     <?php 
                                     if ($last_batch) {
@@ -368,7 +370,7 @@ if (isset($_SESSION['latest_batch_id'])) {
                     <div class="bg-surface-light dark:bg-surface-dark p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Admin Terakhir</p>
+                                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-normal">Admin Terakhir</p>
                                 <h3 class="text-lg font-bold text-slate-900 dark:text-white mt-1 truncate">
                                     <?= $last_batch ? htmlspecialchars($last_batch['admin_name']) : '-' ?>
                                 </h3>
@@ -418,7 +420,7 @@ if (isset($_SESSION['latest_batch_id'])) {
 
                             <!-- Form Action Bar -->
                             <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full md:w-auto">
-                                <div id="changed-counter-badge" class="hidden px-2.5 py-1 bg-primary/10 text-primary rounded-full text-xs font-semibold flex items-center gap-1.5 animate-pulse">
+                                <div id="changed-counter-badge" class="hidden px-2.5 py-1 bg-primary/10 text-primary rounded-full text-xs font-semibold flex items-center gap-1.5">
                                     <span class="w-2 h-2 rounded-full bg-primary"></span>
                                     <span id="changed-count-text">0</span> produk diubah
                                 </div>
@@ -446,7 +448,7 @@ if (isset($_SESSION['latest_batch_id'])) {
                         <div class="overflow-x-auto">
                             <table class="w-full text-left border-collapse" id="products-table">
                                 <thead>
-                                    <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 text-xs font-semibold uppercase tracking-wider">
+                                    <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 text-xs font-semibold tracking-normal">
                                         <th class="hidden sm:table-cell py-3 px-4 w-12 text-center">No</th>
                                         <th class="sticky-prod-col py-3 px-4 min-w-[190px] sm:min-w-[220px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] z-20 bg-slate-100 dark:bg-slate-800">Produk</th>
                                         <th class="py-3 px-4 min-w-[140px]">Harga Modal Saat Ini</th>
@@ -589,7 +591,7 @@ if (isset($_SESSION['latest_batch_id'])) {
                 <!-- Floating Action Bar for Mobile & Quick Save -->
                 <div id="floating-save-bar" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 z-40 bg-slate-900/95 dark:bg-slate-800/95 text-white backdrop-blur-md px-4 py-3 rounded-2xl shadow-2xl border border-slate-700/60 dark:border-slate-700 flex items-center justify-between gap-3 transition-all duration-300 transform translate-y-28 opacity-0 pointer-events-none">
                     <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
                         <span class="text-xs sm:text-sm font-medium"><strong id="floating-count-text">0</strong> produk diubah</span>
                     </div>
                     <div class="flex items-center gap-2">
@@ -641,7 +643,7 @@ if (isset($_SESSION['latest_batch_id'])) {
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                             <!-- Source Selection -->
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 tracking-normal mb-1.5">
                                     Pilihan Produk
                                 </label>
                                 <select id="bc-source" onchange="generateBroadcastText()" class="w-full text-sm border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-lg text-slate-700 dark:text-slate-200 focus:ring-emerald-500 focus:border-emerald-500">
@@ -657,7 +659,7 @@ if (isset($_SESSION['latest_batch_id'])) {
 
                             <!-- Format Selection -->
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 tracking-normal mb-1.5">
                                     Format Teks
                                 </label>
                                 <select id="bc-format" onchange="generateBroadcastText()" class="w-full text-sm border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-lg text-slate-700 dark:text-slate-200 focus:ring-emerald-500 focus:border-emerald-500">
@@ -670,7 +672,7 @@ if (isset($_SESSION['latest_batch_id'])) {
 
                         <!-- Custom Header Greeting Input (Optional) -->
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 tracking-normal mb-1.5">
                                 Salam / Header Pesan
                             </label>
                             <input type="text" id="bc-header-text" oninput="generateBroadcastText()" value="*HARGA UPDATE PRODUK LAPAK BANGSAWAN (LaBa)*" class="w-full text-sm border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-lg text-slate-700 dark:text-slate-200 focus:ring-emerald-500 focus:border-emerald-500">
@@ -679,7 +681,7 @@ if (isset($_SESSION['latest_batch_id'])) {
                         <!-- Preview Area -->
                         <div>
                             <div class="flex items-center justify-between mb-1.5">
-                                <label class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                                <label class="text-xs font-bold text-slate-700 dark:text-slate-300 tracking-normal flex items-center gap-1.5">
                                     <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                                     Preview Pesan WhatsApp
                                 </label>

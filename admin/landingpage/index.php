@@ -19,9 +19,9 @@ while ($row = $res->fetch_assoc()) {
     <title>Kelola Landing Page - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
-        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
         rel="stylesheet" />
     <script>
@@ -29,8 +29,9 @@ while ($row = $res->fetch_assoc()) {
             darkMode: "class",
             theme: {
                 extend: {
-                    colors: { "primary": "#0d59f2", "background-light": "#f5f6f8", "background-dark": "#101622", "surface-light": "#ffffff", "surface-dark": "#1e293b" },
-                    fontFamily: { "display": ["Inter", "sans-serif"] },
+                    colors: { "primary": "#1d4ed8", "background-light": "#f5f6f8", "background-dark": "#101622", "surface-light": "#ffffff", "surface-dark": "#1e293b" },
+                    fontFamily: { "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"] },
                 },
             },
         }
@@ -50,7 +51,7 @@ while ($row = $res->fetch_assoc()) {
 </head>
 
 <body
-    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased overflow-hidden h-screen flex">
+    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php $page_title = "Kelola Landing Page";
@@ -190,7 +191,7 @@ while ($row = $res->fetch_assoc()) {
                             <?php for ($i = 1; $i <= 4; $i++): ?>
                                 <div
                                     class="p-4 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800/50">
-                                    <h3 class="font-bold text-sm mb-3 text-slate-500 uppercase tracking-wider">Kategori
+                                    <h3 class="font-bold text-sm mb-3 text-slate-500 tracking-normal">Kategori
                                         #<?= $i ?></h3>
                                     <div class="space-y-4">
                                         <div>
@@ -259,7 +260,7 @@ while ($row = $res->fetch_assoc()) {
                             <?php for ($i = 1; $i <= 4; $i++): ?>
                                 <div
                                     class="p-4 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800/50">
-                                    <h3 class="font-bold text-sm mb-3 text-slate-500 uppercase tracking-wider">Produk
+                                    <h3 class="font-bold text-sm mb-3 text-slate-500 tracking-normal">Produk
                                         #<?= $i ?></h3>
                                     <div class="space-y-4">
                                         <div>

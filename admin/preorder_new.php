@@ -38,7 +38,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
     <?php po_render_head('Input PO Manual'); ?>
 </head>
 
-<body class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display antialiased overflow-hidden h-screen flex">
+<body class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php include ROOT_PATH . "includes/admin/header.php"; ?>

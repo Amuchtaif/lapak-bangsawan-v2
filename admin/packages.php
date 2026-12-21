@@ -2,6 +2,7 @@
 require("auth_session.php");
 require_once dirname(__DIR__) . "/config/init.php";
 require_once ROOT_PATH . "helpers/short_code.php";
+require_once ROOT_PATH . "helpers/image_upload.php";
 require(ROOT_PATH . "includes/admin/notification_logic.php");
 
 // Preserve filters
@@ -48,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_id'])) {
 
 $error = '';
 $success = '';
+$form_data = $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : [];
 
 // CSRF: tolak POST tanpa token yang valid (tanpa memproses data).
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
@@ -72,14 +74,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $stock = 0.00; // Physical stock in products is set to 0.00, calculation is dynamic
         
         $image_path = '';
-        if (isset($_FILES['image']) && $_FILES['image']['error'] == 0) {
-            $target_dir = "../assets/uploads/products/";
-            if (!file_exists($target_dir))
-                @mkdir($target_dir, 0777, true);
-            $new_name = time() . '_' . basename($_FILES["image"]["name"]);
-            $target_file = $target_dir . $new_name;
-            if (compress_image($_FILES["image"]["tmp_name"], $target_file, 80)) {
-                $image_path = "assets/uploads/products/" . $new_name;
+        if (isset($_FILES['image'])) {
+            $uploaded_path = lb_save_uploaded_image($_FILES['image'], ROOT_PATH . 'assets/uploads/products/', $error);
+            if ($uploaded_path !== null) {
+                $image_path = mysqli_real_escape_string($conn, $uploaded_path);
             }
         }
 
@@ -87,7 +85,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $components = $_POST['component_id'] ?? [];
         $quantities = $_POST['component_qty'] ?? [];
 
-        if (empty($components)) {
+        if ($error !== '') {
+            // Validasi gambar gagal: tidak menyimpan; tampilkan pesan error di form.
+        } elseif (empty($components)) {
             $error = "Produk paket harus memiliki setidaknya satu produk komponen.";
         } else {
             $conn->begin_transaction();
@@ -190,7 +190,7 @@ $q = "SELECT products.*, categories.name as category_name
 $packages_res = $conn->query($q);
 ?>
 <!DOCTYPE html>
-<html class="light" lang="en">
+<html class="light" lang="id">
 
 <head>
     <meta charset="utf-8" />
@@ -198,26 +198,24 @@ $packages_res = $conn->query($q);
     <title>Manajemen Produk Paket - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap"
-        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
-    <link
-        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
-        rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "background-light": "#f5f6f8",
                         "background-dark": "#101622",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                     },
                     fontFamily: {
-                        "display": ["Inter", "sans-serif"]
+                        "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"]
                     },
                     borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "2xl": "1rem", "full": "9999px" },
                 },
@@ -242,6 +240,33 @@ $packages_res = $conn->query($q);
         .dark ::-webkit-scrollbar-thumb {
             background: #475569;
         }
+
+        .lb-checkerboard {
+            background-image:
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 16px 16px;
+            background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+            background-color: #f8fafc;
+        }
+
+        .dark .lb-checkerboard {
+            background-image:
+                linear-gradient(45deg, #334155 25%, transparent 25%),
+                linear-gradient(-45deg, #334155 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #334155 75%),
+                linear-gradient(-45deg, transparent 75%, #334155 75%);
+            background-color: #1e293b;
+        }
+
+        .lb-dropzone-active {
+            border-color: #1d4ed8 !important;
+            background-color: rgba(13, 89, 242, 0.06) !important;
+            box-shadow: 0 0 0 4px rgba(13, 89, 242, 0.12);
+            transform: translateY(-1px);
+        }
     </style>
 </head>
 
@@ -255,6 +280,11 @@ $packages_res = $conn->query($q);
             <div class="max-w-full mx-auto flex flex-col gap-6">
 
                 <!-- Alert Messages -->
+                <?php if ($error !== ''): ?>
+                    <div role="alert" class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
+                        <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
+                    </div>
+                <?php endif; ?>
 
 
 
@@ -288,7 +318,7 @@ $packages_res = $conn->query($q);
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
                                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Nama Paket</label>
-                                    <input type="text" name="name" required value="<?php echo $edit_row['name'] ?? ''; ?>"
+                                    <input type="text" name="name" required value="<?php echo htmlspecialchars((string) ($form_data['name'] ?? ($edit_row['name'] ?? '')), ENT_QUOTES, 'UTF-8'); ?>"
                                         class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary">
                                 </div>
                                 <div>
@@ -349,17 +379,127 @@ $packages_res = $conn->query($q);
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Deskripsi Paket</label>
                                 <textarea name="description" rows="3"
-                                    class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary"><?php echo $edit_row['description'] ?? ''; ?></textarea>
+                                    class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary"><?php echo htmlspecialchars((string) ($form_data['description'] ?? ($edit_row['description'] ?? '')), ENT_QUOTES, 'UTF-8'); ?></textarea>
                             </div>
 
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Gambar Paket</label>
-                                <input type="file" name="image"
-                                    class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20">
-                                <?php if (isset($edit_row['image']) && $edit_row['image']): ?>
-                                    <div class="mt-2 text-xs text-slate-500">Gambar Saat Ini:</div>
-                                    <img src="../<?php echo $edit_row['image']; ?>"
-                                        class="h-16 w-16 object-cover rounded mt-1 border border-slate-200">
+                            <?php
+                            $max_upload_bytes = lb_max_image_upload_bytes();
+                            $max_upload_mb = lb_format_upload_mb($max_upload_bytes);
+                            $existing_image = trim((string) ($edit_row['image'] ?? ''));
+                            $existing_image_ext = strtolower(pathinfo($existing_image, PATHINFO_EXTENSION));
+                            $existing_is_valid_image = $existing_image !== '' && in_array($existing_image_ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true);
+                            $existing_image_url = $existing_is_valid_image ? '../' . ltrim($existing_image, '/') : '';
+                            $existing_image_name = $existing_image !== '' ? basename($existing_image) : '';
+                            ?>
+                            <div id="package-uploader-root"
+                                data-max-bytes="<?= (int) $max_upload_bytes ?>"
+                                data-max-label="<?= htmlspecialchars($max_upload_mb, ENT_QUOTES, 'UTF-8') ?> MB"
+                                data-existing-url="<?= htmlspecialchars($existing_image_url, ENT_QUOTES, 'UTF-8') ?>"
+                                data-existing-name="<?= htmlspecialchars($existing_image_name, ENT_QUOTES, 'UTF-8') ?>"
+                                data-existing-invalid="<?= ($existing_image !== '' && !$existing_is_valid_image) ? '1' : '0' ?>">
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <label for="package-image-input" class="block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                        Gambar Paket
+                                    </label>
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                                        <span class="material-icons-round text-[13px]">verified_user</span>
+                                        Khusus Gambar
+                                    </span>
+                                </div>
+
+                                <input type="file" id="package-image-input" name="image"
+                                    accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+                                    class="sr-only">
+
+                                <!-- Premium Dropzone -->
+                                <div id="package-upload-dropzone" role="button" tabindex="0"
+                                    aria-label="Unggah gambar paket. Klik atau seret file gambar ke area ini."
+                                    class="group relative rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-gradient-to-br from-slate-50 via-white to-blue-50/40 dark:from-slate-800/80 dark:via-slate-900/60 dark:to-blue-950/20 p-5 md:p-6 transition-all duration-200 cursor-pointer hover:border-primary/70 hover:shadow-md hover:shadow-primary/5 focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary">
+
+                                    <!-- Empty State -->
+                                    <div id="package-upload-empty" class="<?= $existing_is_valid_image ? 'hidden' : 'flex' ?> flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+                                        <div class="relative shrink-0">
+                                            <div class="h-16 w-16 rounded-2xl bg-gradient-to-br from-primary to-blue-400 text-white shadow-lg shadow-primary/25 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+                                                <span class="material-icons-round text-3xl">add_photo_alternate</span>
+                                            </div>
+                                            <span class="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-white dark:bg-slate-900 text-primary shadow border border-slate-200 dark:border-slate-700">
+                                                <span class="material-icons-round text-sm">upload</span>
+                                            </span>
+                                        </div>
+                                        <div class="flex-1 min-w-0">
+                                            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                                                Seret &amp; lepas gambar di sini, atau
+                                                <span class="text-primary underline decoration-primary/40 underline-offset-2 group-hover:decoration-primary">pilih file</span>
+                                            </p>
+                                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                                Rasio persegi (1:1) direkomendasikan agar tampilan di katalog tetap rapi.
+                                            </p>
+                                            <div class="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                                                <span class="rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">JPG</span>
+                                                <span class="rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">PNG</span>
+                                                <span class="rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">WEBP</span>
+                                                <span class="rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">GIF</span>
+                                                <span class="text-[11px] text-slate-400 dark:text-slate-500 ml-1">&bull; Maks. <?= htmlspecialchars($max_upload_mb, ENT_QUOTES, 'UTF-8') ?> MB</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Preview State -->
+                                    <div id="package-upload-preview" class="<?= $existing_is_valid_image ? 'flex' : 'hidden' ?> flex-col sm:flex-row items-center gap-4">
+                                        <div class="relative shrink-0 h-28 w-28 sm:h-32 sm:w-32 rounded-xl overflow-hidden lb-checkerboard border border-slate-200 dark:border-slate-700 shadow-sm">
+                                            <img id="package-upload-thumb"
+                                                src="<?= htmlspecialchars($existing_image_url, ENT_QUOTES, 'UTF-8') ?>"
+                                                alt="Preview gambar paket"
+                                                class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
+                                            <div class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/25 transition-colors flex items-center justify-center">
+                                                <span class="material-icons-round text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow text-2xl">photo_camera</span>
+                                            </div>
+                                        </div>
+                                        <div class="flex-1 min-w-0 w-full text-center sm:text-left">
+                                            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1.5">
+                                                <span id="package-upload-badge"
+                                                    class="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                                                    <span id="package-upload-badge-text">Gambar saat ini</span>
+                                                </span>
+                                            </div>
+                                            <p id="package-upload-filename" class="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
+                                                <?= htmlspecialchars($existing_image_name, ENT_QUOTES, 'UTF-8') ?>
+                                            </p>
+                                            <p id="package-upload-meta" class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                                Seret gambar baru ke area ini atau klik tombol di bawah untuk mengganti.
+                                            </p>
+                                            <div class="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                                                <button type="button" id="package-upload-change-btn"
+                                                    class="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary px-3 py-1.5 text-xs font-semibold transition-colors">
+                                                    <span class="material-icons-round text-[15px]">swap_horiz</span>
+                                                    Ganti Gambar
+                                                </button>
+                                                <button type="button" id="package-upload-clear-btn"
+                                                    class="hidden inline-flex items-center gap-1.5 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 dark:bg-slate-800 dark:hover:bg-red-900/30 dark:hover:text-red-300 text-slate-600 dark:text-slate-300 px-3 py-1.5 text-xs font-semibold transition-colors">
+                                                    <span class="material-icons-round text-[15px]">close</span>
+                                                    <span id="package-upload-clear-label">Hapus Pilihan</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Inline Validation Error -->
+                                <div id="package-upload-error" role="alert"
+                                    class="hidden mt-2.5 flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-800/70 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:text-red-300">
+                                    <span class="material-icons-round text-base shrink-0 mt-0.5">error_outline</span>
+                                    <span id="package-upload-error-text"></span>
+                                </div>
+
+                                <?php if ($existing_image !== '' && !$existing_is_valid_image): ?>
+                                    <div id="package-upload-legacy-warn"
+                                        class="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:text-amber-200">
+                                        <span class="material-icons-round text-base shrink-0 mt-0.5">warning_amber</span>
+                                        <span>
+                                            File paket lama (<code class="font-mono font-semibold"><?= htmlspecialchars($existing_image_name, ENT_QUOTES, 'UTF-8') ?></code>) bukan format gambar yang didukung. Silakan unggah ulang gambar JPG, PNG, WEBP, atau GIF.
+                                        </span>
+                                    </div>
                                 <?php endif; ?>
                             </div>
 
@@ -482,8 +622,12 @@ $packages_res = $conn->query($q);
                                                 <td class="px-6 py-4">
                                                     <div class="flex items-center gap-3">
                                                         <div class="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-700 shrink-0 overflow-hidden border border-slate-200 dark:border-slate-800">
-                                                            <?php if ($row['image']): ?>
-                                                                <img class="w-full h-full object-cover" src="../<?php echo htmlspecialchars($row['image']); ?>" alt="">
+                                                            <?php
+                                                            $row_img = trim((string) ($row['image'] ?? ''));
+                                                            $row_img_ext = strtolower(pathinfo($row_img, PATHINFO_EXTENSION));
+                                                            if ($row_img !== '' && in_array($row_img_ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)):
+                                                            ?>
+                                                                <img class="w-full h-full object-cover" src="../<?php echo htmlspecialchars($row_img, ENT_QUOTES, 'UTF-8'); ?>" alt="">
                                                             <?php else: ?>
                                                                 <span class="material-icons-round text-slate-400 text-lg w-full h-full flex items-center justify-center">image</span>
                                                             <?php endif; ?>
@@ -761,6 +905,224 @@ $packages_res = $conn->query($q);
 
             return isValid;
         }
+
+        // Premium Image Uploader with Client-Side Validation & Thumbnail Preview
+        (function () {
+            const root = document.getElementById('package-uploader-root');
+            if (!root) return;
+
+            const input = document.getElementById('package-image-input');
+            const dropzone = document.getElementById('package-upload-dropzone');
+            const emptyState = document.getElementById('package-upload-empty');
+            const previewState = document.getElementById('package-upload-preview');
+            const thumb = document.getElementById('package-upload-thumb');
+            const badge = document.getElementById('package-upload-badge');
+            const badgeText = document.getElementById('package-upload-badge-text');
+            const filenameEl = document.getElementById('package-upload-filename');
+            const metaEl = document.getElementById('package-upload-meta');
+            const changeBtn = document.getElementById('package-upload-change-btn');
+            const clearBtn = document.getElementById('package-upload-clear-btn');
+            const clearLabel = document.getElementById('package-upload-clear-label');
+            const errorBox = document.getElementById('package-upload-error');
+            const errorText = document.getElementById('package-upload-error-text');
+
+            const maxBytes = parseInt(root.dataset.maxBytes || '2097152', 10);
+            const maxLabel = root.dataset.maxLabel || '2 MB';
+            const existingUrl = root.dataset.existingUrl || '';
+            const existingName = root.dataset.existingName || '';
+
+            const allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+            const allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+            let currentObjectUrl = null;
+
+            function formatBytes(bytes) {
+                if (!bytes || bytes <= 0) return '0 B';
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+                return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+            }
+
+            function showError(msg) {
+                if (!errorBox || !errorText) return;
+                errorText.textContent = msg;
+                errorBox.classList.remove('hidden');
+            }
+
+            function hideError() {
+                if (!errorBox) return;
+                errorBox.classList.add('hidden');
+                if (errorText) errorText.textContent = '';
+            }
+
+            function revokeObjectUrl() {
+                if (currentObjectUrl) {
+                    URL.revokeObjectURL(currentObjectUrl);
+                    currentObjectUrl = null;
+                }
+            }
+
+            function setBadgeMode(mode) {
+                if (!badge || !badgeText) return;
+                if (mode === 'new') {
+                    badge.className = 'inline-flex items-center gap-1 rounded-full bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 text-[11px] font-semibold text-primary dark:text-blue-300';
+                    badge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-primary"></span><span id="package-upload-badge-text">Siap diunggah</span>';
+                } else {
+                    badge.className = 'inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300';
+                    badge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span><span id="package-upload-badge-text">Gambar saat ini</span>';
+                }
+            }
+
+            function restoreDefaultState() {
+                revokeObjectUrl();
+                if (input) input.value = '';
+                if (existingUrl) {
+                    thumb.src = existingUrl;
+                    filenameEl.textContent = existingName || 'gambar-paket';
+                    metaEl.textContent = 'Seret gambar baru ke area ini atau klik tombol di bawah untuk mengganti.';
+                    setBadgeMode('existing');
+                    clearBtn.classList.add('hidden');
+                    emptyState.classList.add('hidden');
+                    previewState.classList.remove('hidden');
+                    previewState.classList.add('flex');
+                } else {
+                    thumb.removeAttribute('src');
+                    filenameEl.textContent = '';
+                    clearBtn.classList.add('hidden');
+                    previewState.classList.add('hidden');
+                    previewState.classList.remove('flex');
+                    emptyState.classList.remove('hidden');
+                    emptyState.classList.add('flex');
+                }
+            }
+
+            function validateFile(file) {
+                if (!file) return 'File tidak ditemukan.';
+                const ext = (file.name.split('.').pop() || '').toLowerCase();
+                if (!allowedExts.includes(ext)) {
+                    return 'Format file "' + (ext ? '.' + ext : 'tidak dikenal') + '" tidak didukung. Gunakan JPG, PNG, WEBP, atau GIF.';
+                }
+                if (file.type && !allowedMimes.includes(file.type.toLowerCase())) {
+                    return 'Tipe file "' + file.type + '" bukan gambar yang didukung. Gunakan JPG, PNG, WEBP, atau GIF.';
+                }
+                if (file.size <= 0) {
+                    return 'File gambar kosong atau tidak dapat dibaca.';
+                }
+                if (file.size > maxBytes) {
+                    return 'Ukuran gambar (' + formatBytes(file.size) + ') melebihi batas maksimal ' + maxLabel + '.';
+                }
+                return '';
+            }
+
+            function showFilePreview(file) {
+                revokeObjectUrl();
+                currentObjectUrl = URL.createObjectURL(file);
+
+                const probe = new Image();
+                probe.onload = function () {
+                    thumb.src = currentObjectUrl;
+                    filenameEl.textContent = file.name;
+                    metaEl.textContent = formatBytes(file.size) + ' • ' + probe.naturalWidth + ' × ' + probe.naturalHeight + ' px';
+                    setBadgeMode('new');
+                    if (clearLabel) {
+                        clearLabel.textContent = existingUrl ? 'Kembalikan Gambar Lama' : 'Hapus Pilihan';
+                    }
+                    clearBtn.classList.remove('hidden');
+                    emptyState.classList.add('hidden');
+                    emptyState.classList.remove('flex');
+                    previewState.classList.remove('hidden');
+                    previewState.classList.add('flex');
+                };
+                probe.onerror = function () {
+                    revokeObjectUrl();
+                    if (input) input.value = '';
+                    showError('File tidak dapat dibaca sebagai gambar. Pastikan file gambar JPG, PNG, WEBP, atau GIF tidak rusak.');
+                };
+                probe.src = currentObjectUrl;
+            }
+
+            function handleFiles(files) {
+                if (!files || !files.length) return;
+                const file = files[0];
+                const err = validateFile(file);
+                if (err) {
+                    showError(err);
+                    if (input) input.value = '';
+                    return;
+                }
+                hideError();
+
+                if (typeof DataTransfer !== 'undefined') {
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    input.files = dt.files;
+                }
+                showFilePreview(file);
+            }
+
+            dropzone.addEventListener('click', function (e) {
+                if (e.target.closest('#package-upload-clear-btn') || e.target.closest('#package-upload-change-btn')) return;
+                input.click();
+            });
+            dropzone.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    input.click();
+                }
+            });
+            if (changeBtn) {
+                changeBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    input.click();
+                });
+            }
+            if (clearBtn) {
+                clearBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    hideError();
+                    restoreDefaultState();
+                });
+            }
+
+            input.addEventListener('change', function () {
+                if (input.files && input.files.length > 0) {
+                    handleFiles(input.files);
+                }
+            });
+
+            ['dragenter', 'dragover'].forEach(function (evtName) {
+                dropzone.addEventListener(evtName, function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.add('lb-dropzone-active');
+                });
+            });
+            ['dragleave', 'drop'].forEach(function (evtName) {
+                dropzone.addEventListener(evtName, function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.remove('lb-dropzone-active');
+                });
+            });
+            dropzone.addEventListener('drop', function (e) {
+                const dt = e.dataTransfer;
+                if (dt && dt.files && dt.files.length > 0) {
+                    handleFiles(dt.files);
+                }
+            });
+
+            if (existingUrl && thumb.complete && thumb.naturalWidth > 0) {
+                metaEl.textContent = 'Resolusi ' + thumb.naturalWidth + ' × ' + thumb.naturalHeight + ' px • Klik atau seret gambar baru untuk mengganti.';
+            } else if (existingUrl) {
+                thumb.addEventListener('load', function () {
+                    if (currentObjectUrl) return;
+                    if (thumb.naturalWidth > 0) {
+                        metaEl.textContent = 'Resolusi ' + thumb.naturalWidth + ' × ' + thumb.naturalHeight + ' px • Klik atau seret gambar baru untuk mengganti.';
+                    }
+                }, { once: true });
+            }
+
+            window.addEventListener('beforeunload', revokeObjectUrl);
+        })();
 
         // Hapus paket (form POST + CSRF): konfirmasi lewat confirmDialog, lalu kirim form.
         function confirmPackageDelete(ev, form) {

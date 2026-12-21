@@ -46,7 +46,7 @@ $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
 
 ?>
 <!DOCTYPE html>
-<html class="light" lang="en">
+<html class="light" lang="id">
 
 <head>
     <meta charset="utf-8" />
@@ -55,7 +55,7 @@ $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <link href="https://fonts.googleapis.com" rel="preconnect" />
     <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet" />
     <link
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
@@ -67,13 +67,13 @@ $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
-                        "background-light": "#f5f6f8",
-                        "background-dark": "#101622",
-                        "card-dark": "#1e2736",
+                        "primary": "#1d4ed8",
+                        "background-light": "#f7f8fa",
+                        "background-dark": "#0b1120",
+                        "card-dark": "#111827",
                     },
                     fontFamily: {
-                        "display": ["Inter", "sans-serif"]
+                        "display": ["Plus Jakarta Sans", "system-ui", "sans-serif"]
                     },
                     borderRadius: {
                         "DEFAULT": "0.25rem",
@@ -113,7 +113,7 @@ $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
 
     <main class="flex-grow w-full max-w-[1200px] mx-auto px-4 md:px-8 py-6 md:py-10">
         <!-- Breadcrumbs -->
-        <nav class="flex items-center gap-1.5 text-[10px] md:text-xs font-bold uppercase tracking-widest text-slate-400 mb-4 md:mb-8 overflow-x-auto whitespace-nowrap pb-2 md:pb-0 no-scrollbar">
+        <nav class="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 mb-4 md:mb-6 overflow-x-auto whitespace-nowrap pb-2 md:pb-0 no-scrollbar">
             <a href="<?= BASE_URL ?>home" class="hover:text-primary transition-colors shrink-0">Home</a>
             <span class="material-symbols-outlined text-[12px] md:text-[14px] shrink-0">chevron_right</span>
             <a href="<?= BASE_URL ?>market" class="hover:text-primary transition-colors shrink-0">Market</a>
@@ -161,10 +161,10 @@ $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
                  data-stock="<?= $product['stock'] ?>">
                 
                 <div class="mb-6">
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-[9px] md:text-[10px] font-black uppercase tracking-widest bg-primary/10 text-primary mb-2 md:mb-3">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-primary/10 text-primary dark:text-blue-300 mb-2">
                         <?= htmlspecialchars($product['category_name']) ?>
                     </span>
-                    <h1 class="text-2xl md:text-3xl lg:text-4xl font-black text-slate-900 dark:text-white leading-tight mb-2 md:mb-4">
+                    <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight mb-2 md:mb-4">
                         <?= htmlspecialchars($product['name']) ?>
                     </h1>
                     <div class="flex items-center gap-4 text-sm font-medium">
@@ -192,14 +192,14 @@ $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
                     <div>
                         <span class="text-xs font-bold uppercase text-slate-400 tracking-widest block mb-1">Harga Satuan</span>
                         <div class="flex items-baseline gap-1">
-                            <span class="text-2xl font-black text-slate-900 dark:text-white">Rp <?= number_format($product['price'], 0, ',', '.') ?></span>
+                            <span class="text-xl font-bold text-slate-900 dark:text-white tabular-nums">Rp <?= number_format($product['price'], 0, ',', '.') ?></span>
                             <span class="text-slate-400 font-bold text-sm">/ <?= $unit ?></span>
                         </div>
                     </div>
 
                     <div class="space-y-4 md:space-y-6">
                         <div class="flex items-center justify-between">
-                            <span class="text-[10px] md:text-xs font-bold uppercase text-slate-400 tracking-widest"><?= $isPcsCategory ? 'Jumlah Pesanan' : 'Atur Berat' ?></span>
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400"><?= $isPcsCategory ? 'Jumlah pesanan' : 'Atur berat' ?></span>
                             <div class="flex items-center gap-2 md:gap-3">
                                 <button onclick="updateWeight(this, -<?= $step ?>)" 
                                         class="size-9 md:size-10 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-primary/10 hover:text-primary transition-all border border-transparent hover:border-primary/20">
@@ -218,8 +218,8 @@ $initialQtyDisplay = $isIntegerUnit ? '1' : '1.0';
 
                         <div class="pt-4 border-t border-slate-100 dark:border-white/5 flex items-center justify-between gap-4">
                             <div>
-                                <span class="text-[10px] md:text-xs font-bold uppercase text-slate-400 tracking-widest block mb-1">Total Harga</span>
-                                <span class="text-2xl md:text-3xl font-black text-primary">Rp <span class="total-price-display"><?= number_format($product['price'] * $initialQty, 0, ',', '.') ?></span></span>
+                                <span class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-0.5">Total harga</span>
+                                <span class="text-xl md:text-2xl font-bold text-primary dark:text-blue-400 tabular-nums">Rp <span class="total-price-display"><?= number_format($product['price'] * $initialQty, 0, ',', '.') ?></span></span>
                             </div>
                             <?php if ($isPreorder): ?>
                                 <button onclick="addToCart(this)"

@@ -105,7 +105,7 @@ $page_title = "Pre-Order & DO";
     <?php po_render_head('Rekap Pre-Order'); ?>
 </head>
 
-<body class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased overflow-hidden h-screen flex">
+<body class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php include ROOT_PATH . "includes/admin/header.php"; ?>
@@ -144,21 +144,30 @@ $page_title = "Pre-Order & DO";
                 <?php else: ?>
 
                     <!-- Ringkasan -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 p-4">
-                            <p class="text-xs font-medium text-slate-500">Pesanan</p>
-                            <p class="text-3xl font-black text-slate-900 dark:text-white mt-1"><?= (int) $recap['order_count'] ?></p>
-                            <p class="text-xs text-slate-500 mt-1"><?= $cod ?> COD · <?= $trf ?> Transfer</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="lb-kpi-card lb-glass-card rounded-xl border p-4">
+                            <i class="fa-solid fa-bag-shopping lb-kpi-bg-icon text-primary" aria-hidden="true"></i>
+                            <div class="relative z-10">
+                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Pesanan</p>
+                                <p class="text-2xl font-bold text-slate-900 dark:text-white mt-1.5 tabular-nums"><?= (int) $recap['order_count'] ?></p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1"><?= $cod ?> COD · <?= $trf ?> Transfer</p>
+                            </div>
                         </div>
-                        <div class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 p-4">
-                            <p class="text-xs font-medium text-slate-500">Total ayam dipesan</p>
-                            <p class="text-3xl font-black text-slate-900 dark:text-white mt-1 tabular-nums"><?= po_e(po_units_text($recap['totals_by_unit'] ?? ['kg' => ['ordered' => $recap['totals']['ordered_kg']]])) ?></p>
-                            <p class="text-xs text-slate-500 mt-1"><?php $act = po_units_text($recap['totals_by_unit'] ?? [], 'actual'); ?><?= $act !== '0' ? 'Sudah ditimbang ' . po_e($act) : 'Belum ada yang ditimbang' ?></p>
+                        <div class="lb-kpi-card lb-glass-card rounded-xl border p-4">
+                            <i class="fa-solid fa-scale-balanced lb-kpi-bg-icon text-blue-500" aria-hidden="true"></i>
+                            <div class="relative z-10">
+                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total ayam dipesan</p>
+                                <p class="text-2xl font-bold text-slate-900 dark:text-white mt-1.5 tabular-nums"><?= po_e(po_units_text($recap['totals_by_unit'] ?? ['kg' => ['ordered' => $recap['totals']['ordered_kg']]])) ?></p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1"><?php $act = po_units_text($recap['totals_by_unit'] ?? [], 'actual'); ?><?= $act !== '0' ? 'Sudah ditimbang ' . po_e($act) : 'Belum ada yang ditimbang' ?></p>
+                            </div>
                         </div>
-                        <div class="bg-surface-light dark:bg-surface-dark rounded-xl border <?= $noDo > 0 ? 'border-amber-300 dark:border-amber-700' : 'border-slate-200 dark:border-slate-800' ?> p-4">
-                            <p class="text-xs font-medium text-slate-500">Belum dibuat DO</p>
-                            <p class="text-3xl font-black mt-1 <?= $noDo > 0 ? 'text-amber-600' : 'text-green-600' ?>"><?= $noDo ?></p>
-                            <p class="text-xs text-slate-500 mt-1"><?= $noDo > 0 ? 'Pilih pesanan di bawah lalu Buat DO' : 'Semua pesanan sudah punya DO' ?></p>
+                        <div class="lb-kpi-card lb-glass-card rounded-xl border <?= $noDo > 0 ? 'border-amber-300 dark:border-amber-700' : '' ?> p-4">
+                            <i class="fa-solid fa-truck-ramp-box lb-kpi-bg-icon <?= $noDo > 0 ? 'text-amber-500' : 'text-emerald-500' ?>" aria-hidden="true"></i>
+                            <div class="relative z-10">
+                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Belum dibuat DO</p>
+                                <p class="text-2xl font-bold mt-1.5 tabular-nums <?= $noDo > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400' ?>"><?= $noDo ?></p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1"><?= $noDo > 0 ? 'Pilih pesanan di bawah lalu Buat DO' : 'Semua pesanan sudah punya DO' ?></p>
+                            </div>
                         </div>
                     </div>
 
@@ -333,7 +342,7 @@ $page_title = "Pre-Order & DO";
                     + '<option value="">Otomatis (ikuti pesanan)</option><option value="internal">Kurir sendiri</option><option value="biteship">Biteship</option></select></label>'
                     + '<label class="block"><span class="block text-xs font-semibold text-slate-600 mb-1">Nama kurir (opsional)</span>'
                     + '<input id="po-courier" list="kurir-list" autocomplete="off" class="w-full min-h-[48px] rounded-lg border border-slate-300 px-3 text-base"></label></div>',
-                showCancelButton: true, confirmButtonColor: '#0d59f2', confirmButtonText: 'Buat DO', cancelButtonText: 'Batal',
+                showCancelButton: true, confirmButtonColor: '#1d4ed8', confirmButtonText: 'Buat DO', cancelButtonText: 'Batal',
                 preConfirm: () => ({ method: document.getElementById('po-method').value, courier: document.getElementById('po-courier').value.trim() })
             });
             if (!r.isConfirmed) return;

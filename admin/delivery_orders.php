@@ -32,7 +32,7 @@ if ($action === 'weigh') {
         <?php po_render_head('Timbang DO'); ?>
     </head>
 
-    <body class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display antialiased overflow-hidden h-screen flex">
+    <body class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
         <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
         <main class="flex-1 flex flex-col h-full relative overflow-hidden">
             <?php include ROOT_PATH . "includes/admin/header.php"; ?>
@@ -152,7 +152,7 @@ if ($action === 'weigh') {
                         <div class="w-full">
                             <div class="flex justify-between items-baseline mb-2 text-sm">
                                 <span class="text-slate-500"><?= $isCod ? 'Total tagihan COD' : 'Total (transfer, tetap)' ?></span>
-                                <span id="grand" class="text-lg font-black text-slate-900 dark:text-white tabular-nums"><?= po_rp($baseTotal) ?></span>
+                                <span id="grand" class="text-lg font-bold text-slate-900 dark:text-white tabular-nums"><?= po_rp($baseTotal) ?></span>
                             </div>
                             <button type="button" id="save-btn" class="w-full min-h-[52px] rounded-lg bg-primary text-white font-bold text-base hover:bg-blue-700 disabled:opacity-60">
                                 <?= $nextId ? 'Simpan &amp; Lanjut ke DO Berikutnya' : 'Simpan Timbangan' ?>
@@ -325,7 +325,7 @@ $cardDefs = [
     <?php po_render_head('Delivery Order'); ?>
 </head>
 
-<body class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display antialiased overflow-hidden h-screen flex">
+<body class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php include ROOT_PATH . "includes/admin/header.php"; ?>
@@ -360,7 +360,7 @@ $cardDefs = [
                         <?php foreach ($cardDefs as $k => [$lbl, $ic, $tc]): $on = $fSt === $k; ?>
                             <a href="?date=<?= po_e($date) ?><?= $on ? '' : '&st=' . $k ?>" class="rounded-xl border p-4 min-h-[88px] bg-surface-light dark:bg-surface-dark <?= $on ? 'border-primary ring-1 ring-primary' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50' ?>" <?= $on ? 'aria-current="true"' : '' ?>>
                                 <p class="text-xs font-medium text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[16px] <?= $tc ?>"><?= $ic ?></span><?= $lbl ?></p>
-                                <p class="text-3xl font-black text-slate-900 dark:text-white mt-1"><?= (int) $groups[$k] ?></p>
+                                <p class="text-2xl font-bold text-slate-900 dark:text-white mt-1"><?= (int) $groups[$k] ?></p>
                             </a>
                         <?php endforeach; ?>
                     </div>
@@ -411,7 +411,7 @@ $cardDefs = [
                                 </ul>
                                 <div class="flex items-center justify-between text-sm border-t border-slate-100 dark:border-slate-800 pt-2">
                                     <span class="text-slate-500"><?= $d['is_cod'] ? 'Tagih COD' : 'Total' ?></span>
-                                    <span class="font-black text-slate-900 dark:text-white tabular-nums"><?= po_rp($d['order_total']) ?></span>
+                                    <span class="font-bold text-slate-900 dark:text-white tabular-nums"><?= po_rp($d['order_total']) ?></span>
                                 </div>
                                 <?php if ($d['method'] === 'internal' && !empty($d['courier_name'])): ?>
                                     <p class="text-xs text-slate-500">Kurir: <strong><?= po_e($d['courier_name']) ?></strong></p>

@@ -36,23 +36,24 @@ $total_pages = ceil($total_rows / $limit);
     <title>Log Aktivitas Admin - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
-        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "background-light": "#f5f6f8",
                         "background-dark": "#101622",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                     },
                     fontFamily: {
-                        "display": ["Inter", "sans-serif"]
+                        "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"]
                     },
                 },
             },
@@ -61,7 +62,7 @@ $total_pages = ceil($total_rows / $limit);
 </head>
 
 <body
-    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased overflow-hidden h-screen flex">
+    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
 
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
 
@@ -125,7 +126,7 @@ $total_pages = ceil($total_rows / $limit);
                                                 </div>
                                             </td>
                                             <td class="px-6 py-4 text-center">
-                                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider <?php
+                                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold tracking-normal <?php
                                                     $action = strtoupper($row['action']);
                                                     if(strpos($action, 'LOGIN') !== false) echo 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400';
                                                     elseif(strpos($action, 'CREATE') !== false || strpos($action, 'TAMBAH') !== false) echo 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400';

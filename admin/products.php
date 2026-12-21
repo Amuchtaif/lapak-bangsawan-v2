@@ -2,6 +2,7 @@
 require("auth_session.php");
 require_once dirname(__DIR__) . "/config/init.php";
 require_once ROOT_PATH . "helpers/short_code.php";
+require_once ROOT_PATH . "helpers/image_upload.php";
 require(ROOT_PATH . "includes/admin/notification_logic.php");
 
 if (isset($_GET['ajax'])) {
@@ -67,6 +68,24 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
     $_SESSION['status_type'] = "error";
     header("Location: products");
     exit();
+}
+
+/** Konversi nilai ukuran php.ini (mis. 2M, 512K) ke byte. */
+function products_ini_size_bytes(string $value): int
+{
+    return lb_ini_size_bytes($value);
+}
+
+/** Batas ukuran unggahan gambar produk (maks. 5 MB atau batas php.ini jika lebih kecil). */
+function products_max_upload_bytes(): int
+{
+    return lb_max_image_upload_bytes();
+}
+
+/** Validasi ketat & simpan gambar produk (delegasi ke helpers/image_upload.php). */
+function products_save_uploaded_image(array $file, string $target_dir, string &$error, bool $require_uploaded_file = true): ?string
+{
+    return lb_save_uploaded_image($file, $target_dir, $error, 'assets/uploads/products/', $require_uploaded_file);
 }
 
 /** Jalankan INSERT/UPDATE produk; galat database (mis. short code kembar) jadi pesan, bukan error fatal. */
@@ -147,14 +166,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         }
         $short_code = mysqli_real_escape_string($conn, $short_code_raw);
         $image_path = '';
-        if (isset($_FILES['image']) && $_FILES['image']['error'] == 0) {
-            $target_dir = "../assets/uploads/products/";
-            if (!file_exists($target_dir))
-                @mkdir($target_dir, 0777, true);
-            $new_name = time() . '_' . basename($_FILES["image"]["name"]);
-            $target_file = $target_dir . $new_name;
-            if (compress_image($_FILES["image"]["tmp_name"], $target_file, 80)) {
-                $image_path = "assets/uploads/products/" . $new_name;
+        if ($error === '' && isset($_FILES['image'])) {
+            $uploaded_path = products_save_uploaded_image($_FILES['image'], ROOT_PATH . 'assets/uploads/products/', $error);
+            if ($uploaded_path !== null) {
+                $image_path = mysqli_real_escape_string($conn, $uploaded_path);
             }
         }
 
@@ -170,7 +185,19 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
             $sql = "INSERT INTO products (category_id, partner_id, product_type, short_code, name, slug, description, price, buy_price, stock, unit, image, weight, status) VALUES ($category_id, $partner_id, '$product_type', '$short_code', '$name', '$slug', '$description', $price, $buy_price, $stock, '$unit', '$image_path', $weight, '$status')";
             if (products_try_query($conn, $sql, $error)) {
-                log_activity("ADD_PRODUCT", "Menambahkan produk baru: $name");
+                $new_product_id = (int) $conn->insert_id;
+                if ($new_product_id > 0 && $stock > 0 && !empty($_SESSION['user_id'])) {
+                    $adj_admin_id = (int) $_SESSION['user_id'];
+                    $adj_reason = 'Initial';
+                    $adj_notes = 'Stok awal produk baru';
+                    $adj_stmt = $conn->prepare("INSERT INTO stock_adjustments (product_id, qty_adjusted, reason, notes, admin_id) VALUES (?, ?, ?, ?, ?)");
+                    if ($adj_stmt) {
+                        $adj_stmt->bind_param("idssi", $new_product_id, $stock, $adj_reason, $adj_notes, $adj_admin_id);
+                        $adj_stmt->execute();
+                        $adj_stmt->close();
+                    }
+                }
+                log_activity("ADD_PRODUCT", "Menambahkan produk baru: $name (stok awal: $stock $unit)");
                 $_SESSION['status_msg'] = "Produk ditambahkan.";
                 $_SESSION['status_type'] = "success";
                 header("Location: $filtered_redirect");
@@ -189,7 +216,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $product_type = mysqli_real_escape_string($conn, $_POST['product_type'] ?? 'internal');
             $partner_id = ($product_type == 'consignment' && !empty($_POST['partner_id'])) ? intval($_POST['partner_id']) : 'NULL';
 
-            $sql = "UPDATE products SET category_id=$category_id, partner_id=$partner_id, product_type='$product_type', short_code='$short_code', name='$name', slug='$slug', description='$description', price=$price, buy_price=$buy_price, stock=$stock, unit='$unit', weight=$weight, status='$status'";
+            $sql = "UPDATE products SET category_id=$category_id, partner_id=$partner_id, product_type='$product_type', short_code='$short_code', name='$name', slug='$slug', description='$description', price=$price, buy_price=$buy_price, unit='$unit', weight=$weight, status='$status'";
             if ($image_path)
                 $sql .= ", image='$image_path'";
             $sql .= " WHERE id=$id";
@@ -293,7 +320,7 @@ $stat_low = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock > 0 AND
 $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND is_package = 0")->fetch_assoc()['c'];
 ?>
 <!DOCTYPE html>
-<html class="light" lang="en">
+<html class="light" lang="id">
 
 <head>
     <meta charset="utf-8" />
@@ -301,26 +328,24 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
     <title>Product Management - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap"
-        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
-    <link
-        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
-        rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "background-light": "#f5f6f8",
                         "background-dark": "#101622",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                     },
                     fontFamily: {
-                        "display": ["Inter", "sans-serif"]
+                        "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"]
                     },
                     borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "2xl": "1rem", "full": "9999px" },
                 },
@@ -344,6 +369,33 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
 
         .dark ::-webkit-scrollbar-thumb {
             background: #475569;
+        }
+
+        .lb-checkerboard {
+            background-image:
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 16px 16px;
+            background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+            background-color: #f8fafc;
+        }
+
+        .dark .lb-checkerboard {
+            background-image:
+                linear-gradient(45deg, #334155 25%, transparent 25%),
+                linear-gradient(-45deg, #334155 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #334155 75%),
+                linear-gradient(-45deg, transparent 75%, #334155 75%);
+            background-color: #1e293b;
+        }
+
+        .lb-dropzone-active {
+            border-color: #1d4ed8 !important;
+            background-color: rgba(13, 89, 242, 0.06) !important;
+            box-shadow: 0 0 0 4px rgba(13, 89, 242, 0.12);
+            transform: translateY(-1px);
         }
     </style>
 </head>
@@ -383,7 +435,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                     ?>
                     <!-- Form View -->
                     <div
-                        class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 p-6 max-w-full overflow-visible">
+                        class="lb-glass-card rounded-xl border p-6 max-w-full overflow-visible">
                         <h2 class="text-xl font-bold text-slate-900 dark:text-white mb-6">
                             <?php echo isset($edit_row) ? 'Ubah Produk' : 'Tambah Produk Baru'; ?>
                         </h2>
@@ -410,7 +462,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                     <input type="text" name="name" required value="<?php echo htmlspecialchars((string) ($form_data['name'] ?? ($edit_row['name'] ?? '')), ENT_QUOTES, 'UTF-8'); ?>"
                                         class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary">
                                 </div>
-                                <div>
+                                <div class="min-w-0">
                                     <label
                                         class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Kategori</label>
                                     <div class="custom-select-wrapper relative">
@@ -438,7 +490,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                 ?>
                                             </span>
                                             <span
-                                                class="material-icons-round text-slate-400 selected-icon transition-transform">expand_more</span>
+                                                class="material-icons-round text-slate-400 selected-icon transition-transform shrink-0">expand_more</span>
                                         </button>
                                         <div
                                             class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl opacity-0 translate-y-2 transition-all duration-200 overflow-hidden">
@@ -509,15 +561,28 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                     </div>
                                 </div>
                                 <div>
-                                    <label
-                                        class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Stok</label>
-                                    <input type="number" step="0.5" name="stock" id="stock-input" required
-                                        value="<?= htmlspecialchars($form_value('stock', $edit_row['stock'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
-                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary">
-                                    <p id="stock-hint" class="text-xs text-slate-500 mt-1 hidden">For Frozen Food, stock
-                                        must be an integer.</p>
+                                    <label for="stock-input"
+                                        class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                                        <?= $edit_row ? 'Stok Saat Ini' : 'Stok Awal' ?>
+                                    </label>
+                                    <?php if ($edit_row): ?>
+                                        <input type="number" step="0.5" name="stock" id="stock-input" readonly
+                                            value="<?= htmlspecialchars($edit_row['stock'] ?? '0', ENT_QUOTES, 'UTF-8') ?>"
+                                            class="w-full rounded-lg border-slate-200 bg-slate-100 dark:bg-slate-800/60 dark:border-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed tabular-nums">
+                                        <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                                            Stok dikunci agar riwayat mutasi tetap tercatat.
+                                            <a href="inventory/adjust?product_id=<?= (int) $edit_row['id'] ?>"
+                                                class="font-semibold text-primary hover:underline">Tambah / sesuaikan stok &rarr;</a>
+                                        </p>
+                                    <?php else: ?>
+                                        <input type="number" step="0.5" name="stock" id="stock-input" required
+                                            value="<?= htmlspecialchars($form_value('stock', ''), ENT_QUOTES, 'UTF-8') ?>"
+                                            class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary">
+                                        <p id="stock-hint" class="text-xs text-slate-500 mt-1 hidden">Untuk produk satuan, stok harus bilangan bulat.</p>
+                                        <p class="text-xs text-slate-400 mt-1">Stok awal otomatis dicatat ke riwayat mutasi stok.</p>
+                                    <?php endif; ?>
                                 </div>
-                                <div>
+                                <div class="min-w-0">
                                     <label
                                         class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Unit</label>
                                     <div class="custom-select-wrapper relative">
@@ -532,7 +597,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                 <?= htmlspecialchars($form_unit, ENT_QUOTES, 'UTF-8') ?>
                                             </span>
                                             <span
-                                                class="material-icons-round text-slate-400 selected-icon transition-transform">expand_more</span>
+                                                class="material-icons-round text-slate-400 selected-icon transition-transform shrink-0">expand_more</span>
                                         </button>
                                         <div
                                             class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl opacity-0 translate-y-2 transition-all duration-200 overflow-hidden">
@@ -573,15 +638,124 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                     class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary"><?= htmlspecialchars($form_value('description', $edit_row['description'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
                             </div>
 
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Gambar
-                                    Produk</label>
-                                <input type="file" name="image"
-                                    class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20">
-                                <?php if (isset($edit_row['image']) && $edit_row['image']): ?>
-                                    <div class="mt-2 text-xs text-slate-500">Gambar Saat Ini:</div>
-                                    <img src="../<?php echo htmlspecialchars((string) $edit_row['image'], ENT_QUOTES, 'UTF-8'); ?>"
-                                        class="h-16 w-16 object-cover rounded mt-1 border border-slate-200">
+                            <?php
+                            $max_upload_bytes = products_max_upload_bytes();
+                            $max_upload_mb = rtrim(rtrim(number_format($max_upload_bytes / (1024 * 1024), 1, '.', ''), '0'), '.');
+                            $existing_image = trim((string) ($edit_row['image'] ?? ''));
+                            $existing_image_ext = strtolower(pathinfo($existing_image, PATHINFO_EXTENSION));
+                            $existing_is_valid_image = $existing_image !== '' && in_array($existing_image_ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true);
+                            $existing_image_url = $existing_is_valid_image ? '../' . ltrim($existing_image, '/') : '';
+                            $existing_image_name = $existing_image !== '' ? basename($existing_image) : '';
+                            ?>
+                            <div id="product-uploader-root"
+                                data-max-bytes="<?= (int) $max_upload_bytes ?>"
+                                data-max-label="<?= htmlspecialchars($max_upload_mb, ENT_QUOTES, 'UTF-8') ?> MB"
+                                data-existing-url="<?= htmlspecialchars($existing_image_url, ENT_QUOTES, 'UTF-8') ?>"
+                                data-existing-name="<?= htmlspecialchars($existing_image_name, ENT_QUOTES, 'UTF-8') ?>"
+                                data-existing-invalid="<?= ($existing_image !== '' && !$existing_is_valid_image) ? '1' : '0' ?>">
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <label for="product-image-input" class="block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                        Gambar Produk
+                                    </label>
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                                        <span class="material-icons-round text-[13px]">verified_user</span>
+                                        Khusus Gambar
+                                    </span>
+                                </div>
+
+                                <input type="file" id="product-image-input" name="image"
+                                    accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+                                    class="sr-only">
+
+                                <!-- Premium Dropzone -->
+                                <div id="product-upload-dropzone" role="button" tabindex="0"
+                                    aria-label="Unggah gambar produk. Klik atau seret file gambar ke area ini."
+                                    class="group relative rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-gradient-to-br from-slate-50 via-white to-blue-50/40 dark:from-slate-800/80 dark:via-slate-900/60 dark:to-blue-950/20 p-5 md:p-6 transition-all duration-200 cursor-pointer hover:border-primary/70 hover:shadow-md hover:shadow-primary/5 focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary">
+
+                                    <!-- Empty State -->
+                                    <div id="product-upload-empty" class="<?= $existing_is_valid_image ? 'hidden' : 'flex' ?> flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+                                        <div class="relative shrink-0">
+                                            <div class="h-16 w-16 rounded-2xl bg-gradient-to-br from-primary to-blue-400 text-white shadow-lg shadow-primary/25 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+                                                <span class="material-icons-round text-3xl">add_photo_alternate</span>
+                                            </div>
+                                            <span class="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-white dark:bg-slate-900 text-primary shadow border border-slate-200 dark:border-slate-700">
+                                                <span class="material-icons-round text-sm">upload</span>
+                                            </span>
+                                        </div>
+                                        <div class="flex-1 min-w-0">
+                                            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                                                Seret &amp; lepas gambar di sini, atau
+                                                <span class="text-primary underline decoration-primary/40 underline-offset-2 group-hover:decoration-primary">pilih file</span>
+                                            </p>
+                                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                                Rasio persegi (1:1) direkomendasikan agar tampilan di katalog tetap rapi.
+                                            </p>
+                                            <div class="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                                                <span class="rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">JPG</span>
+                                                <span class="rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">PNG</span>
+                                                <span class="rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">WEBP</span>
+                                                <span class="rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">GIF</span>
+                                                <span class="text-[11px] text-slate-400 dark:text-slate-500 ml-1">&bull; Maks. <?= htmlspecialchars($max_upload_mb, ENT_QUOTES, 'UTF-8') ?> MB</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Preview State -->
+                                    <div id="product-upload-preview" class="<?= $existing_is_valid_image ? 'flex' : 'hidden' ?> flex-col sm:flex-row items-center gap-4">
+                                        <div class="relative shrink-0 h-28 w-28 sm:h-32 sm:w-32 rounded-xl overflow-hidden lb-checkerboard border border-slate-200 dark:border-slate-700 shadow-sm">
+                                            <img id="product-upload-thumb"
+                                                src="<?= htmlspecialchars($existing_image_url, ENT_QUOTES, 'UTF-8') ?>"
+                                                alt="Preview gambar produk"
+                                                class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
+                                            <div class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/25 transition-colors flex items-center justify-center">
+                                                <span class="material-icons-round text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow text-2xl">photo_camera</span>
+                                            </div>
+                                        </div>
+                                        <div class="flex-1 min-w-0 w-full text-center sm:text-left">
+                                            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1.5">
+                                                <span id="product-upload-badge"
+                                                    class="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                                                    <span id="product-upload-badge-text">Gambar saat ini</span>
+                                                </span>
+                                            </div>
+                                            <p id="product-upload-filename" class="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
+                                                <?= htmlspecialchars($existing_image_name, ENT_QUOTES, 'UTF-8') ?>
+                                            </p>
+                                            <p id="product-upload-meta" class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                                Seret gambar baru ke area ini atau klik tombol di bawah untuk mengganti.
+                                            </p>
+                                            <div class="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                                                <button type="button" id="product-upload-change-btn"
+                                                    class="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary px-3 py-1.5 text-xs font-semibold transition-colors">
+                                                    <span class="material-icons-round text-[15px]">swap_horiz</span>
+                                                    Ganti Gambar
+                                                </button>
+                                                <button type="button" id="product-upload-clear-btn"
+                                                    class="hidden inline-flex items-center gap-1.5 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 dark:bg-slate-800 dark:hover:bg-red-900/30 dark:hover:text-red-300 text-slate-600 dark:text-slate-300 px-3 py-1.5 text-xs font-semibold transition-colors">
+                                                    <span class="material-icons-round text-[15px]">close</span>
+                                                    <span id="product-upload-clear-label">Hapus Pilihan</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Inline Validation Error -->
+                                <div id="product-upload-error" role="alert"
+                                    class="hidden mt-2.5 flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-800/70 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:text-red-300">
+                                    <span class="material-icons-round text-base shrink-0 mt-0.5">error_outline</span>
+                                    <span id="product-upload-error-text"></span>
+                                </div>
+
+                                <?php if ($existing_image !== '' && !$existing_is_valid_image): ?>
+                                    <div id="product-upload-legacy-warn"
+                                        class="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:text-amber-200">
+                                        <span class="material-icons-round text-base shrink-0 mt-0.5">warning_amber</span>
+                                        <span>
+                                            File produk lama (<code class="font-mono font-semibold"><?= htmlspecialchars($existing_image_name, ENT_QUOTES, 'UTF-8') ?></code>) bukan format gambar yang didukung. Silakan unggah ulang gambar JPG, PNG, WEBP, atau GIF.
+                                        </span>
+                                    </div>
                                 <?php endif; ?>
                             </div>
 
@@ -596,86 +770,87 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                     </div>
                 <?php else: ?>
 
-                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mt-2">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
-                            <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Manajemen Produk
-                            </h2>
-                            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Kelola inventaris dan stok produk
-                                Anda.</p>
+                            <h1 class="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Manajemen Produk</h1>
+                            <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Kelola katalog, harga, dan stok produk</p>
                         </div>
                         <a href="?action=add<?php echo $query_string ? '&' . $query_string : ''; ?>"
-                            class="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 shadow-sm shadow-blue-500/30">
-                            <span class="material-icons-round text-sm">add</span>
+                            class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 shrink-0">
+                            <span class="material-icons-round text-base" aria-hidden="true">add</span>
                             <span>Tambah Produk</span>
                         </a>
                     </div>
 
-
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div
-                            class="bg-surface-light dark:bg-surface-dark p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
-                            <div class="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-full text-primary">
-                                <span class="material-icons-round text-2xl">inventory_2</span>
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <a href="products"
+                            class="lb-kpi-card lb-glass-card block p-5 rounded-xl border">
+                            <i class="fa-solid fa-boxes-stacked lb-kpi-bg-icon text-7xl text-primary" aria-hidden="true"></i>
+                            <div class="relative z-10">
+                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total produk</p>
+                                <p class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums"><?= number_format((int) $stat_total, 0, ',', '.') ?></p>
+                                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Semua produk reguler</p>
                             </div>
-                            <div>
-                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Produk</p>
-                                <h3 class="text-2xl font-bold text-slate-900 dark:text-white"><?php echo $stat_total; ?>
-                                </h3>
-                            </div>
-                        </div>
-                        <div
-                            class="bg-surface-light dark:bg-surface-dark p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
-                            <div class="p-3 bg-emerald-50 dark:bg-emerald-900/30 rounded-full text-emerald-600 dark:text-emerald-400">
-                                <span class="material-icons-round text-2xl">toggle_on</span>
-                            </div>
-                            <div>
-                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Produk Aktif / Nonaktif</p>
-                                <div class="flex items-baseline gap-2">
-                                    <h3 id="stat-active-count" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400"><?php echo $stat_active; ?></h3>
-                                    <span class="text-xs text-slate-400 font-medium">/ <span id="stat-inactive-count"><?php echo $stat_inactive; ?></span> nonaktif</span>
+                        </a>
+                        <a href="products?status=active"
+                            class="lb-kpi-card lb-glass-card block p-5 rounded-xl border">
+                            <i class="fa-solid fa-circle-check lb-kpi-bg-icon text-7xl text-emerald-500" aria-hidden="true"></i>
+                            <div class="relative z-10">
+                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Aktif / nonaktif</p>
+                                <div class="mt-2 flex items-baseline gap-2 tabular-nums">
+                                    <span id="stat-active-count" class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400"><?= (int) $stat_active ?></span>
+                                    <span class="text-xs text-slate-400">/ <span id="stat-inactive-count"><?= (int) $stat_inactive ?></span> nonaktif</span>
                                 </div>
+                                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Tampil di toko &amp; POS</p>
                             </div>
-                        </div>
-                        <div
-                            class="bg-surface-light dark:bg-surface-dark p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
-                            <div class="p-3 bg-orange-50 dark:bg-orange-900/30 rounded-full text-orange-500">
-                                <span class="material-icons-round text-2xl">warning</span>
+                        </a>
+                        <a href="products?stock_status=low_stock"
+                            class="lb-kpi-card lb-glass-card block p-5 rounded-xl border">
+                            <i class="fa-solid fa-triangle-exclamation lb-kpi-bg-icon text-7xl text-amber-500" aria-hidden="true"></i>
+                            <div class="relative z-10">
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Stok rendah</p>
+                                    <?php if ((int) $stat_low > 0): ?>
+                                        <span class="text-[11px] font-medium text-amber-600 dark:text-amber-400">Pantau</span>
+                                    <?php endif; ?>
+                                </div>
+                                <p class="mt-2 text-2xl font-bold tracking-tight <?= (int) $stat_low > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white' ?> tabular-nums"><?= (int) $stat_low ?></p>
+                                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Sisa stok 1–5 unit</p>
                             </div>
-                            <div>
-                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Stok Rendah</p>
-                                <h3 class="text-2xl font-bold text-slate-900 dark:text-white"><?php echo $stat_low; ?></h3>
+                        </a>
+                        <a href="products?stock_status=out_of_stock"
+                            class="lb-kpi-card lb-glass-card block p-5 rounded-xl border">
+                            <i class="fa-solid fa-circle-xmark lb-kpi-bg-icon text-7xl text-red-500" aria-hidden="true"></i>
+                            <div class="relative z-10">
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Stok habis</p>
+                                    <?php if ((int) $stat_out > 0): ?>
+                                        <span class="text-[11px] font-medium text-red-600 dark:text-red-400">Restock</span>
+                                    <?php endif; ?>
+                                </div>
+                                <p class="mt-2 text-2xl font-bold tracking-tight <?= (int) $stat_out > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-white' ?> tabular-nums"><?= (int) $stat_out ?></p>
+                                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Produk stok 0</p>
                             </div>
-                        </div>
-                        <div
-                            class="bg-surface-light dark:bg-surface-dark p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
-                            <div class="p-3 bg-red-50 dark:bg-red-900/30 rounded-full text-red-500">
-                                <span class="material-icons-round text-2xl">remove_shopping_cart</span>
-                            </div>
-                            <div>
-                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Stok Habis</p>
-                                <h3 class="text-2xl font-bold text-slate-900 dark:text-white"><?php echo $stat_out; ?></h3>
-                            </div>
-                        </div>
+                        </a>
                     </div>
 
                     <!-- Filter Bar -->
                     <div
-                        class="bg-surface-light dark:bg-surface-dark p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                        <form action="" method="GET" class="flex flex-col md:flex-row gap-4">
-                            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        class="lb-glass-card relative z-20 p-4 rounded-xl border">
+                        <form action="" method="GET" class="flex flex-col md:flex-row gap-3">
+                            <div class="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                                 <!-- Search Product -->
-                                <div>
-                                    <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Cari Produk</label>
-                                    <input type="text" name="search" placeholder="Nama atau deskripsi..."
-                                        value="<?php echo htmlspecialchars($_GET['search'] ?? ''); ?>"
-                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700 px-4 py-2 text-sm focus:ring-primary focus:border-primary text-slate-900 dark:text-white">
+                                <div class="min-w-0">
+                                    <label for="filter-product-search" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Cari produk</label>
+                                    <input id="filter-product-search" type="text" name="search" placeholder="Nama produk"
+                                        value="<?php echo htmlspecialchars((string) ($_GET['search'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>"
+                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700 px-3 py-2 text-sm focus:ring-primary focus:border-primary text-slate-900 dark:text-white">
                                 </div>
 
                                 <!-- Category Filter -->
-                                <div>
+                                <div class="min-w-0">
                                     <label
-                                        class="block text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Kategori</label>
+                                        class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Kategori</label>
                                     <div class="custom-select-wrapper relative"
                                         data-onchange="this.closest('form').submit()">
                                         <select name="category_id" class="hidden">
@@ -687,8 +862,8 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                             <?php endforeach; ?>
                                         </select>
                                         <button type="button"
-                                            class="custom-select-trigger w-full flex items-center justify-between rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700 px-4 py-2 text-sm focus:ring-primary focus:border-primary transition-all text-left">
-                                            <span class="selected-label">
+                                            class="custom-select-trigger w-full flex items-center justify-between rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700 px-3 py-2 text-sm focus:ring-primary focus:border-primary transition-colors text-left">
+                                            <span class="selected-label truncate">
                                                 <?php
                                                 $current_filter_cat = 'Semua Kategori';
                                                 if (isset($_GET['category_id']) && !empty($_GET['category_id'])) {
@@ -703,15 +878,15 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                 ?>
                                             </span>
                                             <span
-                                                class="material-icons-round text-slate-400 selected-icon transition-transform">expand_more</span>
+                                                class="material-icons-round text-slate-400 selected-icon transition-transform shrink-0">expand_more</span>
                                         </button>
                                         <div
-                                            class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl opacity-0 translate-y-2 transition-all duration-200 overflow-hidden">
+                                            class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg opacity-0 translate-y-2 transition-[opacity,transform] duration-200 overflow-hidden">
                                             <div class="max-h-60 overflow-y-auto p-2 dropdown-options-scroll">
-                                                <div class="custom-option px-4 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm"
+                                                <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm"
                                                     data-value="">Semua Kategori</div>
                                                 <?php foreach ($categories as $cat): ?>
-                                                    <div class="custom-option px-4 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo (isset($_GET['category_id']) && $_GET['category_id'] == $cat['id']) ? 'bg-primary/10 text-primary font-bold' : ''; ?>"
+                                                    <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?php echo (isset($_GET['category_id']) && $_GET['category_id'] == $cat['id']) ? 'bg-primary/10 text-primary font-semibold' : ''; ?>"
                                                         data-value="<?php echo $cat['id']; ?>">
                                                         <?php echo htmlspecialchars($cat['name']); ?>
                                                     </div>
@@ -722,9 +897,8 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                 </div>
 
                                 <!-- Stock Status Filter -->
-                                <div>
-                                    <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Status
-                                         Stok</label>
+                                <div class="min-w-0">
+                                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Status stok</label>
                                     <div class="custom-select-wrapper relative"
                                         data-onchange="this.closest('form').submit()">
                                         <select name="stock_status" class="hidden">
@@ -735,8 +909,8 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                             </option>
                                         </select>
                                         <button type="button"
-                                            class="custom-select-trigger w-full flex items-center justify-between rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700 px-4 py-2 text-sm focus:ring-primary focus:border-primary transition-all text-left">
-                                            <span class="selected-label">
+                                            class="custom-select-trigger w-full flex items-center justify-between rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700 px-3 py-2 text-sm focus:ring-primary focus:border-primary transition-colors text-left">
+                                            <span class="selected-label truncate">
                                                 <?php
                                                 $stock_st = $_GET['stock_status'] ?? '';
                                                 if ($stock_st == 'low_stock')
@@ -748,16 +922,16 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                 ?>
                                             </span>
                                             <span
-                                                class="material-icons-round text-slate-400 selected-icon transition-transform">expand_more</span>
+                                                class="material-icons-round text-slate-400 selected-icon transition-transform shrink-0">expand_more</span>
                                         </button>
                                         <div
-                                            class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl opacity-0 translate-y-2 transition-all duration-200 overflow-hidden">
+                                            class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg opacity-0 translate-y-2 transition-[opacity,transform] duration-200 overflow-hidden">
                                             <div class="max-h-60 overflow-y-auto p-2 dropdown-options-scroll">
-                                                <div class="custom-option px-4 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $stock_st == '' ? 'bg-primary/10 text-primary font-bold' : '' ?>"
+                                                <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $stock_st == '' ? 'bg-primary/10 text-primary font-semibold' : '' ?>"
                                                     data-value="">Semua Stok</div>
-                                                <div class="custom-option px-4 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $stock_st == 'low_stock' ? 'bg-primary/10 text-primary font-bold' : '' ?>"
+                                                <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $stock_st == 'low_stock' ? 'bg-primary/10 text-primary font-semibold' : '' ?>"
                                                     data-value="low_stock">Stok Rendah (≤ 5)</div>
-                                                <div class="custom-option px-4 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $stock_st == 'out_of_stock' ? 'bg-primary/10 text-primary font-bold' : '' ?>"
+                                                <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $stock_st == 'out_of_stock' ? 'bg-primary/10 text-primary font-semibold' : '' ?>"
                                                     data-value="out_of_stock">Stok Habis (0)</div>
                                             </div>
                                         </div>
@@ -765,8 +939,8 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                 </div>
 
                                 <!-- Product Status Filter (Active / Inactive) -->
-                                <div>
-                                    <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Status Produk</label>
+                                <div class="min-w-0">
+                                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Status produk</label>
                                     <div class="custom-select-wrapper relative"
                                         data-onchange="this.closest('form').submit()">
                                         <select name="status" class="hidden">
@@ -775,8 +949,8 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                             <option value="inactive" <?php echo (isset($_GET['status']) && $_GET['status'] == 'inactive') ? 'selected' : ''; ?>>Nonaktif Saja</option>
                                         </select>
                                         <button type="button"
-                                            class="custom-select-trigger w-full flex items-center justify-between rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700 px-4 py-2 text-sm focus:ring-primary focus:border-primary transition-all text-left">
-                                            <span class="selected-label">
+                                            class="custom-select-trigger w-full flex items-center justify-between rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700 px-3 py-2 text-sm focus:ring-primary focus:border-primary transition-colors text-left">
+                                            <span class="selected-label truncate">
                                                 <?php
                                                 $prod_st = $_GET['status'] ?? '';
                                                 if ($prod_st == 'active')
@@ -788,16 +962,16 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                 ?>
                                             </span>
                                             <span
-                                                class="material-icons-round text-slate-400 selected-icon transition-transform">expand_more</span>
+                                                class="material-icons-round text-slate-400 selected-icon transition-transform shrink-0">expand_more</span>
                                         </button>
                                         <div
-                                            class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl opacity-0 translate-y-2 transition-all duration-200 overflow-hidden">
+                                            class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg opacity-0 translate-y-2 transition-[opacity,transform] duration-200 overflow-hidden">
                                             <div class="max-h-60 overflow-y-auto p-2 dropdown-options-scroll">
-                                                <div class="custom-option px-4 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $prod_st == '' ? 'bg-primary/10 text-primary font-bold' : '' ?>"
+                                                <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $prod_st == '' ? 'bg-primary/10 text-primary font-semibold' : '' ?>"
                                                     data-value="">Semua Status</div>
-                                                <div class="custom-option px-4 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $prod_st == 'active' ? 'bg-primary/10 text-primary font-bold' : '' ?>"
+                                                <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $prod_st == 'active' ? 'bg-primary/10 text-primary font-semibold' : '' ?>"
                                                     data-value="active">Aktif Saja</div>
-                                                <div class="custom-option px-4 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $prod_st == 'inactive' ? 'bg-primary/10 text-primary font-bold' : '' ?>"
+                                                <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $prod_st == 'inactive' ? 'bg-primary/10 text-primary font-semibold' : '' ?>"
                                                     data-value="inactive">Nonaktif Saja</div>
                                             </div>
                                         </div>
@@ -805,9 +979,9 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                 </div>
 
                                 <!-- Sort Order -->
-                                <div>
+                                <div class="min-w-0">
                                     <label
-                                        class="block text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Urutan</label>
+                                        class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Urutan</label>
                                     <div class="custom-select-wrapper relative"
                                         data-onchange="this.closest('form').submit()">
                                         <select name="sort" class="hidden">
@@ -815,8 +989,8 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                             <option value="stock_desc" <?php echo (isset($_GET['sort']) && $_GET['sort'] == 'stock_desc') ? 'selected' : ''; ?>>Stok Tertinggi</option>
                                         </select>
                                         <button type="button"
-                                            class="custom-select-trigger w-full flex items-center justify-between rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700 px-4 py-2 text-sm focus:ring-primary focus:border-primary transition-all text-left">
-                                            <span class="selected-label">
+                                            class="custom-select-trigger w-full flex items-center justify-between rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700 px-3 py-2 text-sm focus:ring-primary focus:border-primary transition-colors text-left">
+                                            <span class="selected-label truncate">
                                                 <?php
                                                 $sort = $_GET['sort'] ?? '';
                                                 if ($sort == 'stock_desc')
@@ -826,14 +1000,14 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                 ?>
                                             </span>
                                             <span
-                                                class="material-icons-round text-slate-400 selected-icon transition-transform">expand_more</span>
+                                                class="material-icons-round text-slate-400 selected-icon transition-transform shrink-0">expand_more</span>
                                         </button>
                                         <div
-                                            class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl opacity-0 translate-y-2 transition-all duration-200 overflow-hidden">
+                                            class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg opacity-0 translate-y-2 transition-[opacity,transform] duration-200 overflow-hidden">
                                             <div class="max-h-60 overflow-y-auto p-2 dropdown-options-scroll">
-                                                <div class="custom-option px-4 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $sort == '' ? 'bg-primary/10 text-primary font-bold' : '' ?>"
+                                                <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $sort == '' ? 'bg-primary/10 text-primary font-semibold' : '' ?>"
                                                     data-value="">Terbaru (Default)</div>
-                                                <div class="custom-option px-4 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $sort == 'stock_desc' ? 'bg-primary/10 text-primary font-bold' : '' ?>"
+                                                <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= $sort == 'stock_desc' ? 'bg-primary/10 text-primary font-semibold' : '' ?>"
                                                     data-value="stock_desc">Stok Tertinggi</div>
                                             </div>
                                         </div>
@@ -843,13 +1017,13 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
 
                             <div class="flex items-end gap-2 shrink-0">
                                 <button type="submit"
-                                    class="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-blue-600 rounded-lg transition-all shadow-sm">
-                                    <span class="material-icons-round text-sm">search</span>
+                                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-primary hover:bg-blue-700 rounded-lg transition-colors">
+                                    <span class="material-icons-round text-base" aria-hidden="true">search</span>
                                     <span>Cari</span>
                                 </button>
                                 <a href="products"
-                                    class="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg transition-all shadow-sm">
-                                    <span class="material-icons-round text-sm">restart_alt</span>
+                                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors">
+                                    <span class="material-icons-round text-base" aria-hidden="true">restart_alt</span>
                                     <span>Reset</span>
                                 </a>
                             </div>
@@ -857,131 +1031,147 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                     </div>
 
                     <!-- List View Container for AJAX -->
-                    <div id="product-list-container" class="flex flex-col gap-6">
+                    <div id="product-list-container" class="flex flex-col gap-4">
                         <?php if (isset($_GET['ajax'])):
                             ob_clean();
                         endif; ?>
 
                         <div
-                            class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible">
+                            class="lb-glass-card rounded-xl border overflow-visible">
                             <div class="overflow-x-auto rounded-t-xl">
                                 <table class="w-full text-left text-sm text-slate-500 dark:text-slate-400">
                                     <thead
-                                        class="bg-slate-50 dark:bg-slate-800/50 text-xs uppercase font-semibold text-slate-500">
+                                        class="bg-slate-50 dark:bg-slate-800/50 text-xs font-medium text-slate-500 dark:text-slate-400">
                                         <tr>
-                                            <th class="hidden sm:table-cell px-4 sm:px-6 py-3 sm:py-4">No</th>
-                                            <th class="px-3 sm:px-6 py-3 sm:py-4">Gambar</th>
-                                            <th class="hidden md:table-cell px-4 sm:px-6 py-3 sm:py-4">Short Code</th>
-                                            <th class="px-3 sm:px-6 py-3 sm:py-4">Nama Produk</th>
-                                            <th class="hidden sm:table-cell px-4 sm:px-6 py-3 sm:py-4">Kategori</th>
-                                            <th class="px-3 sm:px-6 py-3 sm:py-4">Harga/Unit</th>
-                                            <th class="px-3 sm:px-6 py-3 sm:py-4">Stok</th>
-                                            <th class="px-3 sm:px-6 py-3 sm:py-4 text-center">Status</th>
-                                            <th class="px-3 sm:px-6 py-3 sm:py-4 text-right">Aksi</th>
+                                            <th class="hidden sm:table-cell px-4 sm:px-5 py-3">No</th>
+                                            <th class="px-3 sm:px-5 py-3">Gambar</th>
+                                            <th class="hidden md:table-cell px-4 sm:px-5 py-3">Kode</th>
+                                            <th class="px-3 sm:px-5 py-3">Produk</th>
+                                            <th class="hidden sm:table-cell px-4 sm:px-5 py-3">Kategori</th>
+                                            <th class="px-3 sm:px-5 py-3">Harga</th>
+                                            <th class="px-3 sm:px-5 py-3">Stok</th>
+                                            <th class="px-3 sm:px-5 py-3 text-center">Status</th>
+                                            <th class="px-3 sm:px-5 py-3 text-right">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                                         <?php
                                         $no = $offset + 1;
+                                        $allowed_list_img_exts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
                                         while ($row = mysqli_fetch_assoc($result)):
+                                            $row_img = trim((string) ($row['image'] ?? ''));
+                                            $row_img_ext = strtolower(pathinfo($row_img, PATHINFO_EXTENSION));
+                                            $row_img_ok = $row_img !== '' && in_array($row_img_ext, $allowed_list_img_exts, true);
+                                            $row_cat = (string) ($row['category_name'] ?? '-');
+                                            $row_name = (string) ($row['name'] ?? '');
+                                            $row_unit = (string) ($row['unit'] ?? '');
                                             ?>
-                                            <tr id="product-row-<?php echo $row['id']; ?>" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-all group <?php echo $row['status'] === 'inactive' ? 'opacity-65 hover:opacity-100 bg-slate-50/50 dark:bg-slate-900/30' : ''; ?>">
-                                                <td class="hidden sm:table-cell px-4 sm:px-6 py-3.5 sm:py-4"><?php echo $no++; ?></td>
-                                                <td class="px-3 sm:px-6 py-3.5 sm:py-4">
+                                            <tr id="product-row-<?php echo (int) $row['id']; ?>" class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors <?php echo $row['status'] === 'inactive' ? 'opacity-65 hover:opacity-100 bg-slate-50/40 dark:bg-slate-900/20' : ''; ?>">
+                                                <td class="hidden sm:table-cell px-4 sm:px-5 py-3 tabular-nums text-slate-400"><?php echo $no++; ?></td>
+                                                <td class="px-3 sm:px-5 py-3">
                                                     <div
-                                                        class="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg bg-slate-100 flex items-center justify-center dark:bg-slate-800">
-                                                        <?php if ($row['image']): ?>
-                                                            <img src="../<?php echo $row['image']; ?>"
+                                                        class="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg bg-slate-100 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-center dark:bg-slate-800">
+                                                        <?php if ($row_img_ok): ?>
+                                                            <img src="../<?php echo htmlspecialchars($row_img, ENT_QUOTES, 'UTF-8'); ?>"
+                                                                alt=""
                                                                 class="h-full w-full object-cover">
                                                         <?php else: ?>
-                                                            <span class="material-icons-round text-slate-400">image</span>
+                                                            <span class="material-icons-round text-slate-400 text-lg" aria-hidden="true">image</span>
                                                         <?php endif; ?>
                                                     </div>
                                                 </td>
-                                                <td class="hidden md:table-cell px-4 sm:px-6 py-3.5 sm:py-4 font-mono text-xs text-primary font-bold">
-                                                    <?php echo htmlspecialchars($row['short_code'] ?? '-'); ?>
+                                                <td class="hidden md:table-cell px-4 sm:px-5 py-3 font-mono text-xs text-primary font-medium whitespace-nowrap">
+                                                    <?php echo htmlspecialchars((string) ($row['short_code'] ?? '-'), ENT_QUOTES, 'UTF-8'); ?>
                                                 </td>
-                                                <td class="px-3 sm:px-6 py-3.5 sm:py-4 font-medium text-slate-900 dark:text-white">
-                                                    <?php echo htmlspecialchars($row['name']); ?>
-                                                    <div class="mt-1 flex flex-wrap items-center gap-1">
-                                                        <span class="sm:hidden inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400">
-                                                            <?php echo htmlspecialchars($row['category_name']); ?>
+                                                <td class="px-3 sm:px-5 py-3 max-w-[260px]">
+                                                    <span class="block truncate font-medium text-slate-900 dark:text-white" title="<?php echo htmlspecialchars($row_name, ENT_QUOTES, 'UTF-8'); ?>">
+                                                        <?php echo htmlspecialchars($row_name, ENT_QUOTES, 'UTF-8'); ?>
+                                                    </span>
+                                                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                                        <span class="sm:hidden inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                                                            <?php echo htmlspecialchars($row_cat, ENT_QUOTES, 'UTF-8'); ?>
                                                         </span>
                                                         <?php if (($row['product_type'] ?? 'internal') == 'consignment'): ?>
-                                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-500">
+                                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
                                                                 Mitra Laba
                                                             </span>
                                                         <?php else: ?>
-                                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400">
-                                                                Internal
-                                                            </span>
+                                                            <span class="text-[11px] text-slate-400">Internal</span>
                                                         <?php endif; ?>
                                                     </div>
                                                 </td>
-                                                <td class="hidden sm:table-cell px-4 sm:px-6 py-3.5 sm:py-4"><?php echo htmlspecialchars($row['category_name']); ?>
-                                                </td>
-                                                <td class="px-3 sm:px-6 py-3.5 sm:py-4">
-                                                    <div class="text-xs font-bold text-slate-900 dark:text-white">Rp
-                                                        <?php echo number_format($row['price'], 0, ',', '.'); ?> /
-                                                        <?php echo $row['unit']; ?>
+                                                <td class="hidden sm:table-cell px-4 sm:px-5 py-3 whitespace-nowrap"><?php echo htmlspecialchars($row_cat, ENT_QUOTES, 'UTF-8'); ?></td>
+                                                <td class="px-3 sm:px-5 py-3 whitespace-nowrap tabular-nums">
+                                                    <div class="text-xs font-medium text-slate-900 dark:text-white">
+                                                        Rp <?php echo number_format((float) $row['price'], 0, ',', '.'); ?> <span class="text-slate-400 font-normal">/ <?php echo htmlspecialchars($row_unit, ENT_QUOTES, 'UTF-8'); ?></span>
                                                     </div>
-                                                    <div class="text-[10px] text-slate-400 italic">Modal: Rp
-                                                        <?php echo number_format($row['buy_price'], 0, ',', '.'); ?>
+                                                    <div class="text-[11px] text-slate-400">
+                                                        Modal Rp <?php echo number_format((float) $row['buy_price'], 0, ',', '.'); ?>
                                                     </div>
                                                 </td>
-                                                <td class="px-3 sm:px-6 py-3.5 sm:py-4 <?php
+                                                <td class="px-3 sm:px-5 py-3 whitespace-nowrap tabular-nums <?php
                                                 if ($row['stock'] == 0) {
-                                                    echo 'text-red-600 font-bold dark:text-red-400';
+                                                    echo 'text-red-600 font-semibold dark:text-red-400';
                                                 } elseif ($row['stock'] <= 5) {
-                                                    echo 'text-amber-500 font-bold dark:text-amber-400';
+                                                    echo 'text-amber-600 font-semibold dark:text-amber-400';
+                                                } else {
+                                                    echo 'text-slate-700 dark:text-slate-300';
                                                 }
                                                 ?>">
-                                                    <?php
-                                                    echo $row['stock'] . ' ' . $row['unit'];
-                                                    ?>
+                                                    <?php echo htmlspecialchars((string) $row['stock'] . ' ' . $row_unit, ENT_QUOTES, 'UTF-8'); ?>
                                                 </td>
-                                                <td class="px-3 sm:px-6 py-3.5 sm:py-4 text-center">
+                                                <td class="px-3 sm:px-5 py-3 text-center">
                                                     <div class="inline-flex items-center justify-center gap-2">
                                                         <button type="button"
-                                                            onclick="toggleProductStatus(<?php echo $row['id']; ?>, this)"
-                                                            data-id="<?php echo $row['id']; ?>"
-                                                            data-name="<?php echo htmlspecialchars($row['name'], ENT_QUOTES); ?>"
-                                                            data-status="<?php echo $row['status']; ?>"
+                                                            onclick="toggleProductStatus(<?php echo (int) $row['id']; ?>, this)"
+                                                            data-id="<?php echo (int) $row['id']; ?>"
+                                                            data-name="<?php echo htmlspecialchars($row_name, ENT_QUOTES, 'UTF-8'); ?>"
+                                                            data-status="<?php echo htmlspecialchars((string) $row['status'], ENT_QUOTES, 'UTF-8'); ?>"
                                                             class="status-toggle-btn relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 <?php echo $row['status'] === 'active' ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'; ?>"
                                                             role="switch"
                                                             aria-checked="<?php echo $row['status'] === 'active' ? 'true' : 'false'; ?>"
                                                             title="Klik untuk <?php echo $row['status'] === 'active' ? 'nonaktifkan' : 'aktifkan'; ?> produk">
                                                             <span class="sr-only">Toggle Status</span>
                                                             <span aria-hidden="true"
-                                                                class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out <?php echo $row['status'] === 'active' ? 'translate-x-5' : 'translate-x-0'; ?>">
+                                                                class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform duration-200 ease-in-out <?php echo $row['status'] === 'active' ? 'translate-x-5' : 'translate-x-0'; ?>">
                                                             </span>
                                                         </button>
-                                                        <span class="status-label text-xs font-semibold <?php echo $row['status'] === 'active' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'; ?>">
+                                                        <span class="status-label text-xs font-medium w-14 text-left <?php echo $row['status'] === 'active' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'; ?>">
                                                             <?php echo $row['status'] === 'active' ? 'Aktif' : 'Nonaktif'; ?>
                                                         </span>
                                                     </div>
                                                 </td>
-                                                <td class="px-3 sm:px-6 py-3.5 sm:py-4 text-right">
-                                                    <div class="flex items-center justify-end gap-2">
-                                                        <a href="?action=edit&id=<?php echo $row['id'] . ($query_string ? '&' . $query_string : ''); ?>"
-                                                            class="text-slate-400 hover:text-primary transition-colors p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800">
-                                                            <span class="material-icons-round text-xl">edit</span>
+                                                <td class="px-3 sm:px-5 py-3 text-right">
+                                                    <div class="flex items-center justify-end gap-1">
+                                                        <a href="inventory/adjust?product_id=<?php echo (int) $row['id']; ?>"
+                                                            aria-label="Kelola stok <?php echo htmlspecialchars($row_name, ENT_QUOTES, 'UTF-8'); ?>"
+                                                            title="Tambah / sesuaikan stok"
+                                                            class="text-slate-400 hover:text-emerald-600 transition-colors p-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-900/20">
+                                                            <span class="material-icons-round text-lg block" aria-hidden="true">inventory_2</span>
                                                         </a>
-                                                        <form method="POST" id="delete-form-<?= $row['id'] ?>" class="hidden">
-                                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-                                                            <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
+                                                        <a href="?action=edit&id=<?php echo (int) $row['id'] . ($query_string ? '&' . $query_string : ''); ?>"
+                                                            aria-label="Ubah <?php echo htmlspecialchars($row_name, ENT_QUOTES, 'UTF-8'); ?>"
+                                                            title="Ubah produk"
+                                                            class="text-slate-400 hover:text-primary transition-colors p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                            <span class="material-icons-round text-lg block" aria-hidden="true">edit</span>
+                                                        </a>
+                                                        <form method="POST" id="delete-form-<?= (int) $row['id'] ?>" class="hidden">
+                                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+                                                            <input type="hidden" name="delete_id" value="<?= (int) $row['id'] ?>">
                                                         </form>
-                                                        <a href="#" onclick="confirmDeletePost(<?php echo $row['id']; ?>); return false;"
-                                                            class="text-slate-400 hover:text-red-600 transition-colors p-1 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20">
-                                                            <span class="material-icons-round text-xl">delete</span>
-                                                        </a>
+                                                        <button type="button" onclick="confirmDeletePost(<?php echo (int) $row['id']; ?>);"
+                                                            aria-label="Hapus <?php echo htmlspecialchars($row_name, ENT_QUOTES, 'UTF-8'); ?>"
+                                                            title="Hapus produk"
+                                                            class="text-slate-400 hover:text-red-600 transition-colors p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20">
+                                                            <span class="material-icons-round text-lg block" aria-hidden="true">delete</span>
+                                                        </button>
                                                     </div>
                                                 </td>
                                             </tr>
                                         <?php endwhile; ?>
                                         <?php if (mysqli_num_rows($result) == 0): ?>
                                             <tr>
-                                                <td colspan="9" class="px-6 py-4 text-center">Tidak ada produk ditemukan.</td>
+                                                <td colspan="9" class="px-5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">Tidak ada produk ditemukan</td>
                                             </tr>
                                         <?php endif; ?>
                                     </tbody>
@@ -1487,6 +1677,228 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
 
     </script>
 <script>
+    // Premium Image Uploader with Client-Side Validation & Thumbnail Preview
+    (function () {
+        const root = document.getElementById('product-uploader-root');
+        if (!root) return;
+
+        const input = document.getElementById('product-image-input');
+        const dropzone = document.getElementById('product-upload-dropzone');
+        const emptyState = document.getElementById('product-upload-empty');
+        const previewState = document.getElementById('product-upload-preview');
+        const thumb = document.getElementById('product-upload-thumb');
+        const badge = document.getElementById('product-upload-badge');
+        const badgeText = document.getElementById('product-upload-badge-text');
+        const filenameEl = document.getElementById('product-upload-filename');
+        const metaEl = document.getElementById('product-upload-meta');
+        const changeBtn = document.getElementById('product-upload-change-btn');
+        const clearBtn = document.getElementById('product-upload-clear-btn');
+        const clearLabel = document.getElementById('product-upload-clear-label');
+        const errorBox = document.getElementById('product-upload-error');
+        const errorText = document.getElementById('product-upload-error-text');
+
+        const maxBytes = parseInt(root.dataset.maxBytes || '2097152', 10);
+        const maxLabel = root.dataset.maxLabel || '2 MB';
+        const existingUrl = root.dataset.existingUrl || '';
+        const existingName = root.dataset.existingName || '';
+
+        const allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        const allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+        let currentObjectUrl = null;
+
+        function formatBytes(bytes) {
+            if (!bytes || bytes <= 0) return '0 B';
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        function showError(msg) {
+            if (!errorBox || !errorText) return;
+            errorText.textContent = msg;
+            errorBox.classList.remove('hidden');
+        }
+
+        function hideError() {
+            if (!errorBox) return;
+            errorBox.classList.add('hidden');
+            if (errorText) errorText.textContent = '';
+        }
+
+        function revokeObjectUrl() {
+            if (currentObjectUrl) {
+                URL.revokeObjectURL(currentObjectUrl);
+                currentObjectUrl = null;
+            }
+        }
+
+        function setBadgeMode(mode) {
+            if (!badge || !badgeText) return;
+            if (mode === 'new') {
+                badge.className = 'inline-flex items-center gap-1 rounded-full bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 text-[11px] font-semibold text-primary dark:text-blue-300';
+                badge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-primary"></span><span id="product-upload-badge-text">Siap diunggah</span>';
+            } else {
+                badge.className = 'inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300';
+                badge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span><span id="product-upload-badge-text">Gambar saat ini</span>';
+            }
+        }
+
+        function restoreDefaultState() {
+            revokeObjectUrl();
+            if (input) input.value = '';
+            if (existingUrl) {
+                thumb.src = existingUrl;
+                filenameEl.textContent = existingName || 'gambar-produk';
+                metaEl.textContent = 'Seret gambar baru ke area ini atau klik tombol di bawah untuk mengganti.';
+                setBadgeMode('existing');
+                clearBtn.classList.add('hidden');
+                emptyState.classList.add('hidden');
+                previewState.classList.remove('hidden');
+                previewState.classList.add('flex');
+            } else {
+                thumb.removeAttribute('src');
+                filenameEl.textContent = '';
+                clearBtn.classList.add('hidden');
+                previewState.classList.add('hidden');
+                previewState.classList.remove('flex');
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+            }
+        }
+
+        function validateFile(file) {
+            if (!file) return 'File tidak ditemukan.';
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
+            if (!allowedExts.includes(ext)) {
+                return 'Format file "' + (ext ? '.' + ext : 'tidak dikenal') + '" tidak didukung. Gunakan JPG, PNG, WEBP, atau GIF.';
+            }
+            if (file.type && !allowedMimes.includes(file.type.toLowerCase())) {
+                return 'Tipe file "' + file.type + '" bukan gambar yang didukung. Gunakan JPG, PNG, WEBP, atau GIF.';
+            }
+            if (file.size <= 0) {
+                return 'File gambar kosong atau tidak dapat dibaca.';
+            }
+            if (file.size > maxBytes) {
+                return 'Ukuran gambar (' + formatBytes(file.size) + ') melebihi batas maksimal ' + maxLabel + '.';
+            }
+            return '';
+        }
+
+        function showFilePreview(file) {
+            revokeObjectUrl();
+            currentObjectUrl = URL.createObjectURL(file);
+
+            const probe = new Image();
+            probe.onload = function () {
+                thumb.src = currentObjectUrl;
+                filenameEl.textContent = file.name;
+                metaEl.textContent = formatBytes(file.size) + ' • ' + probe.naturalWidth + ' × ' + probe.naturalHeight + ' px';
+                setBadgeMode('new');
+                if (clearLabel) {
+                    clearLabel.textContent = existingUrl ? 'Kembalikan Gambar Lama' : 'Hapus Pilihan';
+                }
+                clearBtn.classList.remove('hidden');
+                emptyState.classList.add('hidden');
+                emptyState.classList.remove('flex');
+                previewState.classList.remove('hidden');
+                previewState.classList.add('flex');
+            };
+            probe.onerror = function () {
+                revokeObjectUrl();
+                if (input) input.value = '';
+                showError('File tidak dapat dibaca sebagai gambar. Pastikan file gambar JPG, PNG, WEBP, atau GIF tidak rusak.');
+            };
+            probe.src = currentObjectUrl;
+        }
+
+        function handleFiles(files) {
+            if (!files || !files.length) return;
+            const file = files[0];
+            const err = validateFile(file);
+            if (err) {
+                showError(err);
+                if (input) input.value = '';
+                return;
+            }
+            hideError();
+
+            // Pastikan input.files selalu terisi saat drag & drop
+            if (typeof DataTransfer !== 'undefined') {
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                input.files = dt.files;
+            }
+            showFilePreview(file);
+        }
+
+        // Open picker
+        dropzone.addEventListener('click', function (e) {
+            if (e.target.closest('#product-upload-clear-btn') || e.target.closest('#product-upload-change-btn')) return;
+            input.click();
+        });
+        dropzone.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                input.click();
+            }
+        });
+        if (changeBtn) {
+            changeBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                input.click();
+            });
+        }
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                hideError();
+                restoreDefaultState();
+            });
+        }
+
+        input.addEventListener('change', function () {
+            if (input.files && input.files.length > 0) {
+                handleFiles(input.files);
+            }
+        });
+
+        // Drag & Drop Events
+        ['dragenter', 'dragover'].forEach(function (evtName) {
+            dropzone.addEventListener(evtName, function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzone.classList.add('lb-dropzone-active');
+            });
+        });
+        ['dragleave', 'drop'].forEach(function (evtName) {
+            dropzone.addEventListener(evtName, function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzone.classList.remove('lb-dropzone-active');
+            });
+        });
+        dropzone.addEventListener('drop', function (e) {
+            const dt = e.dataTransfer;
+            if (dt && dt.files && dt.files.length > 0) {
+                handleFiles(dt.files);
+            }
+        });
+
+        // Read natural dimensions of existing image on Edit
+        if (existingUrl && thumb.complete && thumb.naturalWidth > 0) {
+            metaEl.textContent = 'Resolusi ' + thumb.naturalWidth + ' × ' + thumb.naturalHeight + ' px • Klik atau seret gambar baru untuk mengganti.';
+        } else if (existingUrl) {
+            thumb.addEventListener('load', function onExistingLoad() {
+                if (currentObjectUrl) return;
+                if (thumb.naturalWidth > 0) {
+                    metaEl.textContent = 'Resolusi ' + thumb.naturalWidth + ' × ' + thumb.naturalHeight + ' px • Klik atau seret gambar baru untuk mengganti.';
+                }
+            }, { once: true });
+        }
+
+        window.addEventListener('beforeunload', revokeObjectUrl);
+    })();
+
     // Hapus lewat POST (form tersembunyi + token CSRF); konfirmasi lewat confirmDialog (assets/admin/toast.js).
     function confirmDeletePost(id) {
         confirmDialog({

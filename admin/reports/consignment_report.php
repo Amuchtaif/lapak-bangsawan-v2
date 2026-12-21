@@ -85,22 +85,24 @@ if ($stmt) {
     <title>Laporan Mitra Laba - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <script>
         tailwind.config = {
             darkMode: "class",
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "background-light": "#f5f6f8", 
                         "background-dark": "#101622",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                     },
                     fontFamily: {
-                        "display": ["Inter", "sans-serif"]
+                        "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"]
                     }
                 },
             },
@@ -123,16 +125,16 @@ if ($stmt) {
                         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Rekapitulasi penjualan konsinyasi dan bagi hasil.</p>
                     </div>
                     
-                    <form action="" method="GET" class="flex flex-wrap gap-2 items-center bg-white dark:bg-surface-dark p-2 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <form action="" method="GET" class="relative z-20 flex flex-wrap gap-2 items-center bg-white dark:bg-surface-dark p-2 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm">
                         
                         <!-- Month Select -->
                         <div class="custom-select-wrapper relative min-w-[140px]" data-input-name="month">
                             <input type="hidden" name="month" value="<?= $month ?>">
                             <button type="button" class="custom-select-trigger w-full flex items-center justify-between px-3 py-2 text-sm bg-transparent border-0 focus:ring-0 text-slate-700 dark:text-slate-300 font-medium cursor-pointer">
-                                <span class="selected-label"><?= $months[$month] ?></span>
-                                <span class="material-icons-round text-slate-400 text-lg transition-transform ml-2">expand_more</span>
+                                <span class="selected-label truncate"><?= $months[$month] ?></span>
+                                <span class="material-icons-round text-slate-400 text-lg selected-icon transition-transform ml-2 shrink-0">expand_more</span>
                             </button>
-                            <div class="custom-select-options hidden absolute z-10 w-full mt-1 bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl max-h-60 overflow-y-auto">
+                            <div class="custom-select-options hidden absolute z-[110] left-0 right-0 mt-1 bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl max-h-60 overflow-y-auto">
                                 <?php foreach ($months as $m_num => $m_name): ?>
                                     <div class="custom-option px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer text-sm <?= $month == $m_num ? 'bg-primary/5 text-primary font-bold' : 'text-slate-600 dark:text-slate-400' ?>" 
                                          data-value="<?= $m_num ?>">
@@ -148,10 +150,10 @@ if ($stmt) {
                         <div class="custom-select-wrapper relative min-w-[100px]" data-input-name="year">
                             <input type="hidden" name="year" value="<?= $year ?>">
                             <button type="button" class="custom-select-trigger w-full flex items-center justify-between px-3 py-2 text-sm bg-transparent border-0 focus:ring-0 text-slate-700 dark:text-slate-300 font-medium cursor-pointer">
-                                <span class="selected-label"><?= $year ?></span>
-                                <span class="material-icons-round text-slate-400 text-lg transition-transform ml-2">expand_more</span>
+                                <span class="selected-label truncate"><?= $year ?></span>
+                                <span class="material-icons-round text-slate-400 text-lg selected-icon transition-transform ml-2 shrink-0">expand_more</span>
                             </button>
-                            <div class="custom-select-options hidden absolute z-10 w-full mt-1 bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl max-h-60 overflow-y-auto">
+                            <div class="custom-select-options hidden absolute z-[110] left-0 right-0 mt-1 bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl max-h-60 overflow-y-auto">
                                 <?php foreach ($available_years as $y): ?>
                                     <div class="custom-option px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer text-sm <?= $year == $y ? 'bg-primary/5 text-primary font-bold' : 'text-slate-600 dark:text-slate-400' ?>" 
                                          data-value="<?= $y ?>">
@@ -276,11 +278,18 @@ if ($stmt) {
             button.addEventListener('click', (e) => {
                 e.stopPropagation();
                 // Close other dropdowns
-                document.querySelectorAll('.custom-select-options').forEach(opt => {
-                    if (opt !== options) opt.classList.add('hidden');
+                document.querySelectorAll('.custom-select-wrapper').forEach(w => {
+                    if (w !== wrapper) {
+                        w.classList.remove('custom-select-active');
+                        const o = w.querySelector('.custom-select-options');
+                        if (o) o.classList.add('hidden');
+                        const ic = w.querySelector('.material-icons-round');
+                        if (ic) ic.classList.remove('rotate-180');
+                    }
                 });
-                options.classList.toggle('hidden');
-                icon.classList.toggle('rotate-180');
+                const isHidden = options.classList.toggle('hidden');
+                wrapper.classList.toggle('custom-select-active', !isHidden);
+                if (icon) icon.classList.toggle('rotate-180', !isHidden);
             });
 
             // Select Option
@@ -305,14 +314,16 @@ if ($stmt) {
                     option.classList.remove('text-slate-600', 'dark:text-slate-400');
                     option.classList.add('bg-primary/5', 'text-primary', 'font-bold');
 
+                    wrapper.classList.remove('custom-select-active');
                     wrapper.querySelector('.custom-select-options').classList.add('hidden');
-                    icon.classList.remove('rotate-180');
+                    if (icon) icon.classList.remove('rotate-180');
                 });
             });
         });
 
         // Close dropdowns when clicking outside
         document.addEventListener('click', () => {
+            document.querySelectorAll('.custom-select-wrapper').forEach(w => w.classList.remove('custom-select-active'));
             document.querySelectorAll('.custom-select-options').forEach(opt => opt.classList.add('hidden'));
             document.querySelectorAll('.custom-select-trigger .material-icons-round').forEach(icon => icon.classList.remove('rotate-180'));
         });

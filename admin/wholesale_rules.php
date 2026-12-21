@@ -94,22 +94,23 @@ if (isset($_GET['edit_id'])) {
     <title>Manajemen Grosir - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
-        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <script>
         tailwind.config = {
             darkMode: "class",
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                         "background-light": "#f5f6f8",
                         "background-dark": "#101622",
                     },
-                    fontFamily: { "display": ["Inter", "sans-serif"] },
+                    fontFamily: { "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"] },
                 },
             },
         }
@@ -159,9 +160,9 @@ if (isset($_GET['edit_id'])) {
 
                 <!-- Header Section -->
                 <div class="mb-4">
-                    <p class="text-xs font-bold text-primary uppercase tracking-widest mb-2">Dashboard / Aturan Grosir
+                    <p class="text-xs font-bold text-primary tracking-tight mb-2">Dashboard / Aturan Grosir
                     </p>
-                    <h1 class="text-3xl font-black text-slate-900 dark:text-white">Manajemen Aturan Grosir Dinamis</h1>
+                    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Manajemen Aturan Grosir Dinamis</h1>
                     <p class="text-slate-500 dark:text-slate-400 mt-1">Kelola strategi diskon berbasis volume untuk
                         meningkatkan penjualan.</p>
                 </div>
@@ -185,15 +186,15 @@ if (isset($_GET['edit_id'])) {
                             <input type="hidden" name="id" value="<?= $edit_rule['id'] ?>">
                         <?php endif; ?>
 
-                        <div class="md:col-span-4">
+                        <div class="md:col-span-4 min-w-0">
                             <label
-                                class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Kategori
+                                class="block text-xs font-bold text-slate-400 tracking-tight mb-3">Kategori
                                 Produk</label>
                             <div class="custom-select-wrapper relative">
                                 <input type="hidden" name="category_name" value="<?= $edit_rule ? $edit_rule['category_name'] : '' ?>" required>
-                                <button type="button" class="custom-select-trigger w-full flex items-center justify-between bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm focus:ring-4 focus:ring-primary/10 transition-all text-left">
-                                    <span class="selected-label"><?= $edit_rule ? $edit_rule['category_name'] : 'Pilih Kategori' ?></span>
-                                    <span class="material-icons-round text-slate-400 selected-icon transition-transform">expand_more</span>
+                                <button type="button" class="custom-select-trigger w-full flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm focus:ring-4 focus:ring-primary/10 transition-all text-left">
+                                    <span class="selected-label truncate"><?= $edit_rule ? $edit_rule['category_name'] : 'Pilih Kategori' ?></span>
+                                    <span class="material-icons-round text-slate-400 selected-icon transition-transform shrink-0">expand_more</span>
                                 </button>
                                 <div class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl opacity-0 translate-y-2 transition-all duration-200 overflow-hidden">
                                     <div class="max-h-60 overflow-y-auto p-2 dropdown-options-scroll">
@@ -208,20 +209,20 @@ if (isset($_GET['edit_id'])) {
                         </div>
 
                         <div class="md:col-span-3">
-                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Minimal Order</label>
+                            <label class="block text-xs font-bold text-slate-400 tracking-tight mb-3">Minimal Order</label>
                             <div class="relative">
                                 <input type="number" step="0.01" name="min_weight_kg"
                                     value="<?= $edit_rule ? $edit_rule['min_weight_kg'] : '5.00' ?>"
                                     placeholder="Contoh: 10" required
                                     class="w-full pr-12 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm font-bold text-slate-900 dark:text-white focus:ring-4 focus:ring-primary/10 transition-all">
                                 <span
-                                    class="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-400 uppercase">Kg</span>
+                                    class="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 uppercase">Kg</span>
                             </div>
                         </div>
 
                         <div class="md:col-span-3">
                             <label
-                                class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Potongan Harga (Rp/Unit)</label>
+                                class="block text-xs font-bold text-slate-400 tracking-tight mb-3">Potongan Harga (Rp/Unit)</label>
                             <div class="relative flex items-center group">
                                 <span class="absolute left-4 text-sm font-bold text-slate-400 group-focus-within:text-primary transition-colors">Rp</span>
                                 <input type="text" id="discount-input" name="discount_per_kg"
@@ -282,7 +283,7 @@ if (isset($_GET['edit_id'])) {
                                             <td class="px-8 py-5 text-center font-medium text-slate-500">
                                                 <?= number_format($row['min_weight_kg'], 1) ?> kg
                                             </td>
-                                            <td class="px-8 py-5 text-center font-black text-primary">Rp
+                                            <td class="px-8 py-5 text-center font-bold text-primary">Rp
                                                 <?= number_format($row['discount_per_kg'], 0, ',', '.') ?>
                                             </td>
                                             <td class="px-8 py-5 text-center">

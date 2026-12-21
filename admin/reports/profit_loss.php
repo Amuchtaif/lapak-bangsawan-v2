@@ -83,22 +83,23 @@ $net_profit = financial_net_profit($product_revenue, $total_discount, $hpp, $shi
     <title>Laporan Laba Rugi - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
-        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <script>
         tailwind.config = {
             darkMode: "class",
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "background-light": "#f5f6f8",
                         "background-dark": "#101622",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                     },
-                    fontFamily: { "display": ["Inter", "sans-serif"] },
+                    fontFamily: { "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"] },
                 },
             },
         }
@@ -208,7 +209,7 @@ $net_profit = financial_net_profit($product_revenue, $total_discount, $hpp, $shi
                                     <td class="py-3 font-bold text-slate-900 dark:text-white">
                                         Total Diterima (Gross Revenue)
                                     </td>
-                                    <td class="py-3 text-right font-black text-lg text-slate-900 dark:text-white">
+                                    <td class="py-3 text-right font-bold text-lg text-slate-900 dark:text-white">
                                         Rp <?= number_format($gross_revenue, 0, ',', '.') ?>
                                     </td>
                                 </tr>
@@ -223,41 +224,42 @@ $net_profit = financial_net_profit($product_revenue, $total_discount, $hpp, $shi
                 <!-- ============================================ -->
                 <!-- SCORECARDS -->
                 <!-- ============================================ -->
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                     <!-- Omset Produk -->
-                    <div class="bg-white dark:bg-surface-dark p-6 rounded-2xl border-l-4 border-blue-500 shadow-sm">
-                        <p class="text-xs font-bold text-slate-500 uppercase mb-1">Omset Produk</p>
-                        <h3 class="text-2xl font-black text-slate-900 dark:text-white">Rp
-                            <?= number_format($product_revenue, 0, ',', '.') ?>
-                        </h3>
-                        <p class="text-xs text-slate-400 mt-1">Tanpa ongkir & diskon</p>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border border-l-4 border-l-blue-500">
+                        <i class="fa-solid fa-cash-register lb-kpi-bg-icon text-blue-500" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Omset produk</p>
+                            <h3 class="mt-2 text-2xl font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">Rp <?= number_format($product_revenue, 0, ',', '.') ?></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Tanpa ongkir &amp; diskon</p>
+                        </div>
                     </div>
                     <!-- HPP -->
-                    <div class="bg-white dark:bg-surface-dark p-6 rounded-2xl border-l-4 border-orange-500 shadow-sm">
-                        <p class="text-xs font-bold text-slate-500 uppercase mb-1">Total HPP (Modal)</p>
-                        <h3 class="text-2xl font-black text-orange-600">Rp
-                            <?= number_format($hpp, 0, ',', '.') ?>
-                        </h3>
-                        <p class="text-xs text-slate-400 mt-1">Harga pokok penjualan</p>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border border-l-4 border-l-orange-500">
+                        <i class="fa-solid fa-boxes-stacked lb-kpi-bg-icon text-orange-500" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total HPP (modal)</p>
+                            <h3 class="mt-2 text-2xl font-bold text-orange-600 dark:text-orange-400 tabular-nums whitespace-nowrap">Rp <?= number_format($hpp, 0, ',', '.') ?></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Harga pokok penjualan</p>
+                        </div>
                     </div>
                     <!-- Laba Kotor -->
-                    <div
-                        class="bg-white dark:bg-surface-dark p-6 rounded-2xl border-l-4 <?= $gross_profit >= 0 ? 'border-emerald-500' : 'border-red-500' ?> shadow-sm">
-                        <p class="text-xs font-bold text-slate-500 uppercase mb-1">Laba Kotor</p>
-                        <h3
-                            class="text-2xl font-black <?= $gross_profit >= 0 ? 'text-emerald-600' : 'text-red-600' ?>">
-                            Rp <?= number_format($gross_profit, 0, ',', '.') ?>
-                        </h3>
-                                <p class="text-xs text-slate-400 mt-1">Omset − Diskon − HPP</p>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border border-l-4 <?= $gross_profit >= 0 ? 'border-l-emerald-500' : 'border-l-red-500' ?>">
+                        <i class="fa-solid fa-chart-line lb-kpi-bg-icon <?= $gross_profit >= 0 ? 'text-emerald-500' : 'text-red-500' ?>" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Laba kotor</p>
+                            <h3 class="mt-2 text-2xl font-bold <?= $gross_profit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400' ?> tabular-nums whitespace-nowrap">Rp <?= number_format($gross_profit, 0, ',', '.') ?></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Omset − Diskon − HPP</p>
+                        </div>
                     </div>
                     <!-- Laba Bersih -->
-                    <div
-                        class="bg-white dark:bg-surface-dark p-6 rounded-2xl border-l-4 <?= $net_profit >= 0 ? 'border-green-500' : 'border-red-900' ?> shadow-lg">
-                        <p class="text-xs font-bold text-slate-500 uppercase mb-1">Laba Bersih</p>
-                        <h3 class="text-3xl font-black <?= $net_profit >= 0 ? 'text-green-600' : 'text-red-700' ?>">
-                            Rp <?= number_format($net_profit, 0, ',', '.') ?>
-                        </h3>
-                        <p class="text-xs text-slate-400 mt-1">Laba Kotor + Laba Ongkir − Biaya Operasional</p>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border border-l-4 <?= $net_profit >= 0 ? 'border-l-green-500' : 'border-l-red-700' ?>">
+                        <i class="fa-solid fa-wallet lb-kpi-bg-icon <?= $net_profit >= 0 ? 'text-green-500' : 'text-red-600' ?>" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Laba bersih</p>
+                            <h3 class="mt-2 text-2xl font-bold <?= $net_profit >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-700 dark:text-red-400' ?> tabular-nums whitespace-nowrap">Rp <?= number_format($net_profit, 0, ',', '.') ?></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Laba Kotor + Laba Ongkir − Biaya</p>
+                        </div>
                     </div>
                 </div>
 
@@ -387,10 +389,10 @@ $net_profit = financial_net_profit($product_revenue, $total_discount, $hpp, $shi
                                 <!-- LABA BERSIH -->
                                 <tr
                                     class="border-t-2 border-double border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/50">
-                                    <td class="py-4 pl-4 font-black text-slate-900 dark:text-white text-base">LABA
+                                    <td class="py-4 pl-4 font-bold text-slate-900 dark:text-white text-base">LABA
                                         BERSIH</td>
                                     <td
-                                        class="py-4 text-right font-black text-lg <?= $net_profit >= 0 ? 'text-green-600' : 'text-red-700' ?>">
+                                        class="py-4 text-right font-bold text-lg <?= $net_profit >= 0 ? 'text-green-600' : 'text-red-700' ?>">
                                         Rp <?= number_format($net_profit, 0, ',', '.') ?>
                                     </td>
                                 </tr>

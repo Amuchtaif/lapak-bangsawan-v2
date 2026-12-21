@@ -255,7 +255,7 @@ $stmt_ord->execute();
 $orders_result = $stmt_ord->get_result();
 ?>
 <!DOCTYPE html>
-<html class="light" lang="en">
+<html class="light" lang="id">
 
 <head>
     <meta charset="utf-8" />
@@ -264,9 +264,9 @@ $orders_result = $stmt_ord->get_result();
     <title>Order Management - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap"
-        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <link
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
         rel="stylesheet" />
@@ -276,14 +276,15 @@ $orders_result = $stmt_ord->get_result();
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "background-light": "#f5f6f8",
                         "background-dark": "#101622",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                     },
                     fontFamily: {
-                        "display": ["Inter", "sans-serif"]
+                        "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"]
                     },
                     borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "2xl": "1rem", "full": "9999px" },
                 },
@@ -313,7 +314,7 @@ $orders_result = $stmt_ord->get_result();
 </head>
 
 <body
-    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased overflow-hidden h-screen flex">
+    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php $page_title = "Pesanan";
@@ -547,7 +548,7 @@ $orders_result = $stmt_ord->get_result();
                                         <div>
                                             <p class="text-[10px] text-slate-500 uppercase font-bold tracking-widest mb-1">Total
                                                 Bayar</p>
-                                            <p class="text-lg font-black text-primary">
+                                            <p class="text-lg font-bold text-primary">
                                                 Rp <?php echo number_format($order_data['total_amount'], 0, ',', '.'); ?>
                                             </p>
                                         </div>
@@ -632,16 +633,16 @@ $orders_result = $stmt_ord->get_result();
                                         <?php endif; ?>
                                 <?php else: ?>
                                     <div class="text-center py-2">
-                                        <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-1">Nomor
+                                        <p class="text-[10px] text-slate-500 font-bold tracking-tight mb-1">Nomor
                                             Resi / Waybill</p>
-                                        <h4 class="text-2xl font-black text-primary mb-4">
+                                        <h4 class="text-2xl font-bold text-primary mb-4">
                                             <?php echo $order_data['tracking_id']; ?>
                                         </h4>
 
                                         <!-- Fulfillment / Resi -->
                                         <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
                                             <div class="flex items-center justify-between mb-2">
-                                                <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">No.
+                                                <span class="text-xs font-bold text-slate-500 tracking-normal">No.
                                                     Resi / AWB</span>
                                                 <button onclick="copyToClipboard('<?php echo $order_data['tracking_id']; ?>')"
                                                     class="text-xs text-primary hover:text-blue-600 font-medium flex items-center gap-1">
@@ -722,8 +723,8 @@ $orders_result = $stmt_ord->get_result();
                                             <?php if (empty($st_po_nodo)): ?><option value="completed" <?php echo $order_data['status'] == 'completed' ? 'selected' : ''; ?>>Selesai</option><?php endif; ?>
                                             <option value="cancelled" <?php echo $order_data['status'] == 'cancelled' ? 'selected' : ''; ?>>Dibatalkan</option>
                                         </select>
-                                        <button type="button" class="custom-select-trigger w-full flex items-center justify-between rounded-lg border border-slate-200 bg-white dark:bg-slate-800 dark:border-slate-700 text-slate-700 dark:text-slate-300 px-3 py-2 text-sm focus:ring-primary focus:border-primary transition-all text-left shadow-sm">
-                                            <span class="selected-label">
+                                        <button type="button" class="custom-select-trigger w-full flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white dark:bg-slate-800 dark:border-slate-700 text-slate-700 dark:text-slate-300 px-3 py-2 text-sm focus:ring-primary focus:border-primary transition-all text-left shadow-sm">
+                                            <span class="selected-label truncate">
                                                 <?php
                                                 switch ($order_data['status']) {
                                                     case 'completed':
@@ -747,7 +748,7 @@ $orders_result = $stmt_ord->get_result();
                                                 }
                                                 ?>
                                             </span>
-                                            <span class="material-icons-round text-slate-400 selected-icon transition-transform">expand_more</span>
+                                            <span class="material-icons-round text-slate-400 selected-icon transition-transform shrink-0">expand_more</span>
                                         </button>
                                         <div class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl opacity-0 translate-y-2 transition-all duration-200 overflow-hidden">
                                             <div class="p-1">
@@ -778,7 +779,7 @@ $orders_result = $stmt_ord->get_result();
                             <div class="flex items-center gap-3">
                                 <span class="material-icons-round text-indigo-600">event_upcoming</span>
                                 <div>
-                                    <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">Pre-Order · Tanggal kirim</p>
+                                    <p class="text-xs font-semibold tracking-normal text-indigo-700 dark:text-indigo-300">Pre-Order · Tanggal kirim</p>
                                     <p class="font-bold text-slate-900 dark:text-white"><?= $po_date ? htmlspecialchars(po_id_date($po_date->format('Y-m-d'), 'full')) : '-' ?></p>
                                 </div>
                             </div>
@@ -820,7 +821,7 @@ $orders_result = $stmt_ord->get_result();
                                                 <td class="px-6 py-4">
                                                     <div class="flex items-center gap-3 min-w-[200px]">
                                                         <?php if (isset($item['image']) && $item['image']): ?>
-                                                            <img src="../<?php echo $item['image']; ?>"
+                                                            <img src="../<?php echo htmlspecialchars((string) $item['image'], ENT_QUOTES, 'UTF-8'); ?>"
                                                                 class="h-10 w-10 object-cover rounded">
                                                         <?php endif; ?>
                                                         <span
@@ -1006,60 +1007,42 @@ $orders_result = $stmt_ord->get_result();
 
 
                     <!-- Payment Method Statistics Cards -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-2">
                         <!-- Cash Statistics Card -->
-                        <div class="relative overflow-hidden bg-surface-light dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm flex items-center gap-5 group hover:border-emerald-500/30 transition-all duration-300">
-                            <!-- Background glow -->
-                            <div class="absolute -right-10 -bottom-10 w-40 h-40 rounded-full bg-emerald-500/5 blur-2xl group-hover:bg-emerald-500/10 transition-all duration-500"></div>
-                            
-                            <!-- Icon -->
-                            <div class="size-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/30 flex items-center justify-center shrink-0 shadow-sm text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition-transform duration-300">
-                                <span class="material-icons-round text-3xl">payments</span>
-                            </div>
-                            
-                            <!-- Stats Content -->
-                            <div class="flex-1">
-                                <span class="text-xs font-bold text-slate-400 uppercase tracking-widest block mb-0.5">Total Cash / Tunai</span>
-                                <h3 class="text-2xl font-black text-slate-800 dark:text-white tracking-tight">
+                        <div class="lb-kpi-card lb-glass-card rounded-xl border p-5">
+                            <i class="fa-solid fa-money-bill-wave lb-kpi-bg-icon text-7xl text-emerald-500" aria-hidden="true"></i>
+                            <div class="relative z-10">
+                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total cash / tunai</p>
+                                <p class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                                     Rp <?php echo number_format($cash_total, 0, ',', '.'); ?>
-                                </h3>
-                                <p class="text-xs text-slate-500 mt-1 flex items-center gap-1.5 font-medium">
-                                    <span class="inline-flex size-1.5 rounded-full bg-emerald-500"></span>
-                                    Total <span class="font-bold text-slate-800 dark:text-slate-300"><?php echo $cash_count; ?></span> Pesanan
+                                </p>
+                                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                                    <?php echo number_format((int) $cash_count, 0, ',', '.'); ?> pesanan
                                 </p>
                             </div>
                         </div>
 
                         <!-- Transfer Statistics Card -->
-                        <div class="relative overflow-hidden bg-surface-light dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm flex items-center gap-5 group hover:border-blue-500/30 transition-all duration-300">
-                            <!-- Background glow -->
-                            <div class="absolute -right-10 -bottom-10 w-40 h-40 rounded-full bg-blue-500/5 blur-2xl group-hover:bg-blue-500/10 transition-all duration-500"></div>
-                            
-                            <!-- Icon -->
-                            <div class="size-14 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/30 flex items-center justify-center shrink-0 shadow-sm text-blue-600 dark:text-blue-400 group-hover:scale-105 transition-transform duration-300">
-                                <span class="material-icons-round text-3xl">account_balance</span>
-                            </div>
-                            
-                            <!-- Stats Content -->
-                            <div class="flex-1">
-                                <span class="text-xs font-bold text-slate-400 uppercase tracking-widest block mb-0.5">Total Transfer Bank</span>
-                                <h3 class="text-2xl font-black text-slate-800 dark:text-white tracking-tight">
+                        <div class="lb-kpi-card lb-glass-card rounded-xl border p-5">
+                            <i class="fa-solid fa-building-columns lb-kpi-bg-icon text-7xl text-primary" aria-hidden="true"></i>
+                            <div class="relative z-10">
+                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total transfer bank</p>
+                                <p class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                                     Rp <?php echo number_format($transfer_total, 0, ',', '.'); ?>
-                                </h3>
-                                <p class="text-xs text-slate-500 mt-1 flex items-center gap-1.5 font-medium">
-                                    <span class="inline-flex size-1.5 rounded-full bg-blue-500"></span>
-                                    Total <span class="font-bold text-slate-800 dark:text-slate-300"><?php echo $transfer_count; ?></span> Pesanan
+                                </p>
+                                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                                    <?php echo number_format((int) $transfer_count, 0, ',', '.'); ?> pesanan
                                 </p>
                             </div>
                         </div>
                     </div>
 
                     <!-- Compact Filter Card -->
-                    <div class="bg-surface-light dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 mb-2">
+                    <div class="lb-glass-card rounded-xl border p-4 mb-2">
                         <div class="flex flex-col md:flex-row md:items-center gap-4">
-                            <div class="flex items-center gap-2 text-slate-900 dark:text-white shrink-0">
-                                <span class="material-icons-round text-primary text-xl">filter_list</span>
-                                <h3 class="font-bold text-xs uppercase tracking-wider">Filter</h3>
+                            <div class="flex items-center gap-2 text-slate-700 dark:text-slate-200 shrink-0">
+                                <span class="material-icons-round text-primary text-lg" aria-hidden="true">filter_list</span>
+                                <h3 class="font-semibold text-xs">Filter</h3>
                             </div>
                             
                             <!-- Compact Status Filter Tabs -->
@@ -1089,7 +1072,7 @@ $orders_result = $stmt_ord->get_result();
                                     </span>
                                     <div class="flex items-center gap-1.5 leading-none">
                                         <span class="text-[10px] font-bold uppercase tracking-tight"><?php echo $info['label']; ?></span>
-                                        <span class="text-[10px] font-black opacity-60 <?php echo $countClass; ?>">
+                                        <span class="text-[10px] font-bold opacity-60 <?php echo $countClass; ?>">
                                             (<?php echo number_format($info['count'], 0); ?>)
                                         </span>
                                     </div>
@@ -1144,11 +1127,11 @@ $orders_result = $stmt_ord->get_result();
                                                             class="font-medium text-slate-900 dark:text-white"><?php echo !empty($order['order_number']) ? htmlspecialchars($order['order_number']) : '#' . str_pad($order['id'], 5, '0', STR_PAD_LEFT); ?></span>
                                                         <div class="mt-1 flex flex-wrap gap-1">
                                                             <?php if (in_array(strtolower($order['payment_method'] ?? ''), ['cod', 'cash', 'tunai'])): ?>
-                                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/10 uppercase tracking-wider">
+                                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/10 tracking-normal">
                                                                     Cash
                                                                 </span>
                                                             <?php else: ?>
-                                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/10 uppercase tracking-wider">
+                                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/10 tracking-normal">
                                                                     Transfer
                                                                 </span>
                                                             <?php endif; ?>
@@ -1227,7 +1210,7 @@ $orders_result = $stmt_ord->get_result();
                                                     $color_class = $status_colors[$curr_status] ?? 'bg-slate-100 text-slate-600';
                                                     ?>
                                                     <span
-                                                        class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border <?php echo $color_class; ?> uppercase tracking-wider">
+                                                        class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border <?php echo $color_class; ?> tracking-normal">
                                                         <?php echo $status_display[$curr_status] ?? $curr_status; ?>
                                                     </span>
                                                 </td>

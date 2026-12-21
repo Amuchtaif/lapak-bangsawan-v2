@@ -36,7 +36,7 @@ if ($type == 'excel') {
     $result = mysqli_query($conn, $query);
     ?>
     <!DOCTYPE html>
-    <html lang="en">
+    <html lang="id">
 
     <head>
         <meta charset="UTF-8">

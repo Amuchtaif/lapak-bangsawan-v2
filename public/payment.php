@@ -47,48 +47,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['payment_proof'])) {
     } elseif ($file['error'] !== UPLOAD_ERR_OK) {
         $error = "Gagal mengupload file (Error Code: " . $file['error'] . ")";
     } else {
-        $allowed = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mime = finfo_file($finfo, $file['tmp_name']);
+        require_once dirname(__DIR__) . '/helpers/image_upload.php';
+        $upload_dir = dirname(__DIR__) . '/uploads/payment_proofs/';
+        $upload_err = '';
+        $db_path = lb_save_uploaded_image($file, $upload_dir, $upload_err, 'uploads/payment_proofs/');
 
-        if (!in_array($mime, $allowed)) {
-            $error = "Hanya file gambar (JPG, PNG, WEBP) yang diperbolehkan.";
-        } elseif ($file['size'] > 5 * 1024 * 1024) { // 5MB
-            $error = "Ukuran file maksimal 5MB.";
-        } else {
-            // Process Upload
-            $upload_dir = dirname(__DIR__) . '/uploads/payment_proofs/';
-            if (!is_dir($upload_dir)) {
-                mkdir($upload_dir, 0755, true);
-            }
+        if ($upload_err !== '') {
+            $error = $upload_err;
+        } elseif ($db_path !== null) {
+            // Update Order
+            // Set status to 'pending' so admin sees it, and payment_status to 'waiting_verification'
+            $stmt = $conn->prepare("UPDATE orders SET payment_proof = ?, payment_status = 'waiting_verification', status = 'pending' WHERE id = ?");
+            $stmt->bind_param("si", $db_path, $order_id);
 
-            $ext = pathinfo($file['name'], PATHINFO_EXTENSION);
-            $filename = 'proof_' . $order_id . '_' . time() . '.' . $ext;
-            $destination = $upload_dir . $filename;
-
-            if (move_uploaded_file($file['tmp_name'], $destination)) {
-                $db_path = 'uploads/payment_proofs/' . $filename;
-
-                // Update Order
-                // Set status to 'pending' so admin sees it, and payment_status to 'waiting_verification'
-                $stmt = $conn->prepare("UPDATE orders SET payment_proof = ?, payment_status = 'waiting_verification', status = 'pending' WHERE id = ?");
-                $stmt->bind_param("si", $db_path, $order_id);
-
-                if ($stmt->execute()) {
-                    $success = "Bukti pembayaran berhasil diupload! Admin akan memverifikasi pesanan Anda.";
-                    header("Location: " . BASE_URL . "public/success.php?order_id=" . $order_id);
-                    exit;
-                } else {
-                    $error = "Gagal menyimpan data ke database.";
-                }
+            if ($stmt->execute()) {
+                $success = "Bukti pembayaran berhasil diupload! Admin akan memverifikasi pesanan Anda.";
+                header("Location: " . BASE_URL . "public/success.php?order_id=" . $order_id);
+                exit;
             } else {
-                $error = "Gagal memindahkan file upload.";
+                error_log('[payment] ' . $conn->error);
+                $error = "Terjadi kesalahan database saat menyimpan bukti.";
             }
         }
     }
 
     if ($error) {
-        echo "<script>alert('$error');</script>";
+        echo '<script>alert(' . json_encode($error, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ');</script>';
     }
 }
 

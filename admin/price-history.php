@@ -172,22 +172,24 @@ if ($tab === 'batches') {
     <title>Riwayat Update Harga - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <script>
         tailwind.config = {
             darkMode: "class",
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "primary-dark": "#0a47c2",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                         "background-light": "#f5f6f8",
                         "background-dark": "#101622",
                     },
-                    fontFamily: { "display": ["Inter", "sans-serif"] },
+                    fontFamily: { "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"] },
                 },
             },
         }
@@ -227,36 +229,30 @@ if ($tab === 'batches') {
 
                 <!-- Stats Cards -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="bg-surface-light dark:bg-surface-dark p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
-                        <div>
-                            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Batch Update</p>
-                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-1"><?= number_format($total_batches_all) ?></h3>
-                            <p class="text-xs text-slate-400 mt-0.5"><?= $today_batches ?> batch update hari ini</p>
-                        </div>
-                        <div class="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-primary flex items-center justify-center">
-                            <span class="material-icons-round text-2xl">layers</span>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border">
+                        <i class="fa-solid fa-layer-group lb-kpi-bg-icon text-primary" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total batch update</p>
+                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-2 tabular-nums"><?= number_format($total_batches_all, 0, ',', '.') ?></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1"><?= (int) $today_batches ?> batch hari ini</p>
                         </div>
                     </div>
 
-                    <div class="bg-surface-light dark:bg-surface-dark p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
-                        <div>
-                            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Perubahan Harga</p>
-                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-1"><?= number_format($total_histories_all) ?></h3>
-                            <p class="text-xs text-slate-400 mt-0.5">Catatan modifikasi produk</p>
-                        </div>
-                        <div class="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-900/30 text-purple-600 flex items-center justify-center">
-                            <span class="material-icons-round text-2xl">timeline</span>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border">
+                        <i class="fa-solid fa-chart-line lb-kpi-bg-icon text-indigo-500" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total perubahan harga</p>
+                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-2 tabular-nums"><?= number_format($total_histories_all, 0, ',', '.') ?></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Catatan modifikasi produk</p>
                         </div>
                     </div>
 
-                    <div class="bg-surface-light dark:bg-surface-dark p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
-                        <div>
-                            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Admin Aktif</p>
-                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-1"><?= count($admins) ?></h3>
-                            <p class="text-xs text-slate-400 mt-0.5">Pengelola update pasar</p>
-                        </div>
-                        <div class="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 flex items-center justify-center">
-                            <span class="material-icons-round text-2xl">people</span>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border">
+                        <i class="fa-solid fa-user-shield lb-kpi-bg-icon text-emerald-500" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Admin aktif</p>
+                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-2 tabular-nums"><?= count($admins) ?></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Pengelola update pasar</p>
                         </div>
                     </div>
                 </div>
@@ -314,7 +310,7 @@ if ($tab === 'batches') {
                         <div class="overflow-x-auto">
                             <table class="w-full text-left border-collapse">
                                 <thead>
-                                    <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 text-xs font-semibold uppercase tracking-wider">
+                                    <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 text-xs font-semibold tracking-normal">
                                         <th class="py-3 px-4 w-12 text-center">No</th>
                                         <th class="py-3 px-4 min-w-[160px]">Kode Batch</th>
                                         <th class="py-3 px-4 min-w-[150px]">Waktu Update</th>
@@ -448,7 +444,7 @@ if ($tab === 'batches') {
                         <div class="overflow-x-auto">
                             <table class="w-full text-left border-collapse">
                                 <thead>
-                                    <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 text-xs font-semibold uppercase tracking-wider">
+                                    <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 text-xs font-semibold tracking-normal">
                                         <th class="py-3 px-4 w-12 text-center">No</th>
                                         <th class="py-3 px-4 min-w-[200px]">Produk</th>
                                         <th class="py-3 px-4 min-w-[180px]">Harga Modal (Lama ➔ Baru)</th>
@@ -649,7 +645,7 @@ if ($tab === 'batches') {
                     </div>
                     <div class="p-4 sm:p-5 overflow-y-auto space-y-4 text-sm flex-1 min-h-0">
                         <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+                            <label class="block text-xs font-bold tracking-normal text-slate-700 dark:text-slate-300 mb-1">
                                 Format Pesan
                             </label>
                             <select id="bbc-format" onchange="renderBatchBroadcast()" class="w-full text-sm border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-lg text-slate-700 dark:text-slate-200 focus:ring-emerald-500 focus:border-emerald-500">
@@ -659,7 +655,7 @@ if ($tab === 'batches') {
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+                            <label class="block text-xs font-bold tracking-normal text-slate-700 dark:text-slate-300 mb-1">
                                 Preview WhatsApp
                             </label>
                             <div class="p-3 sm:p-4 rounded-xl bg-[#efeae2] dark:bg-slate-950 border border-slate-200 dark:border-slate-800">

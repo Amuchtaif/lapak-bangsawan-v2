@@ -1,6 +1,7 @@
 <?php
 require_once "../../config/init.php";
 require_once "../auth_session.php";
+require_once ROOT_PATH . "helpers/image_upload.php";
 
 // CSRF: tolak POST tanpa token yang valid (tanpa memproses data).
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_valid(csrf_request_token())) {
@@ -11,61 +12,90 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_valid(csrf_request_token())) 
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $upload_errors = [];
     $conn->begin_transaction();
     try {
-        // 1. Handle Text Inputs
-        foreach ($_POST as $key => $value) {
-            if ($key === 'update_settings' || $key === 'csrf_token' || strpos($key, 'existing_') === 0 || strpos($key, '_img_url') !== false)
-                continue;
+        $stmt = $conn->prepare("INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
+        if (!$stmt) {
+            throw new Exception('Gagal menyiapkan query site_settings.');
+        }
 
-            $clean_value = mysqli_real_escape_string($conn, $value);
-            // Insert or Update (Upsert)
-            $sql = "INSERT INTO site_settings (setting_key, setting_value) VALUES ('$key', '$clean_value') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)";
-            $conn->query($sql);
+        // 1. Handle Text Inputs (hanya key alfanumerik + underscore)
+        foreach ($_POST as $key => $value) {
+            $key_str = (string) $key;
+            if (
+                $key_str === 'update_settings'
+                || $key_str === 'csrf_token'
+                || strpos($key_str, 'existing_') === 0
+                || strpos($key_str, '_img_url') !== false
+                || !preg_match('/^[a-zA-Z0-9_]{1,100}$/', $key_str)
+            ) {
+                continue;
+            }
+            if (is_array($value)) {
+                continue;
+            }
+            $val_str = (string) $value;
+            $stmt->bind_param('ss', $key_str, $val_str);
+            $stmt->execute();
         }
 
         // 1.1 Special Handle for URL Images (only if no file is uploaded for that key)
         foreach ($_POST as $key => $value) {
-            if (strpos($key, '_img_url') !== false && !empty($value)) {
-                $base_key = str_replace('_img_url', '', $key);
-                // Check if a file was uploaded for this base_key
-                if (!isset($_FILES[$base_key]) || $_FILES[$base_key]['error'] !== UPLOAD_ERR_OK) {
-                    $clean_url = mysqli_real_escape_string($conn, $value);
-                    $conn->query("INSERT INTO site_settings (setting_key, setting_value) VALUES ('$base_key', '$clean_url') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
-                }
+            $key_str = (string) $key;
+            if (strpos($key_str, '_img_url') === false || is_array($value)) {
+                continue;
+            }
+            $val_str = trim((string) $value);
+            if ($val_str === '') {
+                continue;
+            }
+            // Hanya izinkan URL http(s) atau path relatif lokal
+            if (!preg_match('#^(https?://|/)#i', $val_str) && strpos($val_str, '..') !== false) {
+                continue;
+            }
+            $base_key = str_replace('_img_url', '', $key_str);
+            if (!preg_match('/^[a-zA-Z0-9_]{1,100}$/', $base_key)) {
+                continue;
+            }
+            if (!isset($_FILES[$base_key]) || (int) ($_FILES[$base_key]['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                $stmt->bind_param('ss', $base_key, $val_str);
+                $stmt->execute();
             }
         }
 
-        // 2. Handle File Uploads
+        // 2. Handle File Uploads (validasi ketat khusus gambar via GD)
         if (!empty($_FILES)) {
-            $allowed = ['jpg', 'jpeg', 'png', 'webp'];
-            $target_dir = "../../assets/uploads/";
-            if (!file_exists($target_dir)) {
-                mkdir($target_dir, 0777, true);
-            }
-
+            $target_dir = ROOT_PATH . "assets/uploads/";
             foreach ($_FILES as $key => $file) {
-                if ($file['error'] === UPLOAD_ERR_OK) {
-                    $filename = $file['name'];
-                    $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-
-                    if (in_array($ext, $allowed)) {
-                        $new_name = $key . '-' . time() . '.' . $ext;
-                        $target_file = $target_dir . $new_name;
-
-                        if (compress_image($file['tmp_name'], $target_file, 85)) {
-                            $db_path = "assets/uploads/" . $new_name;
-                            $conn->query("INSERT INTO site_settings (setting_key, setting_value) VALUES ('$key', '$db_path') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
-                        }
-                    }
+                $key_str = (string) $key;
+                if (!preg_match('/^[a-zA-Z0-9_]{1,100}$/', $key_str) || !is_array($file)) {
+                    continue;
+                }
+                $err = '';
+                $db_path = lb_save_uploaded_image($file, $target_dir, $err, 'assets/uploads/');
+                if ($err !== '') {
+                    $upload_errors[] = $err;
+                    continue;
+                }
+                if ($db_path !== null) {
+                    $stmt->bind_param('ss', $key_str, $db_path);
+                    $stmt->execute();
                 }
             }
         }
 
-        $conn->commit();
-        $_SESSION['status_msg'] = "Konten berhasil diperbarui.";
-        $_SESSION['status_type'] = "success";
+        $stmt->close();
 
+        if (!empty($upload_errors)) {
+            $conn->rollback();
+            $_SESSION['status_msg'] = implode(' ', array_unique($upload_errors));
+            $_SESSION['status_type'] = "error";
+        } else {
+            $conn->commit();
+            $_SESSION['status_msg'] = "Konten berhasil diperbarui.";
+            $_SESSION['status_type'] = "success";
+        }
     } catch (Exception $e) {
         $conn->rollback();
         error_log('[update] ' . $e->getMessage());

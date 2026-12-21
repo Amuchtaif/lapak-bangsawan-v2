@@ -124,9 +124,46 @@ if ($result) {
 $efficiency = ($summary['total_target_weight'] > 0)
     ? ($summary['total_realized_weight'] / $summary['total_target_weight']) * 100
     : 0;
+
+// --- 2. Mutasi Stok (dari stock_adjustments) untuk pekan yang dipilih ---
+$reason_labels = [
+    'Restock'   => ['label' => 'Stok Masuk',   'class' => 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'],
+    'Initial'   => ['label' => 'Stok Awal',    'class' => 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'],
+    'Return'    => ['label' => 'Retur',        'class' => 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300'],
+    'Opname'    => ['label' => 'Opname',       'class' => 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'],
+    'Shrinkage' => ['label' => 'Susut Air',    'class' => 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'],
+    'Spoilage'  => ['label' => 'Mati / Busuk', 'class' => 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'],
+];
+$stock_mutations = [];
+$mutation_in = 0.0;
+$mutation_out = 0.0;
+$stmt_mut = $conn->prepare("
+    SELECT sa.id, sa.product_id, sa.qty_adjusted, sa.reason, sa.notes, sa.date,
+           p.name AS product_name, p.unit, u.full_name AS admin_name
+    FROM stock_adjustments sa
+    JOIN products p ON sa.product_id = p.id
+    LEFT JOIN users u ON sa.admin_id = u.id
+    WHERE sa.date >= ? AND sa.date < ?
+    ORDER BY sa.date DESC
+");
+if ($stmt_mut) {
+    $stmt_mut->bind_param("ss", $week_from, $week_to);
+    $stmt_mut->execute();
+    $res_mut = $stmt_mut->get_result();
+    while ($m = $res_mut->fetch_assoc()) {
+        $qty = (float) $m['qty_adjusted'];
+        if ($qty > 0) {
+            $mutation_in += $qty;
+        } else {
+            $mutation_out += abs($qty);
+        }
+        $stock_mutations[] = $m;
+    }
+    $stmt_mut->close();
+}
 ?>
 <!DOCTYPE html>
-<html class="light" lang="en">
+<html class="light" lang="id">
 
 <head>
     <meta charset="utf-8" />
@@ -134,23 +171,24 @@ $efficiency = ($summary['total_target_weight'] > 0)
     <title>Laporan Stok Mingguan - Admin Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
-        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
             theme: {
                 extend: {
                     colors: {
-                        "primary": "#0d59f2",
+                        "primary": "#1d4ed8",
                         "background-light": "#f5f6f8",
                         "background-dark": "#101622",
                         "surface-light": "#ffffff",
                         "surface-dark": "#1e293b",
                     },
                     fontFamily: {
-                        "display": ["Inter", "sans-serif"]
+                        "display": ["Plus Jakarta Sans", "sans-serif"],
+                        "mono": ["JetBrains Mono", "monospace"]
                     },
                 },
             },
@@ -159,7 +197,7 @@ $efficiency = ($summary['total_target_weight'] > 0)
 </head>
 
 <body
-    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased overflow-hidden h-screen flex">
+    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
 
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
 
@@ -199,86 +237,47 @@ $efficiency = ($summary['total_target_weight'] > 0)
                 </div>
 
                 <!-- A. Summary Cards -->
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
 
                     <!-- Card 1: Total Stock Value -->
-                    <div
-                        class="bg-green-700 text-white p-6 rounded-xl border border-green-800 shadow-sm relative overflow-hidden">
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border border-l-4 border-l-emerald-500">
+                        <i class="fa-solid fa-warehouse lb-kpi-bg-icon text-emerald-500" aria-hidden="true"></i>
                         <div class="relative z-10">
-                            <p class="text-green-100 text-sm font-medium">Total Nilai Stok (Target)</p>
-                            <h3 class="text-2xl font-bold mt-2">Rp
-                                <?php echo number_format($summary['total_stock_value_target'], 0, ',', '.'); ?>
-                            </h3>
-                            <div
-                                class="mt-4 inline-flex items-center px-2.5 py-0.5 rounded-full bg-green-800 bg-opacity-50 text-xs text-green-50 border border-green-600">
-                                Estimasi Aset
-                            </div>
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total nilai stok (target)</p>
+                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-2 tabular-nums whitespace-nowrap">Rp <?php echo number_format($summary['total_stock_value_target'], 0, ',', '.'); ?></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Estimasi aset target</p>
                         </div>
-                        <div
-                            class="absolute right-0 top-0 h-full w-24 bg-gradient-to-l from-green-600 to-transparent opacity-20">
-                        </div>
-                        <span
-                            class="material-icons-round absolute right-4 bottom-4 text-6xl text-green-600 opacity-50">account_balance_wallet</span>
                     </div>
 
                     <!-- Card 2: Realization Value -->
-                    <div
-                        class="bg-surface-light dark:bg-surface-dark p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden group">
-                        <div class="absolute right-0 top-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                            <span class="material-icons-round text-6xl text-blue-500">payments</span>
-                        </div>
-                        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Total Realisasi Penjualan</p>
-                        <div class="mt-2 flex items-baseline gap-2">
-                            <span class="text-2xl font-bold text-slate-900 dark:text-white">Rp
-                                <?php echo number_format($summary['total_realized_value'], 0, ',', '.'); ?></span>
-                        </div>
-                        <div class="mt-4 flex items-center text-sm">
-                            <?php if ($efficiency >= 100): ?>
-                                <span class="text-green-500 font-medium flex items-center">
-                                    <span class="material-icons-round text-sm">trending_up</span>
-                                    Outstanding
-                                </span>
-                            <?php else: ?>
-                                <span class="text-slate-400 font-medium">On Progress</span>
-                            <?php endif; ?>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border">
+                        <i class="fa-solid fa-wallet lb-kpi-bg-icon text-blue-500" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total realisasi penjualan</p>
+                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-2 tabular-nums whitespace-nowrap">Rp <?php echo number_format($summary['total_realized_value'], 0, ',', '.'); ?></h3>
+                            <p class="text-xs mt-1.5 <?= $efficiency >= 100 ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-slate-500 dark:text-slate-400' ?>">
+                                <?= $efficiency >= 100 ? 'Target tercapai' : 'Sedang berjalan' ?>
+                            </p>
                         </div>
                     </div>
 
                     <!-- Card 3: Weight Target -->
-                    <div
-                        class="bg-surface-light dark:bg-surface-dark p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden group">
-                        <div class="absolute right-0 top-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                            <span class="material-icons-round text-6xl text-purple-500">scale</span>
-                        </div>
-                        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Target Berat Mingguan</p>
-                        <div class="mt-2 flex items-baseline gap-2">
-                            <span
-                                class="text-2xl font-bold text-slate-900 dark:text-white"><?php echo number_format($summary['total_target_weight'], 1, ',', '.'); ?></span>
-                            <span class="text-sm text-slate-500 font-medium">kg</span>
-                        </div>
-                        <div class="mt-4 flex items-center text-sm">
-                            <span class="text-slate-500 dark:text-slate-400">
-                                Terjual: <span
-                                    class="text-slate-900 dark:text-white font-semibold"><?php echo number_format($summary['total_realized_weight'], 1, ',', '.'); ?>
-                                    kg</span>
-                            </span>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border">
+                        <i class="fa-solid fa-scale-balanced lb-kpi-bg-icon text-indigo-500" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Target berat mingguan</p>
+                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-2 tabular-nums whitespace-nowrap"><?php echo number_format($summary['total_target_weight'], 1, ',', '.'); ?> <span class="text-sm font-medium text-slate-500">kg</span></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums">Terjual: <?php echo number_format($summary['total_realized_weight'], 1, ',', '.'); ?> kg</p>
                         </div>
                     </div>
 
                     <!-- Card 4: Total Stok Terjual -->
-                    <div
-                        class="bg-surface-light dark:bg-surface-dark p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden group">
-                        <div class="absolute right-0 top-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                            <span class="material-icons-round text-6xl text-emerald-500">check_circle</span>
-                        </div>
-                        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Total Stok Terjual</p>
-                        <div class="mt-2 flex items-baseline gap-2">
-                            <span
-                                class="text-2xl font-bold text-slate-900 dark:text-white"><?php echo number_format($summary['total_realized_weight'], 1, ',', '.'); ?></span>
-                            <span class="text-sm text-slate-500 font-medium">kg</span>
-                        </div>
-                        <div class="mt-4 flex items-center text-sm">
-                            <span class="text-slate-400 font-medium">Realisasi Pekan Ini</span>
+                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border">
+                        <i class="fa-solid fa-circle-check lb-kpi-bg-icon text-emerald-500" aria-hidden="true"></i>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total stok terjual</p>
+                            <h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-2 tabular-nums whitespace-nowrap"><?php echo number_format($summary['total_realized_weight'], 1, ',', '.'); ?> <span class="text-sm font-medium text-slate-500">kg</span></h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Realisasi pekan ini</p>
                         </div>
                     </div>
 
@@ -325,7 +324,7 @@ $efficiency = ($summary['total_target_weight'] > 0)
                                                         class="size-10 rounded-lg bg-slate-100 dark:bg-slate-700 shrink-0 overflow-hidden">
                                                         <?php if ($item['product_image']): ?>
                                                             <img class="w-full h-full object-cover"
-                                                                src="../<?php echo $item['product_image']; ?>" alt="">
+                                                                src="../<?php echo htmlspecialchars((string) $item['product_image'], ENT_QUOTES, 'UTF-8'); ?>" alt="">
                                                         <?php else: ?>
                                                             <span
                                                                 class="material-icons-round text-slate-400 text-lg w-full h-full flex items-center justify-center">image</span>
@@ -391,6 +390,78 @@ $efficiency = ($summary['total_target_weight'] > 0)
                                                     class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium <?php echo $item['status_class']; ?> dark:bg-opacity-20">
                                                     <?php echo $item['status_label']; ?>
                                                 </span>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- C. Riwayat Mutasi Stok Pekan Ini -->
+                <div
+                    class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden mt-6">
+                    <div
+                        class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap justify-between items-center gap-3 bg-slate-50/50 dark:bg-slate-800/50">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Riwayat Mutasi Stok Pekan Ini</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                                Masuk: <span class="font-semibold text-emerald-600">+<?php echo rtrim(rtrim(number_format($mutation_in, 2, ',', '.'), '0'), ','); ?></span>
+                                &middot;
+                                Keluar / Susut: <span class="font-semibold text-red-600">-<?php echo rtrim(rtrim(number_format($mutation_out, 2, ',', '.'), '0'), ','); ?></span>
+                            </p>
+                        </div>
+                        <a href="inventory/adjust"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-blue-700 text-white text-xs font-semibold transition-colors">
+                            <span class="material-icons-round text-sm" aria-hidden="true">add</span>
+                            Tambah / Sesuaikan Stok
+                        </a>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-slate-500 dark:text-slate-400">
+                            <thead class="bg-slate-50 dark:bg-slate-800/50 text-xs uppercase font-semibold text-slate-500">
+                                <tr>
+                                    <th class="px-6 py-3.5">Tanggal</th>
+                                    <th class="px-6 py-3.5">Produk</th>
+                                    <th class="px-6 py-3.5">Jumlah</th>
+                                    <th class="px-6 py-3.5">Jenis</th>
+                                    <th class="px-6 py-3.5">Catatan</th>
+                                    <th class="px-6 py-3.5">Admin</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                                <?php if (empty($stock_mutations)): ?>
+                                    <tr>
+                                        <td colspan="6" class="px-6 py-8 text-center text-slate-500 dark:text-slate-400">
+                                            Belum ada catatan mutasi stok pada pekan ini.
+                                        </td>
+                                    </tr>
+                                <?php else: ?>
+                                    <?php foreach ($stock_mutations as $mut):
+                                        $m_meta = $reason_labels[$mut['reason']] ?? ['label' => $mut['reason'], 'class' => 'bg-slate-100 text-slate-700'];
+                                        $m_qty = (float) $mut['qty_adjusted'];
+                                        ?>
+                                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                            <td class="px-6 py-3.5 whitespace-nowrap tabular-nums">
+                                                <?php echo date('d/m/Y H:i', strtotime($mut['date'])); ?>
+                                            </td>
+                                            <td class="px-6 py-3.5 font-medium text-slate-900 dark:text-white">
+                                                <?php echo htmlspecialchars($mut['product_name'], ENT_QUOTES, 'UTF-8'); ?>
+                                            </td>
+                                            <td class="px-6 py-3.5 whitespace-nowrap font-bold tabular-nums <?php echo $m_qty < 0 ? 'text-red-600' : 'text-emerald-600'; ?>">
+                                                <?php echo ($m_qty > 0 ? '+' : '') . rtrim(rtrim(number_format($m_qty, 2, ',', '.'), '0'), ',') . ' ' . htmlspecialchars($mut['unit'], ENT_QUOTES, 'UTF-8'); ?>
+                                            </td>
+                                            <td class="px-6 py-3.5 whitespace-nowrap">
+                                                <span class="px-2 py-1 rounded text-[11px] font-semibold <?php echo $m_meta['class']; ?>">
+                                                    <?php echo htmlspecialchars($m_meta['label'], ENT_QUOTES, 'UTF-8'); ?>
+                                                </span>
+                                            </td>
+                                            <td class="px-6 py-3.5 text-xs text-slate-500 dark:text-slate-400 max-w-[240px]">
+                                                <?php echo $mut['notes'] ? htmlspecialchars($mut['notes'], ENT_QUOTES, 'UTF-8') : '-'; ?>
+                                            </td>
+                                            <td class="px-6 py-3.5 whitespace-nowrap">
+                                                <?php echo htmlspecialchars($mut['admin_name'] ?: '-', ENT_QUOTES, 'UTF-8'); ?>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
