@@ -70,10 +70,6 @@ $lb_glass_css = @filemtime(dirname(__DIR__, 2) . '/assets/css/liquid-glass.css')
 ?>
 <link rel="stylesheet" href="<?= BASE_URL ?>assets/admin/toast.css?v=<?= $lb_toast_css ?>">
 <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/liquid-glass.css?v=<?= $lb_glass_css ?>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <div id="lb-toast-polite" role="status" aria-live="polite" aria-atomic="true" class="lb-sr-only"></div>
 <div id="lb-toast-assertive" role="alert" aria-live="assertive" aria-atomic="true" class="lb-sr-only"></div>
 <script type="application/json" id="lb-toast-initial"><?= json_encode($lb_toasts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?></script>
@@ -218,6 +214,7 @@ $lb_glass_css = @filemtime(dirname(__DIR__, 2) . '/assets/css/liquid-glass.css')
                                         <div class="size-10 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0 overflow-hidden">
                                             <?php if ($n_img_ok): ?>
                                                 <img src="../<?= htmlspecialchars($n_img, ENT_QUOTES, 'UTF-8') ?>" alt=""
+                                                    loading="lazy" decoding="async"
                                                     class="w-full h-full object-cover">
                                             <?php else: ?>
                                                 <span
@@ -253,6 +250,7 @@ $lb_glass_css = @filemtime(dirname(__DIR__, 2) . '/assets/css/liquid-glass.css')
                                         <div class="size-10 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0 overflow-hidden">
                                             <?php if ($n_img_ok): ?>
                                                 <img src="../<?= htmlspecialchars($n_img, ENT_QUOTES, 'UTF-8') ?>" alt=""
+                                                    loading="lazy" decoding="async"
                                                     class="w-full h-full object-cover">
                                             <?php else: ?>
                                                 <span

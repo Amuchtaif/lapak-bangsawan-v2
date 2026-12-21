@@ -121,31 +121,11 @@ $stmt_ms->close();
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Laporan Harian - Admin Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= @filemtime(ROOT_PATH . 'assets/css/admin.css') ?: 1 ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        "primary": "#1d4ed8",
-                        "background-light": "#f5f6f8",
-                        "background-dark": "#101622",
-                        "surface-light": "#ffffff",
-                        "surface-dark": "#1e293b",
-                    },
-                    fontFamily: {
-                        "display": ["Plus Jakarta Sans", "sans-serif"],
-                        "mono": ["JetBrains Mono", "monospace"]
-                    },
-                },
-            },
-        }
-    </script>
 </head>
 
 <body
@@ -157,7 +137,7 @@ $stmt_ms->close();
         <?php $page_title = "Laporan Penjualan Harian";
         include ROOT_PATH . "includes/admin/header.php"; ?>
 
-        <div class="flex-1 overflow-y-auto p-6 md:p-8 scroll-smooth">
+        <div class="flex-1 overflow-y-auto p-6 md:p-8">
             <div class="max-w-full mx-auto">
 
                 <!-- Filter Header -->

@@ -2,3 +2,4 @@
 .env
 *.log
 /config/database.local.php
+node_modules/

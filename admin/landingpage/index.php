@@ -18,24 +18,12 @@ while ($row = $res->fetch_assoc()) {
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Kelola Landing Page - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= @filemtime(ROOT_PATH . 'assets/css/admin.css') ?: 1 ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
         rel="stylesheet" />
-    <script>
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: { "primary": "#1d4ed8", "background-light": "#f5f6f8", "background-dark": "#101622", "surface-light": "#ffffff", "surface-dark": "#1e293b" },
-                    fontFamily: { "display": ["Plus Jakarta Sans", "sans-serif"],
-                        "mono": ["JetBrains Mono", "monospace"] },
-                },
-            },
-        }
-    </script>
     <style>
         .material-symbols-outlined {
             font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
@@ -53,22 +41,29 @@ while ($row = $res->fetch_assoc()) {
 <body
     class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
-    <main class="flex-1 flex flex-col h-full relative overflow-hidden">
+    <main class="flex-1 flex flex-col lg:h-full relative lg:overflow-hidden">
         <?php $page_title = "Kelola Landing Page";
         include ROOT_PATH . "includes/admin/header.php"; ?>
 
-        <div class="flex-1 overflow-y-auto p-4 md:p-8 scroll-smooth">
-            <div class="w-full flex flex-col gap-6">
+        <div class="flex-1 lg:overflow-y-auto p-4 md:p-8">
+            <div class="w-full flex flex-col gap-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Kelola Landing Page</h1>
+                        <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Ubah konten hero, keunggulan, informasi toko, dan kontak halaman depan.</p>
+                    </div>
+                    <a href="<?= BASE_URL ?>" target="_blank" rel="noopener"
+                        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-200 rounded-lg text-sm font-medium transition-colors shrink-0">
+                        <span class="material-icons-round text-base" aria-hidden="true">open_in_new</span>
+                        <span>Lihat Halaman</span>
+                    </a>
+                </div>
 
-                <!-- Notification -->
-
-
-                <form action="update.php" method="POST" enctype="multipart/form-data" class="flex flex-col gap-6">
+                <form action="update.php" method="POST" enctype="multipart/form-data" class="flex flex-col gap-5">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
 
                     <!-- 1. Hero Section -->
-                    <div
-                        class="bg-surface-light dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
+                    <div class="lb-glass-card rounded-xl border p-5 md:p-6">
                         <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
                             <span class="material-icons-round text-primary">view_carousel</span>
                             Hero Section (Bagian Atas)
@@ -114,8 +109,7 @@ while ($row = $res->fetch_assoc()) {
                     </div>
 
                     <!-- 2. Features Section -->
-                    <div
-                        class="bg-surface-light dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
+                    <div class="lb-glass-card rounded-xl border p-5 md:p-6">
                         <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
                             <span class="material-icons-round text-primary">stars</span>
                             Keunggulan (Features)
@@ -174,8 +168,7 @@ while ($row = $res->fetch_assoc()) {
                     </div>
 
                     <!-- 3. Categories Section -->
-                    <div
-                        class="bg-surface-light dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
+                    <div class="lb-glass-card rounded-xl border p-5 md:p-6">
                         <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
                             <span class="material-icons-round text-primary">category</span>
                             Kategori Pilihan
@@ -243,8 +236,7 @@ while ($row = $res->fetch_assoc()) {
                     </div>
 
                     <!-- 4. Popular Products Section -->
-                    <div
-                        class="bg-surface-light dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
+                    <div class="lb-glass-card rounded-xl border p-5 md:p-6">
                         <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
                             <span class="material-icons-round text-primary">shopping_bag</span>
                             Produk Populer
@@ -320,8 +312,7 @@ while ($row = $res->fetch_assoc()) {
 
 
                     <!-- 5. Contact Section -->
-                    <div
-                        class="bg-surface-light dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
+                    <div class="lb-glass-card rounded-xl border p-5 md:p-6">
                         <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
                             <span class="material-icons-round text-primary">contact_support</span>
                             Kontak Info
@@ -361,11 +352,12 @@ while ($row = $res->fetch_assoc()) {
                         </div>
                     </div>
 
-                    <div
-                        class="flex justify-end pb-8 sticky bottom-0 bg-surface-light/80 dark:bg-surface-dark/80 backdrop-blur-sm p-4 border-t border-slate-200 dark:border-slate-800">
+                    <div class="lb-glass-card sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-xl border px-4 py-3">
+                        <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Pastikan perubahan sudah benar sebelum menyimpan.</p>
                         <button type="submit" name="update_settings"
-                            class="bg-primary text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-600 transition-all shadow-lg shadow-blue-500/30 flex items-center gap-2">
-                            <span class="material-icons-round">save</span> Simpan Semua Perubahan
+                            class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-primary text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
+                            <span class="material-icons-round text-base" aria-hidden="true">save</span>
+                            <span>Simpan Semua Perubahan</span>
                         </button>
                     </div>
 
@@ -383,7 +375,7 @@ while ($row = $res->fetch_assoc()) {
             </div>
 
             <div
-                class="relative bg-white dark:bg-surface-dark rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+                class="lb-glass-modal relative bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
                 <!-- Modal Header -->
                 <div
                     class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/50">
@@ -407,7 +399,7 @@ while ($row = $res->fetch_assoc()) {
                 </div>
 
                 <!-- Modal Content (Grid) -->
-                <div class="flex-1 overflow-y-auto p-6 scroll-smooth custom-scrollbar">
+                <div class="flex-1 overflow-y-auto p-6 custom-scrollbar">
                     <div id="iconGrid" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-4">
                         <!-- Icons will be injected here -->
                         <div class="col-span-full flex flex-col items-center py-10 text-slate-400">

@@ -9,8 +9,11 @@ if ($order_id === 0) {
 }
 
 // Fetch Order
-$query = "SELECT * FROM orders WHERE id = $order_id LIMIT 1";
-$result = $conn->query($query);
+$stmt_ord = $conn->prepare("SELECT * FROM orders WHERE id = ? LIMIT 1");
+$stmt_ord->bind_param("i", $order_id);
+$stmt_ord->execute();
+$result = $stmt_ord->get_result();
+$stmt_ord->close();
 
 if ($result->num_rows === 0) {
     header("Location: " . BASE_URL . "home");
@@ -41,7 +44,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['payment_proof'])) {
     $file = $_FILES['payment_proof'];
 
     // Validation
-    if ($order_locked) {
+    if (!csrf_valid(csrf_request_token())) {
+        http_response_code(403);
+        $error = "Sesi formulir tidak valid. Muat ulang halaman lalu coba lagi.";
+    } elseif ($order_locked) {
         http_response_code(403);
         $error = "Pesanan tahun sebelumnya hanya bisa dilihat. Unggah bukti bayar tidak dapat dilakukan.";
     } elseif ($file['error'] !== UPLOAD_ERR_OK) {
@@ -169,6 +175,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['payment_proof'])) {
         </div>
 
         <form method="POST" enctype="multipart/form-data" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
             <div class="relative">
                 <input type="file" name="payment_proof" required accept="image/*" class="w-full text-sm text-slate-500
                 file:mr-4 file:py-2.5 file:px-4

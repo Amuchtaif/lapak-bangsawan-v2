@@ -149,6 +149,7 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
                 <button type="button" id="save" class="min-h-[52px] px-6 rounded-lg bg-primary text-white font-bold hover:bg-blue-700 disabled:opacity-60">Simpan Pesanan</button>
             </div>
         </div>
+        <?php include ROOT_PATH . "includes/admin/footer.php"; ?>
     </main>
 
     <?php po_render_common_js([]); ?>

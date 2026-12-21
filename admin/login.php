@@ -2,33 +2,32 @@
 require_once dirname(__DIR__) . '/config/init.php';
 // session_start() occurs in init.php
 $error = '';
-if (isset($_POST['username'])) {
-    $username = (string) ($_POST['username'] ?? '');
-    // Password dipakai mentah: hash dibuat dari password mentah (admin/settings.php:26).
-    $password = (string) ($_POST['password'] ?? '');
-    $stmt = $conn->prepare("SELECT id, username, password FROM users WHERE username = ? LIMIT 1");
-    $stmt->bind_param("s", $username);
-    $stmt->execute();
-    $user = $stmt->get_result()->fetch_assoc();
-    if ($user) {
-        if (password_verify($password, $user['password'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['username'])) {
+    if (!csrf_valid(csrf_request_token())) {
+        $error = "Sesi formulir tidak valid. Muat ulang halaman lalu coba lagi.";
+    } else {
+        $username = (string) ($_POST['username'] ?? '');
+        // Password dipakai mentah: hash dibuat dari password mentah (admin/settings.php).
+        $password = (string) ($_POST['password'] ?? '');
+        $stmt = $conn->prepare("SELECT id, username, password FROM users WHERE username = ? LIMIT 1");
+        $stmt->bind_param("s", $username);
+        $stmt->execute();
+        $user = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if ($user && password_verify($password, $user['password'])) {
             // Cegah session fixation: ID baru setiap login sukses; token CSRF lama dibuang.
             session_regenerate_id(true);
-            unset($_SESSION['csrf_token']);
+            unset($_SESSION['csrf_token'], $_SESSION['_lb_sidebar_user']);
             $_SESSION['username'] = $user['username'];
             $_SESSION['user_id'] = $user['id'];
-            
-            // Log the activity
+
             log_activity("LOGIN", "Admin berhasil masuk ke sistem.");
-            
+
             header("Location: dashboard");
             exit();
         } else {
-            $error = "Incorrect Password.";
-            // Log the failed attempt if needed, but for now just success
+            $error = "Username atau password salah.";
         }
-    } else {
-        $error = "Username does not exist.";
     }
 }
 ?>
@@ -45,26 +44,7 @@ if (isset($_POST['username'])) {
     <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        "primary": "#0d59f2",
-                        "primary-dark": "#0a47c2",
-                        "background-light": "#f1f3f7",
-                        "background-dark": "#0f172a",
-                    },
-                    fontFamily: {
-                        "display": ["Inter", "sans-serif"]
-                    },
-                    borderRadius: { "DEFAULT": "0.5rem", "lg": "0.75rem", "xl": "1rem", "2xl": "1.5rem", "3xl": "2.5rem", "full": "9999px" },
-                },
-            },
-        }
-    </script>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= @filemtime(ROOT_PATH . 'assets/css/admin.css') ?: 1 ?>">
     <style>
         @keyframes fadeInUp {
             from { opacity: 0; transform: translateY(30px); }
@@ -143,6 +123,7 @@ if (isset($_POST['username'])) {
 
                     <!-- Form -->
                     <form action="" method="POST" class="flex flex-col gap-6">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                         <!-- username Field -->
                         <div class="flex flex-col gap-2">
                             <label class="text-[11px] font-black uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400 ml-1" for="username">Username</label>

@@ -15,22 +15,21 @@ if (!isset($conn)) {
 // Low Stock Threshold
 $low_stock_threshold = 5;
 
-// 1. Count Empty Stock Products (stock = 0)
-$empty_stock_query = "SELECT COUNT(*) as c FROM products WHERE stock = 0 AND is_package = 0 AND status = 'active'";
-$empty_stock_result = mysqli_query($conn, $empty_stock_query);
+// 1 & 2. Hitung stok habis (stock = 0) dan menipis (0 < stock <= threshold) dalam 1 query
 $empty_stock_count = 0;
-if ($empty_stock_result) {
-    $row = mysqli_fetch_assoc($empty_stock_result);
-    $empty_stock_count = $row['c'];
-}
-
-// 2. Count Low Stock Products (0 < stock <= threshold)
-$low_stock_query = "SELECT COUNT(*) as c FROM products WHERE stock > 0 AND stock <= $low_stock_threshold AND is_package = 0 AND status = 'active'";
-$low_stock_result = mysqli_query($conn, $low_stock_query);
 $low_stock_count = 0;
-if ($low_stock_result) {
-    $row = mysqli_fetch_assoc($low_stock_result);
-    $low_stock_count = $row['c'];
+$stock_counts_result = mysqli_query(
+    $conn,
+    "SELECT
+        COALESCE(SUM(CASE WHEN stock = 0 THEN 1 ELSE 0 END), 0) AS empty_cnt,
+        COALESCE(SUM(CASE WHEN stock > 0 AND stock <= $low_stock_threshold THEN 1 ELSE 0 END), 0) AS low_cnt
+     FROM products
+     WHERE is_package = 0 AND status = 'active'"
+);
+if ($stock_counts_result) {
+    $row = mysqli_fetch_assoc($stock_counts_result);
+    $empty_stock_count = (int) ($row['empty_cnt'] ?? 0);
+    $low_stock_count = (int) ($row['low_cnt'] ?? 0);
 }
 
 // 3. Fetch Empty Stock Items for Popup (Limit 5)

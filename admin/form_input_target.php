@@ -106,30 +106,10 @@ $allowed_img_exts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Input Target Mingguan - Admin Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= @filemtime(ROOT_PATH . 'assets/css/admin.css') ?: 1 ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        "primary": "#1d4ed8",
-                        "background-light": "#f5f6f8",
-                        "background-dark": "#101622",
-                        "surface-light": "#ffffff",
-                        "surface-dark": "#1e293b",
-                    },
-                    fontFamily: {
-                        "display": ["Plus Jakarta Sans", "sans-serif"],
-                        "mono": ["JetBrains Mono", "monospace"]
-                    },
-                },
-            },
-        }
-    </script>
 </head>
 
 <body class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
@@ -139,7 +119,7 @@ $allowed_img_exts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
     <main class="flex-1 flex flex-col lg:h-full relative lg:overflow-hidden">
         <?php $page_title = "Input Target Mingguan"; include ROOT_PATH . "includes/admin/header.php"; ?>
 
-        <div class="flex-1 lg:overflow-y-auto scroll-smooth relative">
+        <div class="flex-1 lg:overflow-y-auto relative">
             <div class="w-full p-4 md:p-8 pb-24">
 
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">

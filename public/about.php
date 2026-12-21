@@ -193,6 +193,7 @@ $team_members = [
 
                     <form action="save_message.php" method="POST"
                         class="lg:col-span-7 bg-background-light dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-4">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label for="contact-name" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Nama lengkap</label>

@@ -263,34 +263,13 @@ $orders_result = $stmt_ord->get_result();
     <meta name="csrf-token" content="<?= htmlspecialchars(csrf_token()) ?>" />
     <title>Order Management - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= @filemtime(ROOT_PATH . 'assets/css/admin.css') ?: 1 ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <link
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
         rel="stylesheet" />
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        "primary": "#1d4ed8",
-                        "background-light": "#f5f6f8",
-                        "background-dark": "#101622",
-                        "surface-light": "#ffffff",
-                        "surface-dark": "#1e293b",
-                    },
-                    fontFamily: {
-                        "display": ["Plus Jakarta Sans", "sans-serif"],
-                        "mono": ["JetBrains Mono", "monospace"]
-                    },
-                    borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "2xl": "1rem", "full": "9999px" },
-                },
-            },
-        }
-    </script>
     <style>
         ::-webkit-scrollbar {
             width: 6px;
@@ -319,7 +298,7 @@ $orders_result = $stmt_ord->get_result();
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php $page_title = "Pesanan";
         include ROOT_PATH . "includes/admin/header.php"; ?>
-        <div class="flex-1 overflow-y-auto p-6 md:p-8 scroll-smooth flex flex-col">
+        <div class="flex-1 overflow-y-auto p-6 md:p-8 flex flex-col">
             <div class="max-w-full mx-auto w-full flex flex-col gap-6 flex-grow">
 
                 <?php if (isset($_GET['action']) && $_GET['action'] == 'view' && isset($_GET['id'])):
@@ -989,25 +968,20 @@ $orders_result = $stmt_ord->get_result();
                     <?php endif; ?>
 
                     <!-- List View -->
-                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
-                            <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Manajemen
-                                Pesanan
-                            </h2>
-                            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Kelola pesanan, lacak berat, dan
-                                proses pengiriman.</p>
+                            <h1 class="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Manajemen Pesanan</h1>
+                            <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Kelola pesanan, lacak berat, dan proses pengiriman.</p>
                         </div>
                         <a href="manual_transaction"
-                            class="px-4 py-2 bg-primary hover:bg-blue-600 text-white rounded-lg text-sm font-bold transition-colors flex items-center gap-2 shadow-lg shadow-blue-500/30">
-                            <span class="material-icons-round text-sm">add</span> Tambah Pesanan Manual
+                            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors shrink-0">
+                            <span class="material-icons-round text-base" aria-hidden="true">add</span>
+                            <span>Tambah Pesanan Manual</span>
                         </a>
                     </div>
 
-                    <!-- Notification Area -->
-
-
                     <!-- Payment Method Statistics Cards -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <!-- Cash Statistics Card -->
                         <div class="lb-kpi-card lb-glass-card rounded-xl border p-5">
                             <i class="fa-solid fa-money-bill-wave lb-kpi-bg-icon text-7xl text-emerald-500" aria-hidden="true"></i>
@@ -1038,259 +1012,263 @@ $orders_result = $stmt_ord->get_result();
                     </div>
 
                     <!-- Compact Filter Card -->
-                    <div class="lb-glass-card rounded-xl border p-4 mb-2">
-                        <div class="flex flex-col md:flex-row md:items-center gap-4">
-                            <div class="flex items-center gap-2 text-slate-700 dark:text-slate-200 shrink-0">
+                    <div class="lb-glass-card rounded-xl border p-4">
+                        <div class="flex flex-col md:flex-row md:items-center gap-3">
+                            <div class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 shrink-0">
                                 <span class="material-icons-round text-primary text-lg" aria-hidden="true">filter_list</span>
-                                <h3 class="font-semibold text-xs">Filter</h3>
+                                <h3 class="font-semibold text-xs">Status</h3>
                             </div>
-                            
-                            <!-- Compact Status Filter Tabs -->
+
+                            <!-- Static-class Status Filter Tabs -->
                             <div class="flex flex-wrap items-center gap-2">
                                 <?php
                                 $filter_items = [
-                                    '' => ['label' => 'Semua', 'count' => $st_counts['all_count'], 'icon' => 'list_alt', 'color' => 'blue'],
-                                    'pending' => ['label' => 'Pending', 'count' => $st_counts['pending_count'] ?? 0, 'icon' => 'schedule', 'color' => 'amber'],
-                                    'ready_to_ship' => ['label' => 'Siap', 'count' => $st_counts['ready_count'] ?? 0, 'icon' => 'inventory_2', 'color' => 'yellow'],
-                                    'shipped' => ['label' => 'Kirim', 'count' => $st_counts['shipped_count'] ?? 0, 'icon' => 'local_shipping', 'color' => 'indigo'],
-                                    'completed' => ['label' => 'Selesai', 'count' => $st_counts['completed_count'] ?? 0, 'icon' => 'check_circle', 'color' => 'green'],
-                                    'cancelled' => ['label' => 'Batal', 'count' => $st_counts['cancelled_count'] ?? 0, 'icon' => 'cancel', 'color' => 'red']
+                                    '' => [
+                                        'label' => 'Semua',
+                                        'count' => (int) ($st_counts['all_count'] ?? 0),
+                                        'active' => 'bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-900/30 dark:border-blue-700/60 dark:text-blue-300 ring-1 ring-blue-500/15',
+                                    ],
+                                    'pending' => [
+                                        'label' => 'Pending',
+                                        'count' => (int) ($st_counts['pending_count'] ?? 0),
+                                        'active' => 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-900/30 dark:border-amber-700/60 dark:text-amber-300 ring-1 ring-amber-500/15',
+                                    ],
+                                    'ready_to_ship' => [
+                                        'label' => 'Siap',
+                                        'count' => (int) ($st_counts['ready_count'] ?? 0),
+                                        'active' => 'bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-900/30 dark:border-amber-700/60 dark:text-amber-200 ring-1 ring-amber-500/15',
+                                    ],
+                                    'shipped' => [
+                                        'label' => 'Kirim',
+                                        'count' => (int) ($st_counts['shipped_count'] ?? 0),
+                                        'active' => 'bg-indigo-50 border-indigo-200 text-indigo-700 dark:bg-indigo-900/30 dark:border-indigo-700/60 dark:text-indigo-300 ring-1 ring-indigo-500/15',
+                                    ],
+                                    'completed' => [
+                                        'label' => 'Selesai',
+                                        'count' => (int) ($st_counts['completed_count'] ?? 0),
+                                        'active' => 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-900/30 dark:border-emerald-700/60 dark:text-emerald-300 ring-1 ring-emerald-500/15',
+                                    ],
+                                    'cancelled' => [
+                                        'label' => 'Batal',
+                                        'count' => (int) ($st_counts['cancelled_count'] ?? 0),
+                                        'active' => 'bg-red-50 border-red-200 text-red-700 dark:bg-red-900/30 dark:border-red-700/60 dark:text-red-300 ring-1 ring-red-500/15',
+                                    ],
                                 ];
+                                $inactive_tab_cls = 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700/70';
 
                                 foreach ($filter_items as $val => $info):
                                     $isActive = ($filter_status === $val);
-                                    $color = $info['color'];
-                                    
-                                    $bgClass = $isActive ? "bg-$color-50 border-$color-200 text-$color-700 dark:bg-$color-900/10 dark:border-$color-800 dark:text-$color-400 ring-1 ring-$color-500/10" : "bg-white border-slate-200 text-slate-500 hover:border-slate-300 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-700/50";
-                                    $iconClass = $isActive ? "text-$color-600" : "text-slate-400 group-hover:text-slate-500";
-                                    $countClass = $isActive ? "text-$color-700 dark:text-$color-300" : "text-slate-600 dark:text-slate-200";
+                                    $tab_url = '?status=' . urlencode($val) . '&limit=' . $limit . ($filter_po ? '&po=1' : '');
                                 ?>
-                                <a href="?status=<?php echo $val; ?>&limit=<?php echo $limit; ?>" 
-                                   class="group flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all duration-300 border <?php echo $bgClass; ?>">
-                                    <span class="material-icons-round text-base <?php echo $iconClass; ?>">
-                                        <?php echo $info['icon']; ?>
-                                    </span>
-                                    <div class="flex items-center gap-1.5 leading-none">
-                                        <span class="text-[10px] font-bold uppercase tracking-tight"><?php echo $info['label']; ?></span>
-                                        <span class="text-[10px] font-bold opacity-60 <?php echo $countClass; ?>">
-                                            (<?php echo number_format($info['count'], 0); ?>)
-                                        </span>
-                                    </div>
+                                <a href="<?= htmlspecialchars($tab_url, ENT_QUOTES, 'UTF-8') ?>"
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors <?= $isActive ? $info['active'] . ' font-semibold' : $inactive_tab_cls ?>">
+                                    <span><?= htmlspecialchars($info['label'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <span class="tabular-nums opacity-75">(<?= number_format($info['count'], 0, ',', '.') ?>)</span>
                                 </a>
                                 <?php endforeach; ?>
-                                <a href="?<?= $filter_po ? '' : 'po=1&' ?>status=<?= urlencode($filter_status) ?>&limit=<?= $limit ?>"
-                                   class="group flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all <?= $filter_po ? 'bg-indigo-50 border-indigo-200 text-indigo-700 ring-1 ring-indigo-500/10' : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400' ?>">
-                                    <span class="material-icons-round text-base">event_upcoming</span>
-                                    <span class="text-[10px] font-bold uppercase tracking-tight">Pre-Order</span>
+                                <?php if ($filter_status === 'unfinished'): ?>
+                                    <a href="?status=unfinished&amp;limit=<?= $limit ?><?= $filter_po ? '&amp;po=1' : '' ?>"
+                                       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-900/30 dark:border-amber-700/60 dark:text-amber-300 ring-1 ring-amber-500/15">
+                                        <span>Belum Selesai</span>
+                                        <span class="tabular-nums opacity-75">(<?= number_format((int) $total_orders, 0, ',', '.') ?>)</span>
+                                    </a>
+                                <?php endif; ?>
+                                <a href="?<?= $filter_po ? '' : 'po=1&amp;' ?>status=<?= urlencode($filter_status) ?>&amp;limit=<?= $limit ?>"
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors <?= $filter_po ? 'bg-indigo-50 border-indigo-200 text-indigo-700 dark:bg-indigo-900/30 dark:border-indigo-700/60 dark:text-indigo-300 ring-1 ring-indigo-500/15 font-semibold' : $inactive_tab_cls ?>">
+                                    <span class="material-icons-round text-sm" aria-hidden="true">event_upcoming</span>
+                                    <span>Pre-Order</span>
                                 </a>
                             </div>
                         </div>
                     </div>
 
                     <!-- Order List Card -->
-                    <div class="bg-surface-light dark:bg-surface-dark rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 mb-6">
-
-                        <div class="mb-8 w-full">
-                            <div class="overflow-x-auto w-full">
-                                <table class="w-full text-left text-sm text-slate-500 dark:text-slate-400">
-                                    <thead
-                                        class="bg-slate-50 dark:bg-slate-800/50 text-xs uppercase font-semibold text-slate-500">
-                                        <tr>
-                                            <th class="px-6 py-4">
-                                                ID Pesanan</th>
-                                            <th class="px-6 py-4">
-                                                Tanggal</th>
-                                            <th class="px-6 py-4">
-                                                Waktu</th>
-                                            <th class="px-6 py-4">
-                                                Pelanggan</th>
-                                            <th class="px-6 py-4">
-                                                Total Harga</th>
-                                            <th class="px-6 py-4">
-                                                Status</th>
-                                            <th class="px-6 py-4 text-right">
-                                                Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-                                        <?php while ($order = mysqli_fetch_assoc($orders_result)):
-                                            $row_is_locked = order_is_locked((string) $order['created_at'], $order['status'] ?? null);
-                                            $row_order_year = date('Y', strtotime($order['created_at']));
-                                            $row_lock_label = ($row_is_locked && fiscal_year_is_closed($conn, (int) $row_order_year))
-                                                ? 'Buku ' . $row_order_year . ' ditutup · hanya lihat'
-                                                : 'Tahun ' . $row_order_year . ' · hanya lihat';
-                                        ?>
-                                            <tr class="group hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                                                <td class="px-6 py-4">
-                                                    <div class="flex flex-col">
-                                                        <span
-                                                            class="font-medium text-slate-900 dark:text-white"><?php echo !empty($order['order_number']) ? htmlspecialchars($order['order_number']) : '#' . str_pad($order['id'], 5, '0', STR_PAD_LEFT); ?></span>
-                                                        <div class="mt-1 flex flex-wrap gap-1">
-                                                            <?php if (in_array(strtolower($order['payment_method'] ?? ''), ['cod', 'cash', 'tunai'])): ?>
-                                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/10 tracking-normal">
-                                                                    Cash
-                                                                </span>
-                                                            <?php else: ?>
-                                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/10 tracking-normal">
-                                                                    Transfer
-                                                                </span>
+                    <div class="lb-glass-card rounded-xl border overflow-hidden">
+                        <div class="overflow-x-auto w-full">
+                            <table class="w-full text-left text-sm text-slate-500 dark:text-slate-400">
+                                <thead
+                                    class="bg-slate-50 dark:bg-slate-800/50 text-xs font-medium text-slate-500 dark:text-slate-400">
+                                    <tr>
+                                        <th class="px-4 sm:px-5 py-3">Pesanan</th>
+                                        <th class="hidden sm:table-cell px-4 py-3">Tanggal &amp; Waktu</th>
+                                        <th class="px-4 sm:px-5 py-3">Pelanggan</th>
+                                        <th class="px-4 sm:px-5 py-3 text-right">Total</th>
+                                        <th class="px-4 sm:px-5 py-3">Status</th>
+                                        <th class="px-4 sm:px-5 py-3 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                                    <?php while ($order = mysqli_fetch_assoc($orders_result)):
+                                        $row_is_locked = order_is_locked((string) $order['created_at'], $order['status'] ?? null);
+                                        $row_order_year = date('Y', strtotime($order['created_at']));
+                                        $row_lock_label = ($row_is_locked && fiscal_year_is_closed($conn, (int) $row_order_year))
+                                            ? 'Buku ' . $row_order_year . ' ditutup · hanya lihat'
+                                            : 'Tahun ' . $row_order_year . ' · hanya lihat';
+                                    ?>
+                                        <tr class="group hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                                            <td class="px-4 sm:px-5 py-3.5 align-top">
+                                                <div class="flex flex-col">
+                                                    <span class="font-mono text-xs font-semibold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                                                        <?php echo !empty($order['order_number']) ? htmlspecialchars($order['order_number']) : '#' . str_pad($order['id'], 5, '0', STR_PAD_LEFT); ?>
+                                                    </span>
+                                                    <span class="sm:hidden text-[11px] text-slate-400 tabular-nums mt-0.5">
+                                                        <?= date('d M Y, H:i', strtotime($order['created_at'])) ?>
+                                                    </span>
+                                                    <div class="mt-1 flex flex-wrap gap-1">
+                                                        <?php if (in_array(strtolower($order['payment_method'] ?? ''), ['cod', 'cash', 'tunai'])): ?>
+                                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/15">
+                                                                Cash
+                                                            </span>
+                                                        <?php else: ?>
+                                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/15">
+                                                                Transfer
+                                                            </span>
+                                                        <?php endif; ?>
+                                                        <?php if (!empty($order['is_preorder'])):
+                                                            $po_r = $conn->prepare("SELECT do_number, status FROM delivery_orders WHERE order_id = ? ORDER BY id DESC LIMIT 1");
+                                                            $po_r->bind_param('i', $order['id']);
+                                                            $po_r->execute();
+                                                            $po_row = $po_r->get_result()->fetch_assoc();
+                                                            $po_r->close(); ?>
+                                                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap">
+                                                                <span class="material-icons-round text-[11px]">event_upcoming</span>Kirim <?= htmlspecialchars(po_id_date($order['delivery_date'] ?? null)) ?>
+                                                            </span>
+                                                            <?php if ($po_row): ?>
+                                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap"><?= htmlspecialchars($po_row['do_number']) ?></span>
                                                             <?php endif; ?>
-                                                            <?php if (!empty($order['is_preorder'])):
-                                                                $po_r = $conn->prepare("SELECT do_number, status FROM delivery_orders WHERE order_id = ? ORDER BY id DESC LIMIT 1");
-                                                                $po_r->bind_param('i', $order['id']);
-                                                                $po_r->execute();
-                                                                $po_row = $po_r->get_result()->fetch_assoc();
-                                                                $po_r->close(); ?>
-                                                                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">
-                                                                    <span class="material-icons-round text-[11px]">event_upcoming</span>Kirim <?= htmlspecialchars(po_id_date($order['delivery_date'] ?? null)) ?>
-                                                                </span>
-                                                                <?php if ($po_row): ?>
-                                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap"><?= htmlspecialchars($po_row['do_number']) ?></span>
-                                                                <?php endif; ?>
-                                                            <?php endif; ?>
-                                                            <?php if ($row_is_locked): ?>
-                                                                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border border-amber-300/60">
-                                                                    <span class="material-icons-round text-[11px]">lock</span>
-                                                                    <?= htmlspecialchars($row_lock_label) ?>
-                                                                </span>
+                                                        <?php endif; ?>
+                                                        <?php if ($row_is_locked): ?>
+                                                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border border-amber-300/60">
+                                                                <span class="material-icons-round text-[11px]">lock</span>
+                                                                <?= htmlspecialchars($row_lock_label) ?>
+                                                            </span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td class="hidden sm:table-cell px-4 py-3.5 align-top whitespace-nowrap tabular-nums">
+                                                <div class="text-xs font-medium text-slate-700 dark:text-slate-200">
+                                                    <?php echo date('d M Y', strtotime($order['created_at'])); ?>
+                                                </div>
+                                                <div class="text-[11px] text-slate-400 mt-0.5">
+                                                    <?php echo date('H:i', strtotime($order['created_at'])); ?> WIB
+                                                </div>
+                                            </td>
+                                            <td class="px-4 sm:px-5 py-3.5 align-top max-w-[240px]">
+                                                <div class="flex flex-col">
+                                                    <span class="text-sm font-medium text-slate-900 dark:text-white truncate" title="<?= htmlspecialchars($order['customer_name'], ENT_QUOTES, 'UTF-8') ?>">
+                                                        <?php echo htmlspecialchars($order['customer_name']); ?>
+                                                    </span>
+                                                    <?php if (!empty($order['customer_phone']) && $order['customer_phone'] !== '0' && $order['customer_phone'] !== '-'): ?>
+                                                        <div class="flex items-center gap-1.5 mt-0.5">
+                                                            <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums"><?php echo htmlspecialchars(format_phone_display($order['customer_phone'])); ?></span>
+                                                            <?php
+                                                            $list_wa_url = get_whatsapp_url($order['customer_phone']);
+                                                            if (!empty($list_wa_url)):
+                                                            ?>
+                                                                <a href="<?php echo $list_wa_url; ?>" target="_blank" rel="noopener"
+                                                                    aria-label="Chat WhatsApp <?= htmlspecialchars($order['customer_name'], ENT_QUOTES, 'UTF-8') ?>"
+                                                                    class="text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 inline-flex items-center transition-colors" title="Chat via WhatsApp">
+                                                                    <span class="material-icons-round text-xs font-bold" aria-hidden="true">chat</span>
+                                                                </a>
                                                             <?php endif; ?>
                                                         </div>
-                                                    </div>
-                                                </td>
-                                                <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
-                                                    <?php echo date('d M, Y', strtotime($order['created_at'])); ?>
-                                                </td>
-                                                <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
-                                                    <?php echo date('H:i', strtotime($order['created_at'])); ?> WIB
-                                                </td>
-                                                <td class="px-6 py-4">
-                                                    <div class="flex flex-col">
-                                                        <span
-                                                            class="text-sm font-medium text-slate-900 dark:text-white"><?php echo htmlspecialchars($order['customer_name']); ?></span>
-                                                        <?php if (!empty($order['customer_phone']) && $order['customer_phone'] !== '0' && $order['customer_phone'] !== '-'): ?>
-                                                            <div class="flex items-center gap-1.5 mt-0.5">
-                                                                <span class="text-xs text-slate-500 font-medium"><?php echo htmlspecialchars(format_phone_display($order['customer_phone'])); ?></span>
-                                                                <?php 
-                                                                $list_wa_url = get_whatsapp_url($order['customer_phone']);
-                                                                if (!empty($list_wa_url)): 
-                                                                ?>
-                                                                    <a href="<?php echo $list_wa_url; ?>" target="_blank" class="text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 inline-flex items-center transition-colors" title="Chat via WhatsApp">
-                                                                        <span class="material-icons-round text-xs font-bold">chat</span>
-                                                                    </a>
-                                                                <?php endif; ?>
-                                                            </div>
-                                                        <?php endif; ?>
-                                                    </div>
-                                                </td>
-                                                <td class="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">
-                                                    Rp <?php echo number_format($order['total_amount'], 0, ',', '.'); ?>
-                                                </td>
-                                                <td class="px-6 py-4">
-                                                    <?php
-                                                    $status_colors = [
-                                                        'pending' => 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/10 dark:text-amber-400 dark:border-amber-800',
-                                                        'ready_to_ship' => 'bg-yellow-50 text-yellow-700 border-yellow-200 dark:bg-yellow-900/10 dark:text-yellow-400 dark:border-yellow-800',
-                                                        'shipped' => 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/10 dark:text-blue-400 dark:border-blue-800',
-                                                        'confirmed' => 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/10 dark:text-blue-400 dark:border-blue-800',
-                                                        'completed' => 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/10 dark:text-green-400 dark:border-green-800',
-                                                        'delivered' => 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/10 dark:text-green-400 dark:border-green-800',
-                                                        'cancelled' => 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/10 dark:text-red-400 dark:border-red-800',
-                                                    ];
-                                                    $curr_status = $order['status'];
-                                                    // Map display names for list view
-                                                    $status_display = [
-                                                        'pending' => 'Pending',
-                                                        'ready_to_ship' => 'Siap Dikirim / Menunggu Kurir',
-                                                        'shipped' => 'Dalam Pengiriman',
-                                                        'confirmed' => 'Dikonfirmasi',
-                                                        'completed' => 'Selesai / Diterima',
-                                                        'delivered' => 'Selesai / Diterima',
-                                                        'cancelled' => 'Dibatalkan'
-                                                    ];
-                                                    $color_class = $status_colors[$curr_status] ?? 'bg-slate-100 text-slate-600';
-                                                    ?>
-                                                    <span
-                                                        class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border <?php echo $color_class; ?> tracking-normal">
-                                                        <?php echo $status_display[$curr_status] ?? $curr_status; ?>
-                                                    </span>
-                                                </td>
-                                                <td class="px-6 py-4 text-right">
-                                                    <div class="flex flex-col sm:flex-row gap-2 justify-end">
-                                                        <a href="orders?action=view&id=<?php echo $order['id']; ?>"
-                                                            class="inline-flex items-center justify-center rounded-lg size-8 text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors shadow-sm"
-                                                            title="Detail Pesanan">
-                                                            <span class="material-icons-round text-lg">visibility</span>
-                                                        </a>
-                                                        <a href="print_nota?id=<?php echo $order['id']; ?>&size=58mm&auto_print=1" target="_blank"
-                                                            class="inline-flex items-center justify-center rounded-lg size-8 text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/30 transition-colors shadow-sm"
-                                                            title="Cetak Nota 58mm">
-                                                            <span class="material-icons-round text-lg">print</span>
-                                                        </a>
-                                                        <?php if (!$row_is_locked): ?>
-                                                            <button
-                                                                onclick="confirmDeleteOrder(<?php echo (int) $order['id']; ?>)"
-                                                                class="inline-flex items-center justify-center rounded-lg size-8 text-xs font-medium bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/30 transition-colors shadow-sm"
-                                                                title="Hapus Pesanan">
-                                                                <span class="material-icons-round text-lg">delete</span>
-                                                            </button>
-                                                        <?php endif; ?>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        <?php endwhile; ?>
-                                        <?php if (mysqli_num_rows($orders_result) == 0): ?>
-                                            <tr>
-                                                <td colspan="7"
-                                                    class="px-6 py-8 text-center text-slate-500 dark:text-slate-400">
-                                                    <div class="flex flex-col items-center justify-center gap-2">
-                                                        <span
-                                                            class="material-icons-round text-4xl text-slate-300 dark:text-slate-600">inbox</span>
-                                                        <p>Belum ada pesanan masuk.</p>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        <?php endif; ?>
-                                    </tbody>
-                                </table>
-                            </div>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </td>
+                                            <td class="px-4 sm:px-5 py-3.5 align-top text-right font-semibold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                                                Rp <?php echo number_format($order['total_amount'], 0, ',', '.'); ?>
+                                            </td>
+                                            <td class="px-4 sm:px-5 py-3.5 align-top whitespace-nowrap">
+                                                <?php
+                                                $status_colors = [
+                                                    'pending' => 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800/70',
+                                                    'ready_to_ship' => 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800/70',
+                                                    'shipped' => 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800/70',
+                                                    'confirmed' => 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800/70',
+                                                    'completed' => 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800/70',
+                                                    'delivered' => 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800/70',
+                                                    'cancelled' => 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800/70',
+                                                ];
+                                                $curr_status = $order['status'];
+                                                $status_display = [
+                                                    'pending' => 'Pending',
+                                                    'ready_to_ship' => 'Siap Dikirim',
+                                                    'shipped' => 'Dalam Pengiriman',
+                                                    'confirmed' => 'Dikonfirmasi',
+                                                    'completed' => 'Selesai',
+                                                    'delivered' => 'Diterima',
+                                                    'cancelled' => 'Dibatalkan'
+                                                ];
+                                                $color_class = $status_colors[$curr_status] ?? 'bg-slate-100 text-slate-600 border-slate-200';
+                                                ?>
+                                                <span
+                                                    class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border <?php echo $color_class; ?>">
+                                                    <?php echo $status_display[$curr_status] ?? $curr_status; ?>
+                                                </span>
+                                            </td>
+                                            <td class="px-4 sm:px-5 py-3.5 align-top text-right whitespace-nowrap">
+                                                <div class="inline-flex items-center justify-end gap-1.5">
+                                                    <a href="orders?action=view&id=<?php echo $order['id']; ?>"
+                                                        aria-label="Detail pesanan <?php echo (int) $order['id']; ?>"
+                                                        class="inline-flex items-center justify-center rounded-lg size-8 text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
+                                                        title="Detail Pesanan">
+                                                        <span class="material-icons-round text-lg" aria-hidden="true">visibility</span>
+                                                    </a>
+                                                    <a href="print_nota?id=<?php echo $order['id']; ?>&size=58mm&auto_print=1" target="_blank" rel="noopener"
+                                                        aria-label="Cetak nota pesanan <?php echo (int) $order['id']; ?>"
+                                                        class="inline-flex items-center justify-center rounded-lg size-8 text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/30 transition-colors"
+                                                        title="Cetak Nota 58mm">
+                                                        <span class="material-icons-round text-lg" aria-hidden="true">print</span>
+                                                    </a>
+                                                    <?php if (!$row_is_locked): ?>
+                                                        <button type="button"
+                                                            onclick="confirmDeleteOrder(<?php echo (int) $order['id']; ?>)"
+                                                            aria-label="Hapus pesanan <?php echo (int) $order['id']; ?>"
+                                                            class="inline-flex items-center justify-center rounded-lg size-8 text-xs font-medium bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/30 transition-colors"
+                                                            title="Hapus Pesanan">
+                                                            <span class="material-icons-round text-lg" aria-hidden="true">delete</span>
+                                                        </button>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <?php endwhile; ?>
+                                    <?php if (mysqli_num_rows($orders_result) == 0): ?>
+                                        <tr>
+                                            <td colspan="6"
+                                                class="px-5 py-10 text-center text-slate-500 dark:text-slate-400">
+                                                <div class="flex flex-col items-center justify-center gap-2">
+                                                    <span class="material-icons-round text-4xl text-slate-300 dark:text-slate-600" aria-hidden="true">inbox</span>
+                                                    <p class="text-sm">Belum ada pesanan ditemukan.</p>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
                         </div>
 
                         <!-- Pagination Controls -->
                         <?php if (!isset($_GET['action']) && $total_pages > 0): ?>
                             <?php
-                            // Smart pagination: build array of pages to show
                             $pages_to_show = [];
-                            $adjacents = 1; // pages on each side of current
-
+                            $adjacents = 1;
                             if ($total_pages <= 7) {
-                                // Show all pages if 7 or less
                                 for ($i = 1; $i <= $total_pages; $i++) $pages_to_show[] = $i;
                             } else {
-                                // Always show first page
                                 $pages_to_show[] = 1;
-
-                                // Calculate range around current page
                                 $range_start = max(2, $page - $adjacents);
                                 $range_end = min($total_pages - 1, $page + $adjacents);
-
-                                // Add ellipsis before range if needed
                                 if ($range_start > 2) $pages_to_show[] = '...';
-
-                                // Add range pages
                                 for ($i = $range_start; $i <= $range_end; $i++) $pages_to_show[] = $i;
-
-                                // Add ellipsis after range if needed
                                 if ($range_end < $total_pages - 1) $pages_to_show[] = '...';
-
-                                // Always show last page
                                 $pages_to_show[] = $total_pages;
                             }
-
                             $base_url = "?status=" . urlencode($filter_status) . "&limit=$limit" . ($filter_po ? "&po=1" : "");
                             ?>
                             <div
-                                class="border-t border-slate-200 dark:border-slate-800 pt-4 mt-4 flex flex-col sm:flex-row justify-between items-center gap-4">
-                                <!-- Left: Per page & info -->
+                                class="px-4 sm:px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex flex-col sm:flex-row justify-between items-center gap-4">
                                 <div class="flex items-center gap-2 text-xs text-slate-500">
                                     <span>Tampilkan</span>
                                     <select onchange="window.location.href='<?= $base_url ?>&page=1'.replace('limit=<?= $limit ?>','limit='+this.value)"
@@ -1300,19 +1278,17 @@ $orders_result = $stmt_ord->get_result();
                                         <option value="20" <?= $limit == 20 ? 'selected' : '' ?>>20</option>
                                     </select>
                                     <span class="text-slate-400">|</span>
-                                    <span class="text-slate-500">
+                                    <span class="text-slate-500 tabular-nums">
                                         <span class="font-semibold text-slate-700 dark:text-slate-300"><?= $start + 1 ?>–<?= min($start + $limit, $total_orders) ?></span>
                                         dari
                                         <span class="font-semibold text-slate-700 dark:text-slate-300"><?= number_format($total_orders) ?></span>
                                     </span>
                                 </div>
 
-                                <!-- Right: Page buttons -->
                                 <nav class="flex items-center gap-1" aria-label="Pagination">
-                                    <!-- Prev button -->
                                     <?php if ($page > 1): ?>
                                         <a href="<?= $base_url ?>&page=<?= $page - 1 ?>"
-                                            class="inline-flex items-center justify-center size-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-primary transition-all"
+                                            class="inline-flex items-center justify-center size-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-primary transition-colors"
                                             title="Halaman sebelumnya">
                                             <span class="material-icons-round text-base">chevron_left</span>
                                         </a>
@@ -1322,22 +1298,20 @@ $orders_result = $stmt_ord->get_result();
                                         </span>
                                     <?php endif; ?>
 
-                                    <!-- Page numbers with ellipsis -->
                                     <?php foreach ($pages_to_show as $pg): ?>
                                         <?php if ($pg === '...'): ?>
-                                            <span class="inline-flex items-center justify-center w-8 h-8 text-xs text-slate-400 select-none">•••</span>
+                                            <span class="inline-flex items-center justify-center w-8 h-8 text-xs text-slate-400 select-none">&hellip;</span>
                                         <?php elseif ($pg == $page): ?>
-                                            <span class="inline-flex items-center justify-center size-8 rounded-lg text-xs font-bold bg-primary text-white shadow-sm shadow-primary/30"><?= $pg ?></span>
+                                            <span class="inline-flex items-center justify-center size-8 rounded-lg text-xs font-semibold bg-primary text-white tabular-nums"><?= $pg ?></span>
                                         <?php else: ?>
                                             <a href="<?= $base_url ?>&page=<?= $pg ?>"
-                                                class="inline-flex items-center justify-center size-8 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-all"><?= $pg ?></a>
+                                                class="inline-flex items-center justify-center size-8 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-primary/5 hover:text-primary hover:border-primary/30 transition-colors tabular-nums"><?= $pg ?></a>
                                         <?php endif; ?>
                                     <?php endforeach; ?>
 
-                                    <!-- Next button -->
                                     <?php if ($page < $total_pages): ?>
                                         <a href="<?= $base_url ?>&page=<?= $page + 1 ?>"
-                                            class="inline-flex items-center justify-center size-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-primary transition-all"
+                                            class="inline-flex items-center justify-center size-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-primary transition-colors"
                                             title="Halaman selanjutnya">
                                             <span class="material-icons-round text-base">chevron_right</span>
                                         </a>

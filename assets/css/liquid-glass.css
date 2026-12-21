@@ -7,27 +7,21 @@
    ========================================================================== */
 
 header.lb-glass {
-    --lb-glass-blur: 22px;
-    --lb-glass-sat: 180%;
+    --lb-glass-blur: 14px;
+    --lb-glass-sat: 160%;
     position: sticky;
     isolation: isolate;
-    /* Tint dasar kaca: putih susu dengan gradasi vertikal tipis.
-       Kepekatan dijaga agar di atas konten hitam pun latar efektif di bawah
-       teks tidak lebih gelap dari sekitar abu-abu 205 (putih ~80%), sehingga
-       teks slate-700 / blue-800 tetap >= 4.5:1 (lihat TASK-012-F1). */
-    background-color: rgba(255, 255, 255, 0.68);
+    background-color: rgba(255, 255, 255, 0.78);
     background-image: linear-gradient(180deg,
-            rgba(255, 255, 255, 0.66) 0%,
-            rgba(255, 255, 255, 0.44) 44%,
-            rgba(255, 255, 255, 0.50) 100%);
-    -webkit-backdrop-filter: blur(var(--lb-glass-blur)) saturate(var(--lb-glass-sat)) brightness(1.04);
-    backdrop-filter: blur(var(--lb-glass-blur)) saturate(var(--lb-glass-sat)) brightness(1.04);
+            rgba(255, 255, 255, 0.76) 0%,
+            rgba(255, 255, 255, 0.56) 44%,
+            rgba(255, 255, 255, 0.62) 100%);
+    -webkit-backdrop-filter: blur(var(--lb-glass-blur)) saturate(var(--lb-glass-sat));
+    backdrop-filter: blur(var(--lb-glass-blur)) saturate(var(--lb-glass-sat));
     border-bottom: none;
     box-shadow:
-        /* kilau atas (tepi kaca menangkap cahaya) */
         inset 0 1px 0 rgba(255, 255, 255, 0.9),
-        /* bayangan jatuh yang lembut tanpa garis bawah */
-        0 10px 28px -20px rgba(15, 23, 42, 0.28);
+        0 10px 28px -20px rgba(15, 23, 42, 0.24);
 }
 
 /* Kilau spekular: cahaya dari kiri atas + pantulan warna primary samar. */
@@ -151,47 +145,45 @@ header.lb-glass :is(a, button, select, input, summary, [tabindex]):focus-visible
     --lb-ink-3: #94a3b8;
 }
 
-/* Global typography & ambient tonal canvas (gives Liquid Glass real depth to refract) */
+/* Global typography & ambient tonal canvas (tanpa background-attachment: fixed agar scroll tidak repaint) */
 body:has(header.lb-glass-admin) {
     font-family: var(--lb-font-sans) !important;
     background-color: #f1f4f9;
     background-image:
-        radial-gradient(62rem 36rem at 8% -8%, rgba(29, 78, 216, 0.11), transparent 62%),
-        radial-gradient(50rem 30rem at 92% 4%, rgba(14, 165, 233, 0.09), transparent 58%),
-        radial-gradient(48rem 32rem at 55% 108%, rgba(16, 185, 129, 0.06), transparent 60%);
-    background-attachment: fixed;
+        radial-gradient(62rem 36rem at 8% -8%, rgba(29, 78, 216, 0.10), transparent 62%),
+        radial-gradient(50rem 30rem at 92% 4%, rgba(14, 165, 233, 0.08), transparent 58%),
+        radial-gradient(48rem 32rem at 55% 108%, rgba(16, 185, 129, 0.05), transparent 60%);
 }
 
 .dark body:has(header.lb-glass-admin) {
     background-color: #0b1120;
     background-image:
-        radial-gradient(62rem 36rem at 8% -8%, rgba(59, 130, 246, 0.22), transparent 62%),
-        radial-gradient(50rem 30rem at 92% 4%, rgba(14, 165, 233, 0.14), transparent 58%),
-        radial-gradient(48rem 32rem at 55% 108%, rgba(16, 185, 129, 0.10), transparent 60%);
-    background-attachment: fixed;
+        radial-gradient(62rem 36rem at 8% -8%, rgba(59, 130, 246, 0.20), transparent 62%),
+        radial-gradient(50rem 30rem at 92% 4%, rgba(14, 165, 233, 0.13), transparent 58%),
+        radial-gradient(48rem 32rem at 55% 108%, rgba(16, 185, 129, 0.09), transparent 60%);
 }
 
 body:has(header.lb-glass-admin) .font-mono {
     font-family: var(--lb-font-mono) !important;
 }
 
-/* Sharper, higher-contrast Admin Topbar Liquid Glass */
+/* Sharper, higher-contrast Admin Topbar Liquid Glass (composited layer for smooth scroll) */
 header.lb-glass-admin {
-    --lb-glass-blur: 24px;
-    --lb-glass-sat: 210%;
-    background-color: rgba(255, 255, 255, 0.42);
+    --lb-glass-blur: 14px;
+    --lb-glass-sat: 165%;
+    background-color: rgba(255, 255, 255, 0.68);
     background-image: linear-gradient(180deg,
-            rgba(255, 255, 255, 0.62) 0%,
-            rgba(255, 255, 255, 0.26) 50%,
-            rgba(255, 255, 255, 0.40) 100%);
-    -webkit-backdrop-filter: blur(var(--lb-glass-blur)) saturate(var(--lb-glass-sat)) brightness(1.06);
-    backdrop-filter: blur(var(--lb-glass-blur)) saturate(var(--lb-glass-sat)) brightness(1.06);
+            rgba(255, 255, 255, 0.78) 0%,
+            rgba(255, 255, 255, 0.46) 50%,
+            rgba(255, 255, 255, 0.58) 100%);
+    -webkit-backdrop-filter: blur(var(--lb-glass-blur)) saturate(var(--lb-glass-sat));
+    backdrop-filter: blur(var(--lb-glass-blur)) saturate(var(--lb-glass-sat));
     border-bottom: none;
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.96),
-        inset 0 -14px 24px -18px rgba(15, 23, 42, 0.16),
-        0 14px 36px -20px rgba(15, 23, 42, 0.24),
-        0 1px 3px rgba(15, 23, 42, 0.06);
+        inset 0 -14px 24px -18px rgba(15, 23, 42, 0.14),
+        0 14px 36px -20px rgba(15, 23, 42, 0.22),
+        0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
 header.lb-glass-admin::before {
@@ -214,19 +206,19 @@ header.lb-glass-admin .lb-glass-control {
 }
 
 .dark header.lb-glass-admin {
-    background-color: rgba(15, 23, 42, 0.48);
+    background-color: rgba(15, 23, 42, 0.72);
     background-image: linear-gradient(180deg,
-            rgba(71, 85, 105, 0.34) 0%,
-            rgba(15, 23, 42, 0.20) 50%,
-            rgba(15, 23, 42, 0.38) 100%);
-    -webkit-backdrop-filter: blur(var(--lb-glass-blur)) saturate(200%) brightness(0.98);
-    backdrop-filter: blur(var(--lb-glass-blur)) saturate(200%) brightness(0.98);
+            rgba(71, 85, 105, 0.40) 0%,
+            rgba(15, 23, 42, 0.30) 50%,
+            rgba(15, 23, 42, 0.50) 100%);
+    -webkit-backdrop-filter: blur(var(--lb-glass-blur)) saturate(165%);
+    backdrop-filter: blur(var(--lb-glass-blur)) saturate(165%);
     border-bottom: none;
     box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.28),
-        inset 0 -16px 24px -18px rgba(0, 0, 0, 0.70),
-        0 14px 38px -18px rgba(0, 0, 0, 0.68),
-        0 1px 3px rgba(0, 0, 0, 0.40);
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        inset 0 -16px 24px -18px rgba(0, 0, 0, 0.65),
+        0 14px 38px -18px rgba(0, 0, 0, 0.62),
+        0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 .dark header.lb-glass-admin::after {
@@ -240,33 +232,30 @@ header.lb-glass-admin .lb-glass-control {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-/* Liquid Glass Cards, Dropdowns & Modals (applies explicitly & to standard admin card surfaces) */
+/* Kartu konten: permukaan translusen ringan TANPA backdrop-filter massal agar scroll 60fps.
+   Efek blur kaca difokuskan hanya pada elemen melayang: topbar, dropdown, dan modal. */
 .lb-glass-card,
 body:has(header.lb-glass-admin) main :is(.bg-surface-light, .bg-white).border:is(.rounded-xl, .rounded-2xl):not(input):not(select):not(textarea):not(button):not(a):not(.custom-select-options) {
-    background-color: rgba(255, 255, 255, 0.78) !important;
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0.25) 100%);
-    -webkit-backdrop-filter: blur(18px) saturate(165%);
-    backdrop-filter: blur(18px) saturate(165%);
-    border-color: rgba(255, 255, 255, 0.85) !important;
+    background-color: rgba(255, 255, 255, 0.90) !important;
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.84) 100%);
+    border-color: rgba(15, 23, 42, 0.08) !important;
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.95),
-        0 8px 24px -18px rgba(15, 23, 42, 0.24),
-        0 1px 2px rgba(15, 23, 42, 0.05);
+        0 6px 18px -16px rgba(15, 23, 42, 0.22),
+        0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .dark .lb-glass-card,
 .dark body:has(header.lb-glass-admin) main :is(.dark\:bg-surface-dark, .dark\:bg-slate-800, .dark\:bg-slate-900).border:is(.rounded-xl, .rounded-2xl):not(input):not(select):not(textarea):not(button):not(a):not(.custom-select-options) {
-    background-color: rgba(17, 24, 39, 0.64) !important;
-    background-image: linear-gradient(180deg, rgba(51, 65, 85, 0.22) 0%, rgba(15, 23, 42, 0.18) 100%);
-    -webkit-backdrop-filter: blur(18px) saturate(165%);
-    backdrop-filter: blur(18px) saturate(165%);
-    border-color: rgba(255, 255, 255, 0.10) !important;
+    background-color: rgba(17, 24, 39, 0.86) !important;
+    background-image: linear-gradient(180deg, rgba(30, 41, 59, 0.55) 0%, rgba(15, 23, 42, 0.72) 100%);
+    border-color: rgba(255, 255, 255, 0.09) !important;
     box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.12),
-        0 12px 28px -18px rgba(0, 0, 0, 0.70);
+        inset 0 1px 0 rgba(255, 255, 255, 0.09),
+        0 10px 24px -18px rgba(0, 0, 0, 0.65);
 }
 
-/* Keep cards with an open custom-select above subsequent glass cards (backdrop-filter creates a stacking context) */
+/* Keep cards with an open custom-select above subsequent cards */
 .lb-glass-card:has(.custom-select-active),
 body:has(header.lb-glass-admin) main :is(.bg-surface-light, .bg-white, .dark\:bg-surface-dark, .dark\:bg-slate-800, .dark\:bg-slate-900).border:has(.custom-select-active) {
     position: relative;
@@ -274,49 +263,47 @@ body:has(header.lb-glass-admin) main :is(.bg-surface-light, .bg-white, .dark\:bg
 }
 
 .lb-glass-dropdown {
-    background-color: rgba(255, 255, 255, 0.86) !important;
-    -webkit-backdrop-filter: blur(24px) saturate(190%);
-    backdrop-filter: blur(24px) saturate(190%);
-    border: 1px solid rgba(255, 255, 255, 0.88) !important;
+    background-color: rgba(255, 255, 255, 0.92) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(165%);
+    backdrop-filter: blur(16px) saturate(165%);
+    border: 1px solid rgba(255, 255, 255, 0.90) !important;
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.95),
-        0 20px 44px -18px rgba(15, 23, 42, 0.30),
-        0 2px 6px rgba(15, 23, 42, 0.08);
+        0 20px 44px -18px rgba(15, 23, 42, 0.28),
+        0 2px 6px rgba(15, 23, 42, 0.06);
 }
 
 .dark .lb-glass-dropdown {
-    background-color: rgba(15, 23, 42, 0.84) !important;
+    background-color: rgba(15, 23, 42, 0.92) !important;
     border-color: rgba(255, 255, 255, 0.14) !important;
     box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.16),
-        0 22px 48px -18px rgba(0, 0, 0, 0.78);
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 22px 48px -18px rgba(0, 0, 0, 0.72);
 }
 
 .lb-glass-modal {
-    background-color: rgba(255, 255, 255, 0.88) !important;
-    -webkit-backdrop-filter: blur(28px) saturate(190%);
-    backdrop-filter: blur(28px) saturate(190%);
+    background-color: rgba(255, 255, 255, 0.94) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(165%);
+    backdrop-filter: blur(18px) saturate(165%);
     border: 1px solid rgba(255, 255, 255, 0.92) !important;
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.98),
-        0 28px 64px -22px rgba(15, 23, 42, 0.38);
+        0 28px 64px -22px rgba(15, 23, 42, 0.34);
 }
 
 .dark .lb-glass-modal {
-    background-color: rgba(15, 23, 42, 0.86) !important;
-    border-color: rgba(255, 255, 255, 0.16) !important;
+    background-color: rgba(15, 23, 42, 0.92) !important;
+    border-color: rgba(255, 255, 255, 0.15) !important;
 }
 
-/* Shared Sidebar glass tint */
+/* Shared Sidebar surface (ringan tanpa blur full-height) */
 aside#admin-sidebar {
-    background-color: rgba(255, 255, 255, 0.76) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    backdrop-filter: blur(20px) saturate(180%);
+    background-color: rgba(255, 255, 255, 0.92) !important;
     border-right-color: rgba(15, 23, 42, 0.08) !important;
 }
 
 .dark aside#admin-sidebar {
-    background-color: rgba(15, 23, 42, 0.72) !important;
+    background-color: rgba(15, 23, 42, 0.92) !important;
     border-right-color: rgba(255, 255, 255, 0.08) !important;
 }
 

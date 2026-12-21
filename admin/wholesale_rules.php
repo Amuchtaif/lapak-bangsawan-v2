@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['toggle_id'])) {
 
 // Handle Form POST
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_rule'])) {
-    $category_name = mysqli_real_escape_string($conn, $_POST['category_name']);
+    $category_name = trim((string) ($_POST['category_name'] ?? ''));
     $min_weight = floatval($_POST['min_weight_kg']);
     $discount = floatval(str_replace(['Rp', '.', ' '], '', $_POST['discount_per_kg']));
     $is_active = isset($_POST['is_active']) ? 1 : 0;
@@ -93,28 +93,10 @@ if (isset($_GET['edit_id'])) {
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Manajemen Grosir - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= @filemtime(ROOT_PATH . 'assets/css/admin.css') ?: 1 ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <script>
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        "primary": "#1d4ed8",
-                        "surface-light": "#ffffff",
-                        "surface-dark": "#1e293b",
-                        "background-light": "#f5f6f8",
-                        "background-dark": "#101622",
-                    },
-                    fontFamily: { "display": ["Plus Jakarta Sans", "sans-serif"],
-                        "mono": ["JetBrains Mono", "monospace"] },
-                },
-            },
-        }
-    </script>
     <style>
         ::-webkit-scrollbar {
             width: 5px;
@@ -145,62 +127,53 @@ if (isset($_GET['edit_id'])) {
 </head>
 
 <body
-    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display antialiased flex h-screen overflow-hidden">
+    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
 
-    <main class="flex-1 flex flex-col h-full relative overflow-hidden">
+    <main class="flex-1 flex flex-col lg:h-full relative lg:overflow-hidden">
         <?php $page_title = "Aturan Grosir";
         include ROOT_PATH . "includes/admin/header.php"; ?>
 
-        <div class="flex-1 overflow-y-auto p-4 md:p-8 scroll-smooth flex flex-col gap-8">
-            <div class="max-w-full mx-auto w-full space-y-8">
-
-                <!-- Notification Area -->
-
+        <div class="flex-1 lg:overflow-y-auto p-4 md:p-8">
+            <div class="max-w-full mx-auto w-full flex flex-col gap-5">
 
                 <!-- Header Section -->
-                <div class="mb-4">
-                    <p class="text-xs font-bold text-primary tracking-tight mb-2">Dashboard / Aturan Grosir
-                    </p>
-                    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Manajemen Aturan Grosir Dinamis</h1>
-                    <p class="text-slate-500 dark:text-slate-400 mt-1">Kelola strategi diskon berbasis volume untuk
-                        meningkatkan penjualan.</p>
+                <div>
+                    <h1 class="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Aturan Grosir Dinamis</h1>
+                    <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Kelola diskon berbasis volume untuk tiap kategori produk.</p>
                 </div>
 
                 <!-- Input Card -->
-                <div
-                    class="bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible p-6 md:p-8">
-                    <div class="flex items-center gap-3 mb-6">
-                        <div class="p-2 bg-blue-100 dark:bg-blue-900/30 text-primary rounded-lg">
-                            <span class="material-icons-round">add_circle</span>
-                        </div>
-                        <h2 class="text-xl font-bold text-slate-900 dark:text-white">
-                            <?= $edit_rule ? 'Edit Aturan' : 'Tambah Aturan Baru' ?>
+                <div class="lb-glass-card relative z-20 rounded-xl border overflow-visible p-5">
+                    <div class="flex items-center justify-between gap-3 mb-4">
+                        <h2 class="text-sm font-semibold text-slate-900 dark:text-white">
+                            <?= $edit_rule ? 'Edit Aturan Grosir' : 'Tambah Aturan Baru' ?>
                         </h2>
+                        <?php if ($edit_rule): ?>
+                            <a href="wholesale_rules" class="text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white">Batal edit</a>
+                        <?php endif; ?>
                     </div>
 
-                    <form action="" method="POST" class="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
+                    <form action="" method="POST" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                         <input type="hidden" name="save_rule" value="1">
                         <?php if ($edit_rule): ?>
-                            <input type="hidden" name="id" value="<?= $edit_rule['id'] ?>">
+                            <input type="hidden" name="id" value="<?= (int) $edit_rule['id'] ?>">
                         <?php endif; ?>
 
-                        <div class="md:col-span-4 min-w-0">
-                            <label
-                                class="block text-xs font-bold text-slate-400 tracking-tight mb-3">Kategori
-                                Produk</label>
+                        <div class="lg:col-span-4 min-w-0">
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Kategori Produk</label>
                             <div class="custom-select-wrapper relative">
-                                <input type="hidden" name="category_name" value="<?= $edit_rule ? $edit_rule['category_name'] : '' ?>" required>
-                                <button type="button" class="custom-select-trigger w-full flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm focus:ring-4 focus:ring-primary/10 transition-all text-left">
-                                    <span class="selected-label truncate"><?= $edit_rule ? $edit_rule['category_name'] : 'Pilih Kategori' ?></span>
+                                <input type="hidden" name="category_name" value="<?= $edit_rule ? htmlspecialchars($edit_rule['category_name'], ENT_QUOTES, 'UTF-8') : '' ?>" required>
+                                <button type="button" class="custom-select-trigger w-full flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 transition-colors text-left text-slate-900 dark:text-white">
+                                    <span class="selected-label truncate"><?= $edit_rule ? htmlspecialchars($edit_rule['category_name'], ENT_QUOTES, 'UTF-8') : 'Pilih Kategori' ?></span>
                                     <span class="material-icons-round text-slate-400 selected-icon transition-transform shrink-0">expand_more</span>
                                 </button>
                                 <div class="custom-select-options hidden absolute z-[110] w-full mt-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl opacity-0 translate-y-2 transition-all duration-200 overflow-hidden">
                                     <div class="max-h-60 overflow-y-auto p-2 dropdown-options-scroll">
                                         <?php foreach ($available_categories as $cat): ?>
-                                            <div class="custom-option px-4 py-3 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= ($edit_rule && $edit_rule['category_name'] == $cat) ? 'bg-primary/10 text-primary font-bold' : '' ?>" data-value="<?= $cat ?>">
-                                                <?= $cat ?>
+                                            <div class="custom-option px-3 py-2 rounded-lg hover:bg-primary/5 hover:text-primary cursor-pointer transition-colors text-sm <?= ($edit_rule && $edit_rule['category_name'] == $cat) ? 'bg-primary/10 text-primary font-semibold' : '' ?>" data-value="<?= htmlspecialchars($cat, ENT_QUOTES, 'UTF-8') ?>">
+                                                <?= htmlspecialchars($cat, ENT_QUOTES, 'UTF-8') ?>
                                             </div>
                                         <?php endforeach; ?>
                                     </div>
@@ -208,121 +181,111 @@ if (isset($_GET['edit_id'])) {
                             </div>
                         </div>
 
-                        <div class="md:col-span-3">
-                            <label class="block text-xs font-bold text-slate-400 tracking-tight mb-3">Minimal Order</label>
+                        <div class="lg:col-span-3">
+                            <label for="min_weight_kg" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Minimal Order</label>
                             <div class="relative">
-                                <input type="number" step="0.01" name="min_weight_kg"
-                                    value="<?= $edit_rule ? $edit_rule['min_weight_kg'] : '5.00' ?>"
+                                <input id="min_weight_kg" type="number" step="0.01" min="0" name="min_weight_kg"
+                                    value="<?= $edit_rule ? htmlspecialchars((string) $edit_rule['min_weight_kg'], ENT_QUOTES, 'UTF-8') : '5.00' ?>"
                                     placeholder="Contoh: 10" required
-                                    class="w-full pr-12 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm font-bold text-slate-900 dark:text-white focus:ring-4 focus:ring-primary/10 transition-all">
-                                <span
-                                    class="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 uppercase">Kg</span>
+                                    class="w-full pr-10 bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm font-medium text-slate-900 dark:text-white tabular-nums focus:ring-primary focus:border-primary">
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400 pointer-events-none">kg</span>
                             </div>
                         </div>
 
-                        <div class="md:col-span-3">
-                            <label
-                                class="block text-xs font-bold text-slate-400 tracking-tight mb-3">Potongan Harga (Rp/Unit)</label>
-                            <div class="relative flex items-center group">
-                                <span class="absolute left-4 text-sm font-bold text-slate-400 group-focus-within:text-primary transition-colors">Rp</span>
+                        <div class="lg:col-span-3">
+                            <label for="discount-input" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Potongan Harga (Rp/unit)</label>
+                            <div class="relative flex items-center">
+                                <span class="absolute left-3 text-xs font-medium text-slate-400 pointer-events-none">Rp</span>
                                 <input type="text" id="discount-input" name="discount_per_kg"
                                     value="<?= $edit_rule ? number_format($edit_rule['discount_per_kg'], 0, ',', '.') : '' ?>"
                                     placeholder="500" required
-                                    class="currency-input w-full pl-11 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm font-bold text-slate-900 dark:text-white focus:ring-4 focus:ring-primary/10 transition-all">
+                                    class="currency-input w-full pl-9 bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm font-medium text-slate-900 dark:text-white tabular-nums focus:ring-primary focus:border-primary">
                             </div>
                         </div>
 
-                        <div class="md:col-span-2">
+                        <div class="lg:col-span-2">
                             <button type="submit"
-                                class="w-full h-[50px] inline-flex items-center justify-center gap-2 bg-primary hover:bg-blue-700 text-white rounded-xl font-bold shadow-lg shadow-blue-500/30 transition-all transform active:scale-95">
-                                <span class="material-icons-round text-sm">save</span>
-                                <?= $edit_rule ? 'Update' : 'Simpan' ?>
+                                class="w-full inline-flex items-center justify-center gap-1.5 bg-primary hover:bg-blue-700 text-white rounded-lg py-2 px-4 text-sm font-medium transition-colors">
+                                <span class="material-icons-round text-base" aria-hidden="true">save</span>
+                                <span><?= $edit_rule ? 'Update' : 'Simpan' ?></span>
                             </button>
                         </div>
                     </form>
                 </div>
 
                 <!-- Table List -->
-                <div
-                    class="bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col">
-                    <div
-                        class="p-6 md:p-8 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/30 dark:bg-slate-800/20">
-                        <div class="flex items-center gap-3">
-                            <div class="p-2 bg-blue-100 dark:bg-blue-900/30 text-primary rounded-lg">
-                                <span class="material-icons-round">format_list_bulleted</span>
-                            </div>
-                            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Daftar Aturan Aktif</h2>
-                        </div>
-                        <div class="relative group">
-                            <span
-                                class="absolute left-4 top-1/2 -translate-y-1/2 material-icons-round text-slate-400 text-sm">search</span>
-                            <input type="text" placeholder="Cari aturan..."
-                                class="pl-10 pr-4 py-2 bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:ring-4 focus:ring-primary/10 transition-all w-64 shadow-sm">
+                <div class="lb-glass-card rounded-xl border overflow-hidden flex flex-col">
+                    <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Daftar Aturan</h2>
+                        <div class="relative w-full sm:w-64">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 material-icons-round text-slate-400 text-lg pointer-events-none" aria-hidden="true">search</span>
+                            <input id="rule-search" type="text" placeholder="Cari kategori..."
+                                aria-label="Filter aturan grosir"
+                                class="w-full pl-9 pr-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:ring-primary focus:border-primary">
                         </div>
                     </div>
 
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm border-collapse">
-                            <thead>
-                                <tr
-                                    class="bg-slate-50/50 dark:bg-slate-800/50 text-slate-400 font-bold uppercase text-[10px] tracking-widest border-b border-slate-100 dark:border-slate-700">
-                                    <th class="px-8 py-4">Kategori</th>
-                                    <th class="px-8 py-4 text-center">Min. Order</th>
-                                    <th class="px-8 py-4 text-center">Potongan (Rp/Kategori)</th>
-                                    <th class="px-8 py-4 text-center">Status</th>
-                                    <th class="px-8 py-4 text-right">Aksi</th>
+                        <table id="rules-table" class="w-full text-left text-sm text-slate-500 dark:text-slate-400">
+                            <thead class="bg-slate-50 dark:bg-slate-800/50 text-xs font-medium text-slate-500 dark:text-slate-400">
+                                <tr>
+                                    <th class="px-4 sm:px-5 py-3">Kategori</th>
+                                    <th class="px-4 sm:px-5 py-3 text-right">Min. Order</th>
+                                    <th class="px-4 sm:px-5 py-3 text-right">Potongan</th>
+                                    <th class="px-4 sm:px-5 py-3 text-center">Status</th>
+                                    <th class="px-4 sm:px-5 py-3 text-right">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                                 <?php if ($rules_res->num_rows > 0): ?>
                                     <?php while ($row = $rules_res->fetch_assoc()): ?>
-                                        <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-all group">
-                                            <td class="px-8 py-5 font-bold text-slate-700 dark:text-slate-300">
-                                                <?= $row['category_name'] ?>
+                                        <tr data-category="<?= htmlspecialchars(strtolower($row['category_name']), ENT_QUOTES, 'UTF-8') ?>" class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                                            <td class="px-4 sm:px-5 py-3.5 font-medium text-slate-900 dark:text-white">
+                                                <?= htmlspecialchars($row['category_name'], ENT_QUOTES, 'UTF-8') ?>
                                             </td>
-                                            <td class="px-8 py-5 text-center font-medium text-slate-500">
+                                            <td class="px-4 sm:px-5 py-3.5 text-right tabular-nums whitespace-nowrap text-slate-600 dark:text-slate-300">
                                                 <?= number_format($row['min_weight_kg'], 1) ?> kg
                                             </td>
-                                            <td class="px-8 py-5 text-center font-bold text-primary">Rp
-                                                <?= number_format($row['discount_per_kg'], 0, ',', '.') ?>
+                                            <td class="px-4 sm:px-5 py-3.5 text-right font-semibold text-primary tabular-nums whitespace-nowrap">
+                                                Rp <?= number_format($row['discount_per_kg'], 0, ',', '.') ?>
                                             </td>
-                                            <td class="px-8 py-5 text-center">
-                                                <div class="flex items-center justify-center gap-2">
-                                                    <form method="POST" id="toggle-form-<?= $row['id'] ?>" class="hidden">
+                                            <td class="px-4 sm:px-5 py-3.5 text-center whitespace-nowrap">
+                                                <div class="inline-flex items-center justify-center gap-2">
+                                                    <form method="POST" id="toggle-form-<?= (int) $row['id'] ?>" class="hidden">
                                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-                                                        <input type="hidden" name="toggle_id" value="<?= $row['id'] ?>">
+                                                        <input type="hidden" name="toggle_id" value="<?= (int) $row['id'] ?>">
                                                     </form>
                                                     <label class="relative inline-flex items-center cursor-pointer">
                                                         <input type="checkbox"
-                                                            onchange="document.getElementById('toggle-form-<?= $row['id'] ?>').submit()"
+                                                            aria-label="Aktifkan aturan <?= htmlspecialchars($row['category_name'], ENT_QUOTES, 'UTF-8') ?>"
+                                                            onchange="document.getElementById('toggle-form-<?= (int) $row['id'] ?>').submit()"
                                                             class="sr-only toggle-checkbox" <?= $row['is_active'] ? 'checked' : '' ?>>
-                                                        <div
-                                                            class="w-11 h-6 bg-slate-200 dark:bg-slate-700 rounded-full transition-all toggle-label">
-                                                            <div
-                                                                class="w-5 h-5 bg-white rounded-full absolute left-0.5 top-0.5 shadow-sm transition-all toggle-dot">
-                                                            </div>
+                                                        <div class="w-11 h-6 bg-slate-200 dark:bg-slate-700 rounded-full transition-colors toggle-label">
+                                                            <div class="w-5 h-5 bg-white rounded-full absolute left-0.5 top-0.5 shadow-sm transition-transform toggle-dot"></div>
                                                         </div>
                                                     </label>
-                                                    <span
-                                                        class="text-[10px] font-bold uppercase transition-colors <?= $row['is_active'] ? 'text-green-500' : 'text-slate-400' ?>">
-                                                        <?= $row['is_active'] ? 'Aktif' : 'Non-Aktif' ?>
+                                                    <span class="hidden md:inline text-xs font-medium w-14 text-left <?= $row['is_active'] ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400' ?>">
+                                                        <?= $row['is_active'] ? 'Aktif' : 'Nonaktif' ?>
                                                     </span>
                                                 </div>
                                             </td>
-                                            <td class="px-8 py-5 text-right">
-                                                <div
-                                                    class="flex items-center justify-end gap-2 transition-opacity">
-                                                    <a href="?edit_id=<?= $row['id'] ?>"
-                                                        class="p-2 text-slate-400 hover:text-primary transition-colors hover:bg-primary/5 rounded-lg">
-                                                        <span class="material-icons-round text-lg">edit_note</span>
+                                            <td class="px-4 sm:px-5 py-3.5 text-right whitespace-nowrap">
+                                                <div class="inline-flex items-center justify-end gap-1">
+                                                    <a href="?edit_id=<?= (int) $row['id'] ?>"
+                                                        aria-label="Edit aturan <?= htmlspecialchars($row['category_name'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        title="Edit aturan"
+                                                        class="p-1.5 text-slate-400 hover:text-primary transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">
+                                                        <span class="material-icons-round text-lg block" aria-hidden="true">edit</span>
                                                     </a>
-                                                    <form method="POST" id="delete-form-<?= $row['id'] ?>" class="hidden">
+                                                    <form method="POST" id="delete-form-<?= (int) $row['id'] ?>" class="hidden">
                                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-                                                        <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
+                                                        <input type="hidden" name="delete_id" value="<?= (int) $row['id'] ?>">
                                                     </form>
-                                                    <button type="button" onclick="confirmDeleteRule(<?= $row['id'] ?>)"
-                                                        class="p-2 text-slate-400 hover:text-red-500 transition-colors hover:bg-red-500/5 rounded-lg">
-                                                        <span class="material-icons-round text-lg">delete_sweep</span>
+                                                    <button type="button" onclick="confirmDeleteRule(<?= (int) $row['id'] ?>)"
+                                                        aria-label="Hapus aturan <?= htmlspecialchars($row['category_name'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        title="Hapus aturan"
+                                                        class="p-1.5 text-slate-400 hover:text-red-600 transition-colors hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg">
+                                                        <span class="material-icons-round text-lg block" aria-hidden="true">delete</span>
                                                     </button>
                                                 </div>
                                             </td>
@@ -330,10 +293,10 @@ if (isset($_GET['edit_id'])) {
                                     <?php endwhile; ?>
                                 <?php else: ?>
                                     <tr>
-                                        <td colspan="5" class="px-8 py-16 text-center">
-                                            <div class="flex flex-col items-center gap-3 text-slate-400">
-                                                <span class="material-icons-round text-5xl opacity-20">rule</span>
-                                                <p class="font-medium">Belum ada aturan grosir terdaftar.</p>
+                                        <td colspan="5" class="px-5 py-10 text-center">
+                                            <div class="flex flex-col items-center gap-2 text-slate-400">
+                                                <span class="material-icons-round text-4xl opacity-40" aria-hidden="true">rule</span>
+                                                <p class="text-sm">Belum ada aturan grosir terdaftar.</p>
                                             </div>
                                         </td>
                                     </tr>
@@ -347,9 +310,14 @@ if (isset($_GET['edit_id'])) {
         </div>
     </main>
 
-
-
     <script>
+        document.getElementById('rule-search')?.addEventListener('input', function () {
+            const q = this.value.trim().toLowerCase();
+            document.querySelectorAll('#rules-table tbody tr[data-category]').forEach(function (tr) {
+                tr.style.display = tr.dataset.category.includes(q) ? '' : 'none';
+            });
+        });
+
         // Hapus lewat POST (form tersembunyi + token CSRF); konfirmasi lewat confirmDialog (assets/admin/toast.js).
         function confirmDeleteRule(id) {
             confirmDialog({

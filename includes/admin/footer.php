@@ -33,6 +33,7 @@
                 if (isClosed) {
                     sidebar.classList.remove('-translate-x-full');
                     sidebar.classList.add('translate-x-0');
+                    toggle.setAttribute('aria-expanded', 'true');
                     // Show backdrop
                     backdrop.classList.remove('hidden');
                     // Small delay to allow display:block to apply before opacity transition
@@ -42,6 +43,7 @@
                 } else {
                     sidebar.classList.add('-translate-x-full');
                     sidebar.classList.remove('translate-x-0');
+                    toggle.setAttribute('aria-expanded', 'false');
                     // Hide backdrop
                     backdrop.classList.add('opacity-0');
                     setTimeout(() => {
@@ -55,6 +57,7 @@
                 if (window.innerWidth < 1024) { // Only on mobile
                     sidebar.classList.add('-translate-x-full');
                     sidebar.classList.remove('translate-x-0');
+                    toggle.setAttribute('aria-expanded', 'false');
                     backdrop.classList.add('opacity-0');
                     setTimeout(() => {
                         backdrop.classList.add('hidden');

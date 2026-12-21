@@ -84,30 +84,10 @@ if ($stmt) {
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Laporan Mitra Laba - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= @filemtime(ROOT_PATH . 'assets/css/admin.css') ?: 1 ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <script>
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        "primary": "#1d4ed8",
-                        "background-light": "#f5f6f8", 
-                        "background-dark": "#101622",
-                        "surface-light": "#ffffff",
-                        "surface-dark": "#1e293b",
-                    },
-                    fontFamily: {
-                        "display": ["Plus Jakarta Sans", "sans-serif"],
-                        "mono": ["JetBrains Mono", "monospace"]
-                    }
-                },
-            },
-        }
-    </script>
 </head>
 
 <body class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:h-screen flex flex-col lg:flex-row">
@@ -115,7 +95,7 @@ if ($stmt) {
     <main class="flex-1 flex flex-col lg:h-full relative overflow-hidden">
         <?php include ROOT_PATH . "includes/admin/header.php"; ?>
         
-        <div class="flex-1 overflow-y-auto p-4 md:p-8 scroll-smooth">
+        <div class="flex-1 overflow-y-auto p-4 md:p-8">
             <div class="max-w-full mx-auto flex flex-col gap-6">
 
                 <!-- Header & Filter -->
@@ -254,79 +234,17 @@ if ($stmt) {
                 </div>
 
             </div>
+            <?php include ROOT_PATH . "includes/admin/footer.php"; ?>
         </div>
     </main>
 
     <style>
         @media print {
-            .no-print, aside, header { display: none !important; }
+            .no-print, aside, header, footer { display: none !important; }
             main { margin: 0; padding: 0; overflow: visible !important; height: auto !important; }
             body { background: white !important; -webkit-print-color-adjust: exact; }
             table th, table td { color: black !important; }
         }
     </style>
-    <script>
-        // Custom Select Logic
-        document.querySelectorAll('.custom-select-wrapper').forEach(wrapper => {
-            const button = wrapper.querySelector('.custom-select-trigger');
-            const options = wrapper.querySelector('.custom-select-options');
-            const hiddenInput = wrapper.querySelector('input[type="hidden"]');
-            const label = wrapper.querySelector('.selected-label');
-            const icon = wrapper.querySelector('.material-icons-round');
-
-            // Toggle Dropdown
-            button.addEventListener('click', (e) => {
-                e.stopPropagation();
-                // Close other dropdowns
-                document.querySelectorAll('.custom-select-wrapper').forEach(w => {
-                    if (w !== wrapper) {
-                        w.classList.remove('custom-select-active');
-                        const o = w.querySelector('.custom-select-options');
-                        if (o) o.classList.add('hidden');
-                        const ic = w.querySelector('.material-icons-round');
-                        if (ic) ic.classList.remove('rotate-180');
-                    }
-                });
-                const isHidden = options.classList.toggle('hidden');
-                wrapper.classList.toggle('custom-select-active', !isHidden);
-                if (icon) icon.classList.toggle('rotate-180', !isHidden);
-            });
-
-            // Select Option
-            wrapper.querySelectorAll('.custom-option').forEach(option => {
-                option.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    const value = option.dataset.value;
-                    const text = option.textContent.trim();
-                    
-                    const hiddenInput = wrapper.querySelector('input[type="hidden"]');
-                    const label = wrapper.querySelector('.selected-label');
-                    const icon = wrapper.querySelector('.material-icons-round');
-
-                    hiddenInput.value = value;
-                    label.textContent = text;
-                    
-                    // Visual feedback
-                    wrapper.querySelectorAll('.custom-option').forEach(opt => {
-                        opt.classList.remove('bg-primary/5', 'text-primary', 'font-bold');
-                        opt.classList.add('text-slate-600', 'dark:text-slate-400');
-                    });
-                    option.classList.remove('text-slate-600', 'dark:text-slate-400');
-                    option.classList.add('bg-primary/5', 'text-primary', 'font-bold');
-
-                    wrapper.classList.remove('custom-select-active');
-                    wrapper.querySelector('.custom-select-options').classList.add('hidden');
-                    if (icon) icon.classList.remove('rotate-180');
-                });
-            });
-        });
-
-        // Close dropdowns when clicking outside
-        document.addEventListener('click', () => {
-            document.querySelectorAll('.custom-select-wrapper').forEach(w => w.classList.remove('custom-select-active'));
-            document.querySelectorAll('.custom-select-options').forEach(opt => opt.classList.add('hidden'));
-            document.querySelectorAll('.custom-select-trigger .material-icons-round').forEach(icon => icon.classList.remove('rotate-180'));
-        });
-    </script>
 </body>
 </html>

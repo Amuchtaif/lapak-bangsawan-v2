@@ -189,31 +189,10 @@ if ($today_price_batch) {
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Dashboard Admin - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= @filemtime(ROOT_PATH . 'assets/css/admin.css') ?: 1 ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        "primary": "#1d4ed8",
-                        "background-light": "#f5f6f8",
-                        "background-dark": "#101622",
-                        "surface-light": "#ffffff",
-                        "surface-dark": "#1e293b",
-                    },
-                    fontFamily: {
-                        "display": ["Plus Jakarta Sans", "sans-serif"],
-                        "mono": ["JetBrains Mono", "monospace"]
-                    },
-                    borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "2xl": "1rem", "full": "9999px" },
-                },
-            },
-        }
-    </script>
     <style>
         ::-webkit-scrollbar {
             width: 6px;
@@ -241,19 +220,21 @@ if ($today_price_batch) {
     <main class="flex-1 flex flex-col lg:h-full relative lg:overflow-hidden">
         <?php $page_title = "Dashboard";
         include ROOT_PATH . "includes/admin/header.php"; ?>
-        <div class="flex-1 lg:overflow-y-auto p-4 md:p-8 scroll-smooth">
+        <div class="flex-1 lg:overflow-y-auto p-4 md:p-8">
             <div class="max-w-full mx-auto">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
                     <div>
                         <h1 class="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Ringkasan Toko</h1>
-                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Periode aktif: <?= htmlspecialchars($active_period_label, ENT_QUOTES, 'UTF-8') ?></p>
+                        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Periode aktif: <?= htmlspecialchars($active_period_label, ENT_QUOTES, 'UTF-8') ?></p>
                     </div>
                     <div class="flex items-center gap-2.5">
-                        <a href="<?= BASE_URL ?>admin/daily-price-update"
-                            class="px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-200 rounded-lg text-sm font-medium transition-colors inline-flex items-center gap-1.5">
-                            <span class="material-icons-round text-base text-slate-500">price_change</span>
-                            Update Harga
-                        </a>
+                        <?php if ($price_status === 'updated'): ?>
+                            <a href="<?= BASE_URL ?>admin/daily-price-update"
+                                class="px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-200 rounded-lg text-sm font-medium transition-colors inline-flex items-center gap-1.5">
+                                <span class="material-icons-round text-base text-slate-500">price_change</span>
+                                Update Harga
+                            </a>
+                        <?php endif; ?>
                         <a href="products?action=add"
                             class="px-3.5 py-2 bg-primary hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors inline-flex items-center gap-1.5">
                             <span class="material-icons-round text-base">add</span>
@@ -262,59 +243,24 @@ if ($today_price_batch) {
                     </div>
                 </div>
 
-                <!-- Alert strip operasional: hanya tampil saat harga hari ini belum diperbarui -->
-                <?php if ($price_status === 'not_updated'):
-                    $accent_cls = 'border-l-blue-600 bg-blue-50/60 dark:bg-blue-950/25 border-blue-200/80 dark:border-blue-900/60';
-                    $label_cls = 'text-blue-700 dark:text-blue-300';
-                    $btn_cls = 'bg-primary hover:bg-blue-700 text-white';
-                    $title_str = 'Harga hari ini belum diperbarui';
-                    $desc_str = 'Perbarui harga pasar sebelum transaksi dimulai';
-
-                    if ($price_urgency === 'urgent') {
-                        $accent_cls = 'border-l-red-600 bg-red-50/60 dark:bg-red-950/25 border-red-200/80 dark:border-red-900/60';
-                        $label_cls = 'text-red-700 dark:text-red-300';
-                        $btn_cls = 'bg-red-600 hover:bg-red-700 text-white';
-                        $title_str = 'Harga hari ini belum dikonfirmasi';
-                        $desc_str = 'Jam operasional sudah berjalan, perbarui harga agar margin tetap akurat';
-                    } elseif ($price_urgency === 'warning' || $price_urgency === 'attention') {
-                        $accent_cls = 'border-l-amber-500 bg-amber-50/60 dark:bg-amber-950/25 border-amber-200/80 dark:border-amber-900/60';
-                        $label_cls = 'text-amber-700 dark:text-amber-300';
-                        $btn_cls = 'bg-amber-600 hover:bg-amber-700 text-white';
-                        $title_str = 'Pengingat update harga harian';
-                        $desc_str = 'Cek dan konfirmasi harga pasar hari ini';
-                    }
-                    ?>
-                    <div class="mb-6 px-4 py-3.5 rounded-lg border border-l-4 <?= $accent_cls ?> flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="text-sm font-semibold <?= $label_cls ?>"><?= htmlspecialchars($title_str, ENT_QUOTES, 'UTF-8') ?></p>
-                            <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                                <?= htmlspecialchars($desc_str, ENT_QUOTES, 'UTF-8') ?>
-                                Terakhir update: <strong class="font-medium text-slate-700 dark:text-slate-300"><?= $last_price_batch ? date('d M Y, H:i', strtotime($last_price_batch['created_at'])) . ' (' . htmlspecialchars($last_price_batch['admin_name'], ENT_QUOTES, 'UTF-8') . ')' : 'Belum pernah' ?></strong>
-                            </p>
-                        </div>
-                        <a href="<?= BASE_URL ?>admin/daily-price-update"
-                            class="shrink-0 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors text-center <?= $btn_cls ?>">
-                            Perbarui Harga
-                        </a>
-                    </div>
-                <?php endif; ?>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                    <div class="lb-kpi-card lb-glass-card p-5 rounded-xl border">
+                <!-- Baris KPI utama (4 metrik inti bisnis) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
+                    <a href="reports/profit_loss?year=<?= (int) $active_period['year'] ?>&amp;month=<?= (int) $active_period['month'] ?>"
+                        class="lb-kpi-card lb-glass-card block p-5 rounded-xl border !border-primary/25 dark:!border-primary/40">
                         <i class="fa-solid fa-wallet lb-kpi-bg-icon text-7xl text-primary" aria-hidden="true"></i>
                         <div class="relative z-10">
                             <div class="flex items-center justify-between gap-2">
-                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Pendapatan</p>
-                                <span class="text-[11px] text-slate-400"><?= htmlspecialchars($active_period_label, ENT_QUOTES, 'UTF-8') ?></span>
+                                <p class="text-xs font-medium text-primary dark:text-blue-300">Pendapatan</p>
+                                <span class="material-icons-round text-base text-primary/60 dark:text-blue-300/70">chevron_right</span>
                             </div>
                             <p class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                                 Rp <?php echo number_format($revenue, 0, ',', '.'); ?>
                             </p>
-                            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Total pesanan selesai</p>
+                            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Pesanan selesai &middot; <?= htmlspecialchars($active_period_label, ENT_QUOTES, 'UTF-8') ?></p>
                         </div>
-                    </div>
+                    </a>
 
-                    <a href="orders?status=pending"
+                    <a href="orders?status=unfinished"
                         class="lb-kpi-card lb-glass-card block p-5 rounded-xl border">
                         <i class="fa-solid fa-truck-fast lb-kpi-bg-icon text-7xl text-amber-500" aria-hidden="true"></i>
                         <div class="relative z-10">
@@ -322,7 +268,7 @@ if ($today_price_batch) {
                                 <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Pesanan Aktif</p>
                                 <span class="material-icons-round text-base text-slate-400">chevron_right</span>
                             </div>
-                            <p class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                            <p class="mt-2 text-2xl font-bold tracking-tight <?= $pending_orders > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white' ?> tabular-nums">
                                 <?php echo $pending_orders; ?>
                             </p>
                             <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Menunggu proses atau pengiriman</p>
@@ -360,49 +306,22 @@ if ($today_price_batch) {
                             </p>
                         </div>
                     </a>
-
-                    <a href="products?stock_status=low_stock"
-                        class="lb-kpi-card lb-glass-card block p-5 rounded-xl border">
-                        <i class="fa-solid fa-triangle-exclamation lb-kpi-bg-icon text-7xl text-amber-500" aria-hidden="true"></i>
-                        <div class="relative z-10">
-                            <div class="flex items-center justify-between gap-2">
-                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Stok Menipis</p>
-                                <?php if ($low_stock_count > 0): ?>
-                                    <span class="text-[11px] font-medium text-amber-600 dark:text-amber-400">Perlu dipantau</span>
-                                <?php endif; ?>
-                            </div>
-                            <p class="mt-2 text-2xl font-bold tracking-tight <?= $low_stock_count > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white' ?> tabular-nums">
-                                <?php echo $low_stock_count; ?>
-                            </p>
-                            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Sisa stok 1–5 unit</p>
-                        </div>
-                    </a>
-
-                    <a href="products?stock_status=out_of_stock"
-                        class="lb-kpi-card lb-glass-card block p-5 rounded-xl border">
-                        <i class="fa-solid fa-circle-xmark lb-kpi-bg-icon text-7xl text-red-500" aria-hidden="true"></i>
-                        <div class="relative z-10">
-                            <div class="flex items-center justify-between gap-2">
-                                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Stok Habis</p>
-                                <?php if (isset($empty_stock_count) && $empty_stock_count > 0): ?>
-                                    <span class="text-[11px] font-medium text-red-600 dark:text-red-400">Perlu restock</span>
-                                <?php endif; ?>
-                            </div>
-                            <p class="mt-2 text-2xl font-bold tracking-tight <?= (!empty($empty_stock_count) && $empty_stock_count > 0) ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-white' ?> tabular-nums">
-                                <?php echo isset($empty_stock_count) ? $empty_stock_count : 0; ?>
-                            </p>
-                            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Produk dengan stok 0</p>
-                        </div>
-                    </a>
                 </div>
-                <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
+
+                <?php $chart_total_revenue = !empty($revenue_data) ? array_sum($revenue_data) : 0.0; ?>
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-5">
                     <div
-                        class="lg:col-span-3 lb-glass-card p-5 rounded-xl border">
-                        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                        class="lg:col-span-3 lb-glass-card p-5 rounded-xl border flex flex-col">
+                        <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
                             <div>
-                                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Analisis Pendapatan</h2>
+                                <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                                    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Analisis Pendapatan</h2>
+                                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                                        Total: <strong class="font-semibold text-slate-800 dark:text-slate-200">Rp <?= number_format($chart_total_revenue, 0, ',', '.') ?></strong>
+                                    </span>
+                                </div>
                                 <?php if ($period === 'this_year' && $has_prev_year): ?>
-                                    <div class="flex items-center gap-4 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                    <div class="flex items-center gap-4 mt-1.5 text-xs text-slate-500 dark:text-slate-400">
                                         <span class="inline-flex items-center gap-1.5">
                                             <span class="w-2.5 h-2.5 rounded-sm bg-primary inline-block"></span>
                                             <?= $selected_year ?>
@@ -441,21 +360,19 @@ if ($today_price_batch) {
                         $bar_count = count($revenue_data);
                         $bar_index = 0;
                         ?>
-                        <div class="flex gap-3">
+                        <div class="flex gap-3 mt-auto">
                             <div class="h-64 pt-8 flex flex-col justify-between text-right text-[11px] text-slate-400 tabular-nums shrink-0 select-none">
                                 <?php foreach ($y_ticks as $tick): ?>
-                                    <span><?= htmlspecialchars($tick, ENT_QUOTES, 'UTF-8') ?></span>
+                                    <span class="leading-none -translate-y-1/2 first:translate-y-0 last:translate-y-0"><?= htmlspecialchars($tick, ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php endforeach; ?>
                             </div>
                             <div class="flex-1 min-w-0">
                                 <div class="relative h-64 w-full flex items-end justify-between gap-1.5 sm:gap-2 pt-8">
                                     <div
-                                        class="absolute inset-0 flex flex-col justify-between text-xs text-slate-400 pointer-events-none">
-                                        <div class="border-b border-slate-100 dark:border-slate-700/50 w-full h-0"></div>
-                                        <div class="border-b border-slate-100 dark:border-slate-700/50 w-full h-0"></div>
-                                        <div class="border-b border-slate-100 dark:border-slate-700/50 w-full h-0"></div>
-                                        <div class="border-b border-slate-100 dark:border-slate-700/50 w-full h-0"></div>
-                                        <div class="border-b border-slate-100 dark:border-slate-700/50 w-full h-0"></div>
+                                        class="absolute inset-x-0 top-8 bottom-0 flex flex-col justify-between pointer-events-none">
+                                        <div class="border-b border-dashed border-slate-200/80 dark:border-slate-700/60 w-full h-0"></div>
+                                        <div class="border-b border-dashed border-slate-200/80 dark:border-slate-700/60 w-full h-0"></div>
+                                        <div class="border-b border-slate-200 dark:border-slate-700 w-full h-0"></div>
                                     </div>
                                     <?php
                                     foreach ($revenue_data as $key => $total):
@@ -503,22 +420,49 @@ if ($today_price_batch) {
                         </div>
                     </div>
 
-                    <!-- Widget status harga harian -->
-                    <div class="lg:col-span-1 lb-glass-card p-5 rounded-xl border flex flex-col justify-between">
-                        <div>
-                            <div class="flex items-center justify-between pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                    <!-- Rail kanan operasional: Status Harga + Peringatan Stok -->
+                    <div class="lg:col-span-1 flex flex-col gap-4">
+                        <?php
+                        $price_border_cls = '';
+                        $price_dot_cls = 'bg-emerald-500';
+                        $price_text_cls = 'text-emerald-600 dark:text-emerald-400';
+                        $price_btn_cls = 'bg-primary hover:bg-blue-700 text-white';
+                        $price_heading = 'Sudah diperbarui hari ini';
+                        if ($price_status === 'not_updated') {
+                            if ($price_urgency === 'urgent') {
+                                $price_border_cls = '!border-l-4 !border-l-red-500';
+                                $price_dot_cls = 'bg-red-500';
+                                $price_text_cls = 'text-red-600 dark:text-red-400';
+                                $price_btn_cls = 'bg-red-600 hover:bg-red-700 text-white';
+                                $price_heading = 'Belum dikonfirmasi';
+                            } elseif ($price_urgency === 'warning' || $price_urgency === 'attention') {
+                                $price_border_cls = '!border-l-4 !border-l-amber-500';
+                                $price_dot_cls = 'bg-amber-500';
+                                $price_text_cls = 'text-amber-600 dark:text-amber-400';
+                                $price_btn_cls = 'bg-amber-600 hover:bg-amber-700 text-white';
+                                $price_heading = 'Perlu dicek hari ini';
+                            } else {
+                                $price_border_cls = '!border-l-4 !border-l-blue-500';
+                                $price_dot_cls = 'bg-blue-500';
+                                $price_text_cls = 'text-blue-600 dark:text-blue-400';
+                                $price_heading = 'Belum diperbarui';
+                            }
+                        }
+                        ?>
+                        <div class="lb-glass-card p-5 rounded-xl border <?= $price_border_cls ?> flex flex-col gap-3">
+                            <div class="flex items-center justify-between gap-2">
                                 <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Status Harga</h3>
-                                <span class="w-2 h-2 rounded-full <?= $price_status === 'updated' ? 'bg-emerald-500' : 'bg-red-500' ?>"></span>
+                                <span class="w-2 h-2 rounded-full <?= $price_dot_cls ?>"></span>
                             </div>
 
-                            <div class="py-4">
+                            <div>
+                                <p class="text-sm font-semibold <?= $price_text_cls ?>"><?= htmlspecialchars($price_heading, ENT_QUOTES, 'UTF-8') ?></p>
                                 <?php if ($price_status === 'not_updated'): ?>
-                                    <p class="text-sm font-medium text-red-600 dark:text-red-400 mb-3">Belum diperbarui hari ini</p>
-                                    <dl class="space-y-1.5 text-xs">
+                                    <dl class="mt-2 space-y-1 text-xs">
                                         <div class="flex justify-between gap-2">
-                                            <dt class="text-slate-500 dark:text-slate-400">Terakhir update</dt>
+                                            <dt class="text-slate-500 dark:text-slate-400">Terakhir</dt>
                                             <dd class="font-medium text-slate-800 dark:text-slate-200 text-right tabular-nums">
-                                                <?= $last_price_batch ? date('d M Y, H:i', strtotime($last_price_batch['created_at'])) : 'Belum pernah' ?>
+                                                <?= $last_price_batch ? date('d M, H:i', strtotime($last_price_batch['created_at'])) : 'Belum pernah' ?>
                                             </dd>
                                         </div>
                                         <?php if ($last_price_batch): ?>
@@ -530,8 +474,7 @@ if ($today_price_batch) {
                                         <?php endif; ?>
                                     </dl>
                                 <?php else: ?>
-                                    <p class="text-sm font-medium text-emerald-600 dark:text-emerald-400 mb-3">Sudah diperbarui hari ini</p>
-                                    <dl class="space-y-1.5 text-xs">
+                                    <dl class="mt-2 space-y-1 text-xs">
                                         <div class="flex justify-between gap-2">
                                             <dt class="text-slate-500 dark:text-slate-400 shrink-0">Waktu</dt>
                                             <dd class="font-medium text-slate-800 dark:text-slate-200 tabular-nums"><?= date('H:i', strtotime($today_price_batch['created_at'])) ?> WIB</dd>
@@ -545,31 +488,55 @@ if ($today_price_batch) {
                                             <dd class="min-w-0 truncate font-medium text-slate-800 dark:text-slate-200 text-right"
                                                 title="<?= htmlspecialchars($today_price_batch['admin_name'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($today_price_batch['admin_name'], ENT_QUOTES, 'UTF-8') ?></dd>
                                         </div>
-                                        <div class="flex justify-between gap-2">
-                                            <dt class="text-slate-500 dark:text-slate-400 shrink-0">Batch</dt>
-                                            <dd class="min-w-0 truncate font-mono text-[11px] text-slate-600 dark:text-slate-300 text-right"
-                                                title="<?= htmlspecialchars($today_price_batch['batch_code'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($today_price_batch['batch_code'], ENT_QUOTES, 'UTF-8') ?></dd>
-                                        </div>
                                     </dl>
+                                <?php endif; ?>
+                            </div>
+
+                            <div class="pt-1">
+                                <?php if ($price_status === 'not_updated'): ?>
+                                    <a href="<?= BASE_URL ?>admin/daily-price-update" class="w-full py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center transition-colors <?= $price_btn_cls ?>">
+                                        Perbarui Harga
+                                    </a>
+                                <?php else: ?>
+                                    <div class="flex items-center gap-2">
+                                        <a href="<?= BASE_URL ?>admin/price-history" class="flex-1 py-2 px-3 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-medium text-center transition-colors">
+                                            Riwayat
+                                        </a>
+                                        <a href="<?= BASE_URL ?>admin/daily-price-update" class="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 rounded-lg text-xs font-medium text-center transition-colors">
+                                            Update Lagi
+                                        </a>
+                                    </div>
                                 <?php endif; ?>
                             </div>
                         </div>
 
-                        <div class="pt-3.5 border-t border-slate-100 dark:border-slate-800">
-                            <?php if ($price_status === 'not_updated'): ?>
-                                <a href="<?= BASE_URL ?>admin/daily-price-update" class="w-full py-2 px-3 bg-primary hover:bg-blue-700 text-white rounded-lg text-xs font-medium flex items-center justify-center transition-colors">
-                                    Perbarui Harga
+                        <div class="lb-glass-card p-5 rounded-xl border flex-1 flex flex-col justify-between gap-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Peringatan Stok</h3>
+                                <a href="inventory/adjust" class="text-xs font-medium text-primary hover:underline">Sesuaikan</a>
+                            </div>
+                            <div class="flex flex-col gap-2.5 my-auto">
+                                <a href="products?stock_status=low_stock"
+                                    class="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-200/70 dark:border-slate-700/70 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">Stok Menipis</p>
+                                        <p class="text-[11px] text-slate-500 dark:text-slate-400">Sisa 1–5 unit</p>
+                                    </div>
+                                    <span class="text-lg font-bold tabular-nums <?= $low_stock_count > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-700 dark:text-slate-300' ?>">
+                                        <?= (int) $low_stock_count ?>
+                                    </span>
                                 </a>
-                            <?php else: ?>
-                                <div class="flex items-center gap-2">
-                                    <a href="<?= BASE_URL ?>admin/price-history" class="flex-1 py-2 px-3 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-medium text-center transition-colors">
-                                        Riwayat
-                                    </a>
-                                    <a href="<?= BASE_URL ?>admin/daily-price-update" class="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 rounded-lg text-xs font-medium text-center transition-colors">
-                                        Update Lagi
-                                    </a>
-                                </div>
-                            <?php endif; ?>
+                                <a href="products?stock_status=out_of_stock"
+                                    class="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-200/70 dark:border-slate-700/70 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">Stok Habis</p>
+                                        <p class="text-[11px] text-slate-500 dark:text-slate-400">Stok 0 unit</p>
+                                    </div>
+                                    <span class="text-lg font-bold tabular-nums <?= (!empty($empty_stock_count) && $empty_stock_count > 0) ? 'text-red-600 dark:text-red-400' : 'text-slate-700 dark:text-slate-300' ?>">
+                                        <?= isset($empty_stock_count) ? (int) $empty_stock_count : 0 ?>
+                                    </span>
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -577,7 +544,10 @@ if ($today_price_batch) {
                     class="lb-glass-card rounded-xl border overflow-hidden">
                     <div
                         class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Pesanan Terbaru</h2>
+                        <div class="flex items-center gap-3">
+                            <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Pesanan Terbaru</h2>
+                            <a href="orders" class="text-xs font-medium text-primary hover:underline">Lihat semua</a>
+                        </div>
                         <div class="flex flex-wrap gap-2">
                             <?php
                             $export_params = [

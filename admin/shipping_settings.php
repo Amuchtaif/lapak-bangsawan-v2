@@ -50,132 +50,98 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_settings']) && !c
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Pengaturan Pengiriman - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= @filemtime(ROOT_PATH . 'assets/css/admin.css') ?: 1 ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <script>
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        "primary": "#1d4ed8",
-                        "surface-light": "#ffffff",
-                        "surface-dark": "#1e293b",
-                        "background-light": "#f5f6f8",
-                        "background-dark": "#101622",
-                    },
-                    fontFamily: { "display": ["Plus Jakarta Sans", "sans-serif"],
-                        "mono": ["JetBrains Mono", "monospace"] },
-                },
-            },
-        }
-    </script>
 </head>
 
 <body
-    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display antialiased flex h-screen overflow-hidden">
+    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
 
-    <main class="flex-1 flex flex-col h-full relative overflow-hidden">
-        <?php $page_title = "Pengaturan Pengiriman";
+    <main class="flex-1 flex flex-col lg:h-full relative lg:overflow-hidden">
+        <?php $page_title = "Pengaturan Kurir";
         include ROOT_PATH . "includes/admin/header.php"; ?>
 
-        <div class="flex-1 overflow-auto p-6">
-            <div class="w-full max-w-full mx-auto">
+        <div class="flex-1 lg:overflow-y-auto p-4 md:p-8">
+            <div class="w-full max-w-4xl flex flex-col gap-5">
+                <div>
+                    <h1 class="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Pengaturan Kurir Lokal</h1>
+                    <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Atur batas jarak layanan, jarak gratis ongkir, dan tarif per kilometer.</p>
+                </div>
 
-
-
-
-                <div
-                    class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 md:p-8">
-                    <div class="flex items-center gap-3 mb-6">
-                        <div class="w-12 h-12 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-primary">
-                            <span class="material-icons-round">local_shipping</span>
-                        </div>
-                        <div>
-                            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Konfigurasi Kurir Lokal</h2>
-                            <p class="text-sm text-slate-500">Atur batasan jarak, tarif, dan bonus pengiriman internal.</p>
-                        </div>
-                    </div>
-
-                    <form action="" method="POST" class="space-y-6">
-                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="lb-glass-card rounded-xl border p-5 md:p-6">
+                    <form action="" method="POST" class="space-y-5">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div>
-                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                                    Batas Jarak Maksimal (KM)
+                                <label for="max_distance_local" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                                    Batas Jarak Maksimal
                                 </label>
                                 <div class="relative">
-                                    <input type="number" step="0.1" name="max_distance_local"
-                                        value="<?php echo htmlspecialchars($settings['max_distance_local']); ?>"
-                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 focus:ring-primary focus:border-primary pr-12">
-                                    <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400 text-sm">
-                                        KM
-                                    </div>
+                                    <input id="max_distance_local" type="number" step="0.1" min="0" name="max_distance_local"
+                                        value="<?php echo htmlspecialchars((string) $settings['max_distance_local']); ?>"
+                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/60 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary pr-12 tabular-nums">
+                                    <span class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400 text-xs font-medium">KM</span>
                                 </div>
-                                <p class="mt-1 text-xs text-slate-500">Opsi kurir lokal hanya muncul jika jarak pembeli di bawah angka ini.</p>
-                            </div>
-                            
-                            <div>
-                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                                    Gratis Ongkir Di Bawah (KM)
-                                </label>
-                                <div class="relative">
-                                    <input type="number" step="0.1" name="free_distance_local"
-                                        value="<?php echo htmlspecialchars($settings['free_distance_local'] ?? 1.0); ?>"
-                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 focus:ring-primary focus:border-primary pr-12">
-                                    <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400 text-sm">
-                                        KM
-                                    </div>
-                                </div>
-                                <p class="mt-1 text-xs text-slate-500">Contoh: Isi 1 untuk gratis ongkir jika jarak < 1 KM.</p>
+                                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Kurir lokal muncul jika jarak pembeli di bawah angka ini.</p>
                             </div>
 
                             <div>
-                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                                    Tarif per Kilometer (Rp)
+                                <label for="free_distance_local" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                                    Gratis Ongkir Di Bawah
                                 </label>
                                 <div class="relative">
-                                    <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400 text-sm">
-                                        Rp
-                                    </div>
-                                    <input type="number" name="price_per_km_local"
-                                        value="<?php echo htmlspecialchars($settings['price_per_km_local']); ?>"
-                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 focus:ring-primary focus:border-primary pl-10">
+                                    <input id="free_distance_local" type="number" step="0.1" min="0" name="free_distance_local"
+                                        value="<?php echo htmlspecialchars((string) ($settings['free_distance_local'] ?? 1.0)); ?>"
+                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/60 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary pr-12 tabular-nums">
+                                    <span class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400 text-xs font-medium">KM</span>
                                 </div>
-                                <p class="mt-1 text-xs text-slate-500">Biaya dihitung otomatis: Jarak &times; Tarif (Tingkat 500m).</p>
+                                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Contoh: isi 1 untuk gratis jika jarak &lt; 1 KM.</p>
+                            </div>
+
+                            <div>
+                                <label for="price_per_km_local" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                                    Tarif per Kilometer
+                                </label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400 text-xs font-medium">Rp</span>
+                                    <input id="price_per_km_local" type="number" min="0" name="price_per_km_local"
+                                        value="<?php echo htmlspecialchars((string) $settings['price_per_km_local']); ?>"
+                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/60 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-primary focus:border-primary pl-9 tabular-nums">
+                                </div>
+                                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Dihitung otomatis per kelipatan 500 m.</p>
                             </div>
                         </div>
 
-                        <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-900/30 rounded-lg p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="rounded-xl bg-blue-50/70 dark:bg-blue-950/25 border border-blue-200/70 dark:border-blue-900/50 p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <h4 class="text-sm font-bold text-blue-900 dark:text-blue-300 mb-1">Simulasi Gratis:</h4>
-                                <p class="text-sm text-blue-800 dark:text-blue-400">
-                                    Jarak <span class="font-semibold"><?php echo ($settings['free_distance_local'] ?? 1.0) - 0.1; ?> KM</span> = 
-                                    <span class="font-bold underline text-green-600 dark:text-green-400 text-base">GRATIS</span>
+                                <p class="text-xs font-medium text-blue-700 dark:text-blue-300">Simulasi Gratis</p>
+                                <p class="mt-1 text-sm text-slate-700 dark:text-slate-200 tabular-nums">
+                                    Jarak <span id="sim-free-dist" class="font-semibold"><?php echo max(0, (float) ($settings['free_distance_local'] ?? 1.0) - 0.1); ?> KM</span>
+                                    &rarr; <span class="font-semibold text-emerald-600 dark:text-emerald-400">GRATIS</span>
                                 </p>
                             </div>
                             <div>
-                                <h4 class="text-sm font-bold text-blue-900 dark:text-blue-300 mb-1">Simulasi Berbayar (Contoh 2.5 KM):</h4>
-                                <p class="text-sm text-blue-800 dark:text-blue-400">
-                                    Ongkir: <span class="font-bold underline">Rp <?php 
+                                <p class="text-xs font-medium text-blue-700 dark:text-blue-300">Simulasi Berbayar (2,5 KM)</p>
+                                <p class="mt-1 text-sm text-slate-700 dark:text-slate-200 tabular-nums">
+                                    Ongkir: <span id="sim-paid-cost" class="font-semibold text-slate-900 dark:text-white">Rp <?php
                                         $sim_dist = 2.5;
-                                        $sim_price = $settings['price_per_km_local'];
+                                        $sim_price = (float) $settings['price_per_km_local'];
                                         $sim_half = $sim_price / 2;
                                         $sim_steps = floor($sim_dist / 0.5);
-                                        echo number_format(max($sim_price, $sim_steps * $sim_half), 0, ',', '.'); 
+                                        echo number_format(max($sim_price, $sim_steps * $sim_half), 0, ',', '.');
                                     ?></span>
                                 </p>
                             </div>
                         </div>
 
-                        <div class="flex justify-end pt-4">
+                        <div class="flex justify-end pt-1">
                             <button type="submit" name="save_settings"
-                                class="bg-primary hover:bg-blue-700 text-white font-bold py-2.5 px-6 rounded-lg transition-colors shadow-lg shadow-blue-500/20 flex items-center gap-2">
-                                <span class="material-icons-round text-sm">save</span>
-                                Simpan Pengaturan
+                                class="inline-flex items-center justify-center gap-1.5 bg-primary hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg text-sm transition-colors">
+                                <span class="material-icons-round text-base" aria-hidden="true">save</span>
+                                <span>Simpan Pengaturan</span>
                             </button>
                         </div>
                     </form>
@@ -184,7 +150,25 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['save_settings']) && !c
             <?php include ROOT_PATH . "includes/admin/footer.php"; ?>
         </div>
     </main>
-
+    <script>
+        (function () {
+            const freeEl = document.getElementById('free_distance_local');
+            const priceEl = document.getElementById('price_per_km_local');
+            const simFree = document.getElementById('sim-free-dist');
+            const simPaid = document.getElementById('sim-paid-cost');
+            function updateSim() {
+                const freeDist = Math.max(0, (parseFloat(freeEl.value) || 0) - 0.1);
+                const price = Math.max(0, parseFloat(priceEl.value) || 0);
+                const paid = Math.max(price, Math.floor(2.5 / 0.5) * (price / 2));
+                if (simFree) simFree.textContent = freeDist.toFixed(1).replace(/\.0$/, '') + ' KM';
+                if (simPaid) simPaid.textContent = 'Rp ' + Math.round(paid).toLocaleString('id-ID');
+            }
+            if (freeEl && priceEl) {
+                freeEl.addEventListener('input', updateSim);
+                priceEl.addEventListener('input', updateSim);
+            }
+        })();
+    </script>
 </body>
 
 </html>

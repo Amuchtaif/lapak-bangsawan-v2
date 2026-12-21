@@ -8,14 +8,20 @@ $sidebar_user_name = $username;
 if (isset($conn) && isset($_SESSION['user_id'])) {
     $uid = (int) $_SESSION['user_id'];
     if ($uid > 0) {
-        $u_stmt = $conn->prepare("SELECT full_name FROM users WHERE id = ? LIMIT 1");
-        if ($u_stmt) {
-            $u_stmt->bind_param('i', $uid);
-            $u_stmt->execute();
-            $u_row = $u_stmt->get_result()->fetch_assoc();
-            $u_stmt->close();
-            if ($u_row && trim((string) $u_row['full_name']) !== '') {
-                $sidebar_user_name = (string) $u_row['full_name'];
+        $cached_u = $_SESSION['_lb_sidebar_user'] ?? null;
+        if (is_array($cached_u) && ($cached_u['uid'] ?? 0) === $uid && (time() - ($cached_u['ts'] ?? 0)) < 300) {
+            $sidebar_user_name = (string) $cached_u['name'];
+        } else {
+            $u_stmt = $conn->prepare("SELECT full_name FROM users WHERE id = ? LIMIT 1");
+            if ($u_stmt) {
+                $u_stmt->bind_param('i', $uid);
+                $u_stmt->execute();
+                $u_row = $u_stmt->get_result()->fetch_assoc();
+                $u_stmt->close();
+                if ($u_row && trim((string) $u_row['full_name']) !== '') {
+                    $sidebar_user_name = (string) $u_row['full_name'];
+                }
+                $_SESSION['_lb_sidebar_user'] = ['uid' => $uid, 'name' => $sidebar_user_name, 'ts' => time()];
             }
         }
     }

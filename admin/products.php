@@ -327,31 +327,10 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Product Management - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= @filemtime(ROOT_PATH . 'assets/css/admin.css') ?: 1 ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        "primary": "#1d4ed8",
-                        "background-light": "#f5f6f8",
-                        "background-dark": "#101622",
-                        "surface-light": "#ffffff",
-                        "surface-dark": "#1e293b",
-                    },
-                    fontFamily: {
-                        "display": ["Plus Jakarta Sans", "sans-serif"],
-                        "mono": ["JetBrains Mono", "monospace"]
-                    },
-                    borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "2xl": "1rem", "full": "9999px" },
-                },
-            },
-        }
-    </script>
     <style>
         ::-webkit-scrollbar {
             width: 6px;
@@ -406,7 +385,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
     <main class="flex-1 flex flex-col lg:h-full relative lg:overflow-hidden">
         <?php $page_title = "Produk";
         include ROOT_PATH . "includes/admin/header.php"; ?>
-        <div class="flex-1 lg:overflow-y-auto p-4 md:p-8 scroll-smooth">
+        <div class="flex-1 lg:overflow-y-auto p-4 md:p-8">
             <div class="max-w-full mx-auto flex flex-col gap-6">
                 <!-- Page Content -->
                 <!-- Notification Area -->
@@ -782,9 +761,18 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                         </a>
                     </div>
 
+                    <?php
+                    $f_search = trim((string) ($_GET['search'] ?? ''));
+                    $f_cat = trim((string) ($_GET['category_id'] ?? ''));
+                    $f_stock = trim((string) ($_GET['stock_status'] ?? ''));
+                    $f_status = trim((string) ($_GET['status'] ?? ''));
+                    $f_sort = trim((string) ($_GET['sort'] ?? ''));
+                    $has_active_filters = ($f_search !== '' || $f_cat !== '' || $f_stock !== '' || $f_status !== '' || $f_sort !== '');
+                    $active_filter_count = ($f_search !== '' ? 1 : 0) + ($f_cat !== '' ? 1 : 0) + ($f_stock !== '' ? 1 : 0) + ($f_status !== '' ? 1 : 0) + ($f_sort !== '' ? 1 : 0);
+                    ?>
                     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                         <a href="products"
-                            class="lb-kpi-card lb-glass-card block p-5 rounded-xl border">
+                            class="lb-kpi-card lb-glass-card block p-5 rounded-xl border <?= !$has_active_filters ? '!border-primary/40 ring-1 ring-primary/15' : '' ?>">
                             <i class="fa-solid fa-boxes-stacked lb-kpi-bg-icon text-7xl text-primary" aria-hidden="true"></i>
                             <div class="relative z-10">
                                 <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total produk</p>
@@ -793,7 +781,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                             </div>
                         </a>
                         <a href="products?status=active"
-                            class="lb-kpi-card lb-glass-card block p-5 rounded-xl border">
+                            class="lb-kpi-card lb-glass-card block p-5 rounded-xl border <?= $f_status === 'active' ? '!border-emerald-500/50 ring-1 ring-emerald-500/20' : '' ?>">
                             <i class="fa-solid fa-circle-check lb-kpi-bg-icon text-7xl text-emerald-500" aria-hidden="true"></i>
                             <div class="relative z-10">
                                 <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Aktif / nonaktif</p>
@@ -805,7 +793,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                             </div>
                         </a>
                         <a href="products?stock_status=low_stock"
-                            class="lb-kpi-card lb-glass-card block p-5 rounded-xl border">
+                            class="lb-kpi-card lb-glass-card block p-5 rounded-xl border <?= $f_stock === 'low_stock' ? '!border-amber-500/60 ring-1 ring-amber-500/25' : '' ?>">
                             <i class="fa-solid fa-triangle-exclamation lb-kpi-bg-icon text-7xl text-amber-500" aria-hidden="true"></i>
                             <div class="relative z-10">
                                 <div class="flex items-center justify-between gap-2">
@@ -819,7 +807,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                             </div>
                         </a>
                         <a href="products?stock_status=out_of_stock"
-                            class="lb-kpi-card lb-glass-card block p-5 rounded-xl border">
+                            class="lb-kpi-card lb-glass-card block p-5 rounded-xl border <?= $f_stock === 'out_of_stock' ? '!border-red-500/60 ring-1 ring-red-500/25' : '' ?>">
                             <i class="fa-solid fa-circle-xmark lb-kpi-bg-icon text-7xl text-red-500" aria-hidden="true"></i>
                             <div class="relative z-10">
                                 <div class="flex items-center justify-between gap-2">
@@ -834,18 +822,37 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                         </a>
                     </div>
 
-                    <!-- Filter Bar -->
+                    <!-- Filter Bar (2 baris rapi: pencarian + 4 filter) -->
                     <div
                         class="lb-glass-card relative z-20 p-4 rounded-xl border">
-                        <form action="" method="GET" class="flex flex-col md:flex-row gap-3">
-                            <div class="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                                <!-- Search Product -->
-                                <div class="min-w-0">
-                                    <label for="filter-product-search" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Cari produk</label>
-                                    <input id="filter-product-search" type="text" name="search" placeholder="Nama produk"
-                                        value="<?php echo htmlspecialchars((string) ($_GET['search'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>"
-                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700 px-3 py-2 text-sm focus:ring-primary focus:border-primary text-slate-900 dark:text-white">
+                        <form action="" method="GET" class="flex flex-col gap-3">
+                            <!-- Baris 1: Pencarian & Aksi -->
+                            <div class="flex flex-col sm:flex-row gap-2.5">
+                                <div class="relative flex-1 min-w-0">
+                                    <span class="material-icons-round pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg" aria-hidden="true">search</span>
+                                    <label for="filter-product-search" class="sr-only">Cari produk</label>
+                                    <input id="filter-product-search" type="text" name="search" placeholder="Cari nama atau kode produk..."
+                                        value="<?php echo htmlspecialchars($f_search, ENT_QUOTES, 'UTF-8'); ?>"
+                                        class="w-full rounded-lg border-slate-200 bg-slate-50 dark:bg-slate-800/50 dark:border-slate-700 pl-10 pr-3 py-2 text-sm focus:ring-primary focus:border-primary text-slate-900 dark:text-white">
                                 </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <button type="submit"
+                                        class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-blue-700 rounded-lg transition-colors">
+                                        <span class="material-icons-round text-base" aria-hidden="true">search</span>
+                                        <span>Cari</span>
+                                    </button>
+                                    <?php if ($has_active_filters): ?>
+                                        <a href="products"
+                                            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors">
+                                            <span class="material-icons-round text-base" aria-hidden="true">restart_alt</span>
+                                            <span>Reset (<?= $active_filter_count ?>)</span>
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+
+                            <!-- Baris 2: 4 Filter sejajar -->
+                            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1 border-t border-slate-100 dark:border-slate-800/80">
 
                                 <!-- Category Filter -->
                                 <div class="min-w-0">
@@ -1014,19 +1021,6 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                     </div>
                                 </div>
                             </div>
-
-                            <div class="flex items-end gap-2 shrink-0">
-                                <button type="submit"
-                                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-primary hover:bg-blue-700 rounded-lg transition-colors">
-                                    <span class="material-icons-round text-base" aria-hidden="true">search</span>
-                                    <span>Cari</span>
-                                </button>
-                                <a href="products"
-                                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors">
-                                    <span class="material-icons-round text-base" aria-hidden="true">restart_alt</span>
-                                    <span>Reset</span>
-                                </a>
-                            </div>
                         </form>
                     </div>
 
@@ -1043,13 +1037,13 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                     <thead
                                         class="bg-slate-50 dark:bg-slate-800/50 text-xs font-medium text-slate-500 dark:text-slate-400">
                                         <tr>
-                                            <th class="hidden sm:table-cell px-4 sm:px-5 py-3">No</th>
-                                            <th class="px-3 sm:px-5 py-3">Gambar</th>
-                                            <th class="hidden md:table-cell px-4 sm:px-5 py-3">Kode</th>
+                                            <th class="hidden xl:table-cell px-4 py-3 w-12">No</th>
+                                            <th class="px-3 sm:px-5 py-3 w-14">Gambar</th>
+                                            <th class="hidden md:table-cell px-4 py-3">Kode</th>
                                             <th class="px-3 sm:px-5 py-3">Produk</th>
-                                            <th class="hidden sm:table-cell px-4 sm:px-5 py-3">Kategori</th>
-                                            <th class="px-3 sm:px-5 py-3">Harga</th>
-                                            <th class="px-3 sm:px-5 py-3">Stok</th>
+                                            <th class="hidden sm:table-cell px-4 py-3">Kategori</th>
+                                            <th class="px-3 sm:px-5 py-3 text-right">Harga &amp; Margin</th>
+                                            <th class="px-3 sm:px-5 py-3 text-right">Stok</th>
                                             <th class="px-3 sm:px-5 py-3 text-center">Status</th>
                                             <th class="px-3 sm:px-5 py-3 text-right">Aksi</th>
                                         </tr>
@@ -1065,29 +1059,37 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                             $row_cat = (string) ($row['category_name'] ?? '-');
                                             $row_name = (string) ($row['name'] ?? '');
                                             $row_unit = (string) ($row['unit'] ?? '');
+                                            $row_code = (string) ($row['short_code'] ?? '-');
+                                            $row_margin = (float) $row['price'] - (float) $row['buy_price'];
                                             ?>
                                             <tr id="product-row-<?php echo (int) $row['id']; ?>" class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors <?php echo $row['status'] === 'inactive' ? 'opacity-65 hover:opacity-100 bg-slate-50/40 dark:bg-slate-900/20' : ''; ?>">
-                                                <td class="hidden sm:table-cell px-4 sm:px-5 py-3 tabular-nums text-slate-400"><?php echo $no++; ?></td>
+                                                <td class="hidden xl:table-cell px-4 py-3 tabular-nums text-slate-400"><?php echo $no++; ?></td>
                                                 <td class="px-3 sm:px-5 py-3">
                                                     <div
                                                         class="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg bg-slate-100 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-center dark:bg-slate-800">
                                                         <?php if ($row_img_ok): ?>
                                                             <img src="../<?php echo htmlspecialchars($row_img, ENT_QUOTES, 'UTF-8'); ?>"
                                                                 alt=""
+                                                                loading="lazy" decoding="async"
                                                                 class="h-full w-full object-cover">
                                                         <?php else: ?>
                                                             <span class="material-icons-round text-slate-400 text-lg" aria-hidden="true">image</span>
                                                         <?php endif; ?>
                                                     </div>
                                                 </td>
-                                                <td class="hidden md:table-cell px-4 sm:px-5 py-3 font-mono text-xs text-primary font-medium whitespace-nowrap">
-                                                    <?php echo htmlspecialchars((string) ($row['short_code'] ?? '-'), ENT_QUOTES, 'UTF-8'); ?>
+                                                <td class="hidden md:table-cell px-4 py-3 font-mono text-xs text-primary font-medium whitespace-nowrap">
+                                                    <?php echo htmlspecialchars($row_code, ENT_QUOTES, 'UTF-8'); ?>
                                                 </td>
                                                 <td class="px-3 sm:px-5 py-3 max-w-[260px]">
                                                     <span class="block truncate font-medium text-slate-900 dark:text-white" title="<?php echo htmlspecialchars($row_name, ENT_QUOTES, 'UTF-8'); ?>">
                                                         <?php echo htmlspecialchars($row_name, ENT_QUOTES, 'UTF-8'); ?>
                                                     </span>
                                                     <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                                        <?php if ($row_code !== '' && $row_code !== '-'): ?>
+                                                            <span class="md:hidden font-mono text-[11px] text-primary font-medium">
+                                                                <?php echo htmlspecialchars($row_code, ENT_QUOTES, 'UTF-8'); ?>
+                                                            </span>
+                                                        <?php endif; ?>
                                                         <span class="sm:hidden inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
                                                             <?php echo htmlspecialchars($row_cat, ENT_QUOTES, 'UTF-8'); ?>
                                                         </span>
@@ -1100,16 +1102,20 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                         <?php endif; ?>
                                                     </div>
                                                 </td>
-                                                <td class="hidden sm:table-cell px-4 sm:px-5 py-3 whitespace-nowrap"><?php echo htmlspecialchars($row_cat, ENT_QUOTES, 'UTF-8'); ?></td>
-                                                <td class="px-3 sm:px-5 py-3 whitespace-nowrap tabular-nums">
-                                                    <div class="text-xs font-medium text-slate-900 dark:text-white">
+                                                <td class="hidden sm:table-cell px-4 py-3 whitespace-nowrap"><?php echo htmlspecialchars($row_cat, ENT_QUOTES, 'UTF-8'); ?></td>
+                                                <td class="px-3 sm:px-5 py-3 text-right whitespace-nowrap tabular-nums">
+                                                    <div class="text-xs font-semibold text-slate-900 dark:text-white">
                                                         Rp <?php echo number_format((float) $row['price'], 0, ',', '.'); ?> <span class="text-slate-400 font-normal">/ <?php echo htmlspecialchars($row_unit, ENT_QUOTES, 'UTF-8'); ?></span>
                                                     </div>
                                                     <div class="text-[11px] text-slate-400">
                                                         Modal Rp <?php echo number_format((float) $row['buy_price'], 0, ',', '.'); ?>
+                                                        &middot;
+                                                        <span class="<?= $row_margin >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400' ?> font-medium">
+                                                            <?= $row_margin >= 0 ? '+' : '' ?>Rp <?php echo number_format($row_margin, 0, ',', '.'); ?>
+                                                        </span>
                                                     </div>
                                                 </td>
-                                                <td class="px-3 sm:px-5 py-3 whitespace-nowrap tabular-nums <?php
+                                                <td class="px-3 sm:px-5 py-3 text-right whitespace-nowrap tabular-nums <?php
                                                 if ($row['stock'] == 0) {
                                                     echo 'text-red-600 font-semibold dark:text-red-400';
                                                 } elseif ($row['stock'] <= 5) {
@@ -1120,7 +1126,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                 ?>">
                                                     <?php echo htmlspecialchars((string) $row['stock'] . ' ' . $row_unit, ENT_QUOTES, 'UTF-8'); ?>
                                                 </td>
-                                                <td class="px-3 sm:px-5 py-3 text-center">
+                                                <td class="px-3 sm:px-5 py-3 text-center whitespace-nowrap">
                                                     <div class="inline-flex items-center justify-center gap-2">
                                                         <button type="button"
                                                             onclick="toggleProductStatus(<?php echo (int) $row['id']; ?>, this)"
@@ -1136,12 +1142,12 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                                                 class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform duration-200 ease-in-out <?php echo $row['status'] === 'active' ? 'translate-x-5' : 'translate-x-0'; ?>">
                                                             </span>
                                                         </button>
-                                                        <span class="status-label text-xs font-medium w-14 text-left <?php echo $row['status'] === 'active' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'; ?>">
+                                                        <span class="status-label hidden md:inline text-xs font-medium w-14 text-left <?php echo $row['status'] === 'active' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'; ?>">
                                                             <?php echo $row['status'] === 'active' ? 'Aktif' : 'Nonaktif'; ?>
                                                         </span>
                                                     </div>
                                                 </td>
-                                                <td class="px-3 sm:px-5 py-3 text-right">
+                                                <td class="px-3 sm:px-5 py-3 text-right whitespace-nowrap">
                                                     <div class="flex items-center justify-end gap-1">
                                                         <a href="inventory/adjust?product_id=<?php echo (int) $row['id']; ?>"
                                                             aria-label="Kelola stok <?php echo htmlspecialchars($row_name, ENT_QUOTES, 'UTF-8'); ?>"
@@ -1195,7 +1201,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
                                 $pag_base_url = "?limit=$limit" . ($base_query ? '&' . $base_query : '');
                             ?>
                             <div
-                                class="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex flex-col sm:flex-row justify-between items-center gap-4">
+                                class="px-4 sm:px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex flex-col sm:flex-row justify-between items-center gap-4">
                                 <div class="flex items-center gap-2 text-xs text-slate-500">
                                     <span>Tampilkan</span>
                                     <select
@@ -1228,7 +1234,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
 
                                     <?php foreach ($pages_to_show as $pg): ?>
                                         <?php if ($pg === '...'): ?>
-                                            <span class="inline-flex items-center justify-center w-8 h-8 text-xs text-slate-400 select-none">•••</span>
+                                            <span class="inline-flex items-center justify-center w-8 h-8 text-xs text-slate-400 select-none">&hellip;</span>
                                         <?php elseif ($pg == $page): ?>
                                             <span class="inline-flex items-center justify-center size-8 rounded-lg text-xs font-bold bg-primary text-white shadow-sm shadow-primary/30"><?= $pg ?></span>
                                         <?php else: ?>
@@ -1272,7 +1278,7 @@ $stat_out = $conn->query("SELECT COUNT(*) as c FROM products WHERE stock = 0 AND
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
             <div class="flex min-h-full items-center justify-center p-4 text-center">
                 <!-- Modal Panel with scale & fade transition -->
-                <div id="deactivate-panel" class="relative transform rounded-2xl bg-white dark:bg-slate-850 text-left shadow-2xl border border-slate-200 dark:border-slate-700/80 transition-all duration-300 ease-out opacity-0 scale-95 translate-y-3 sm:translate-y-0 max-w-md w-full p-6 overflow-hidden my-auto">
+                <div id="deactivate-panel" class="lb-glass-modal relative transform rounded-2xl bg-white dark:bg-slate-900 text-left shadow-2xl border border-slate-200 dark:border-slate-700/80 transition-all duration-300 ease-out opacity-0 scale-95 translate-y-3 sm:translate-y-0 max-w-md w-full p-6 overflow-hidden my-auto">
                     
                     <div class="flex items-start gap-4">
                         <!-- Warning Icon Badge -->

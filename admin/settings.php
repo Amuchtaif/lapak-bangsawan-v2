@@ -175,49 +175,50 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
     // CSRF: tolak tanpa memproses data.
     $error_msg = "Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.";
 } elseif ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $full_name = mysqli_real_escape_string($conn, $_POST['full_name']);
-    $username = mysqli_real_escape_string($conn, $_POST['username']);
-
-    // Update Profile Info
-    $sql = "UPDATE users SET full_name='$full_name', username='$username' WHERE id=$userId";
+    $full_name = trim((string) ($_POST['full_name'] ?? ''));
+    $username = trim((string) ($_POST['username'] ?? ''));
+    $hashed_password = null;
 
     // Password Change Logic
     if (!empty($_POST['new_password'])) {
-        $new_password = $_POST['new_password'];
-        $confirm_password = $_POST['confirm_password'];
+        $new_password = (string) $_POST['new_password'];
+        $confirm_password = (string) ($_POST['confirm_password'] ?? '');
 
         if ($new_password === $confirm_password) {
             $hashed_password = password_hash($new_password, PASSWORD_DEFAULT);
-            $sql = "UPDATE users SET full_name='$full_name', username='$username', password='$hashed_password' WHERE id=$userId";
         } else {
             $error_msg = "Password baru dan konfirmasi tidak cocok.";
         }
     }
 
     if (empty($error_msg)) {
-        if ($conn->query($sql)) {
-            // Save Price Reminder Settings (Section 11.4)
-            if (isset($_POST['price_reminder_start_time'])) {
-                $st_time = mysqli_real_escape_string($conn, $_POST['price_reminder_start_time']);
-                $conn->query("INSERT INTO site_settings (setting_key, setting_value) VALUES ('price_reminder_start_time', '$st_time') ON DUPLICATE KEY UPDATE setting_value = '$st_time'");
+        if ($hashed_password !== null) {
+            $stmt_u = $conn->prepare("UPDATE users SET full_name = ?, username = ?, password = ? WHERE id = ?");
+            $stmt_u->bind_param("sssi", $full_name, $username, $hashed_password, $userId);
+        } else {
+            $stmt_u = $conn->prepare("UPDATE users SET full_name = ?, username = ? WHERE id = ?");
+            $stmt_u->bind_param("ssi", $full_name, $username, $userId);
+        }
+        if ($stmt_u->execute()) {
+            $stmt_u->close();
+            $stmt_s = $conn->prepare("INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
+            foreach (['price_reminder_start_time', 'price_reminder_warning_time', 'price_reminder_urgent_time'] as $sk) {
+                if (isset($_POST[$sk])) {
+                    $sv = trim((string) $_POST[$sk]);
+                    $stmt_s->bind_param("ss", $sk, $sv);
+                    $stmt_s->execute();
+                }
             }
-            if (isset($_POST['price_reminder_warning_time'])) {
-                $warn_time = mysqli_real_escape_string($conn, $_POST['price_reminder_warning_time']);
-                $conn->query("INSERT INTO site_settings (setting_key, setting_value) VALUES ('price_reminder_warning_time', '$warn_time') ON DUPLICATE KEY UPDATE setting_value = '$warn_time'");
-            }
-            if (isset($_POST['price_reminder_urgent_time'])) {
-                $urg_time = mysqli_real_escape_string($conn, $_POST['price_reminder_urgent_time']);
-                $conn->query("INSERT INTO site_settings (setting_key, setting_value) VALUES ('price_reminder_urgent_time', '$urg_time') ON DUPLICATE KEY UPDATE setting_value = '$urg_time'");
-            }
+            $stmt_s->close();
 
             $success_msg = "Pengaturan berhasil disimpan.";
-            // Refresh user data
             $user['full_name'] = $full_name;
             $user['username'] = $username;
-            // Update session if username changed
             $_SESSION['username'] = $username;
+            unset($_SESSION['_lb_sidebar_user']);
         } else {
-            error_log('[settings] ' . $conn->error);
+            error_log('[settings] ' . $stmt_u->error);
+            $stmt_u->close();
             $error_msg = "Pengaturan belum tersimpan. Coba lagi.";
         }
     }
@@ -231,47 +232,29 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Pengaturan - Lapak Bangsawan</title>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= @filemtime(ROOT_PATH . 'assets/css/admin.css') ?: 1 ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <script>
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        "primary": "#1d4ed8",
-                        "surface-light": "#ffffff",
-                        "surface-dark": "#1e293b",
-                        "background-light": "#f5f6f8",
-                        "background-dark": "#101622",
-                    },
-                    fontFamily: { "display": ["Plus Jakarta Sans", "sans-serif"],
-                        "mono": ["JetBrains Mono", "monospace"] },
-                },
-            },
-        }
-    </script>
 </head>
 
 <body
-    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display antialiased flex h-screen overflow-hidden">
+    class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
 
-    <main class="flex-1 flex flex-col h-full relative overflow-hidden">
+    <main class="flex-1 flex flex-col lg:h-full relative lg:overflow-hidden">
         <?php $page_title = "Pengaturan";
         include ROOT_PATH . "includes/admin/header.php"; ?>
 
-        <div class="flex-1 overflow-auto p-6">
-            <div class="w-full max-w-full mx-auto">
+        <div class="flex-1 lg:overflow-y-auto p-4 md:p-8">
+            <div class="w-full max-w-5xl flex flex-col gap-5">
+                <div>
+                    <h1 class="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Pengaturan</h1>
+                    <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Kelola profil admin, pengingat update harga, dan tutup buku tahunan.</p>
+                </div>
 
-
-
-
-                <div
-                    class="bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 md:p-8">
-                    <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-6">Profil Admin</h2>
+                <div class="lb-glass-card rounded-xl border p-5 md:p-6">
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-4">Profil Admin</h2>
 
                     <form action="" method="POST" class="space-y-6">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
@@ -363,11 +346,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
                 </div>
 
                 <!-- TUTUP BUKU (LAPAK-CB) -->
-                <div id="tutup-buku"
-                    class="mt-6 bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 md:p-8">
+                <div id="tutup-buku" class="lb-glass-card rounded-xl border p-5 md:p-6">
                     <div class="flex items-center gap-2 mb-1">
-                        <span class="material-icons-round text-primary text-xl">menu_book</span>
-                        <h2 class="text-lg font-bold text-slate-900 dark:text-white">Tutup Buku</h2>
+                        <span class="material-icons-round text-primary text-lg" aria-hidden="true">menu_book</span>
+                        <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Tutup Buku</h2>
                     </div>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Tutup buku tahun yang sudah lewat agar angka
                         laporannya final. Setelah ditutup, semua pesanan &amp; biaya operasional tahun itu hanya bisa
@@ -418,7 +400,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !csrf_valid(csrf_request_token())) {
             <div id="closingModal" class="fixed inset-0 z-[150] hidden" role="dialog" aria-modal="true" aria-labelledby="closingModalTitle">
                 <div class="absolute inset-0 bg-slate-900/60" data-closing-dismiss></div>
                 <div class="relative flex min-h-full items-center justify-center p-4">
-                    <form id="closingForm" class="w-full max-w-md bg-white dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl" novalidate>
+                    <form id="closingForm" class="lb-glass-modal w-full max-w-md bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl" novalidate>
                         <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-3">
                             <h3 id="closingModalTitle" class="text-base font-bold text-slate-900 dark:text-white"></h3>
                             <button type="button" data-closing-dismiss aria-label="Tutup"

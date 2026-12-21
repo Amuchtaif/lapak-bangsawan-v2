@@ -275,6 +275,7 @@ if ($action === 'weigh') {
                     });
                 </script>
             <?php endif; ?>
+            <?php include ROOT_PATH . "includes/admin/footer.php"; ?>
         </main>
     </body>
 
@@ -329,7 +330,7 @@ $cardDefs = [
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
     <main class="flex-1 flex flex-col h-full relative overflow-hidden">
         <?php include ROOT_PATH . "includes/admin/header.php"; ?>
-        <div class="flex-1 overflow-y-auto p-4 md:p-8 scroll-smooth">
+        <div class="flex-1 overflow-y-auto p-4 md:p-8">
             <div class="w-full flex flex-col gap-5">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                     <div>
@@ -438,6 +439,7 @@ $cardDefs = [
                     </div>
                 <?php endif; ?>
             </div>
+            <?php include ROOT_PATH . "includes/admin/footer.php"; ?>
         </div>
     </main>
     <?php po_render_common_js(po_courier_names($conn)); ?>
