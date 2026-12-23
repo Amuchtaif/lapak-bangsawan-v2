@@ -131,10 +131,6 @@ $max_val = $walkin_query->fetch_assoc()['max_val'] ?? 0;
 $walkin_count = $max_val + 1;
 $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
 ?>
-<script>
-    const allProducts = <?php echo json_encode($prod_arr); ?>;
-    const wholesaleRules = <?php echo json_encode($wholesale_rules); ?>;
-</script>
 <!DOCTYPE html>
 <html class="light" lang="id">
 
@@ -142,6 +138,10 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Input Transaksi Manual - Lapak Bangsawan</title>
+    <script>
+        const allProducts = <?php echo json_encode($prod_arr); ?>;
+        const wholesaleRules = <?php echo json_encode($wholesale_rules); ?>;
+    </script>
     <link rel="icon" href="<?= BASE_URL ?>assets/images/favicon-laba.png?v=2" type="image/png">
     <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/admin.css?v=<?= @filemtime(ROOT_PATH . 'assets/css/admin.css') ?: 1 ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -214,11 +214,11 @@ $auto_walkin_name = "Pelanggan" . str_pad($walkin_count, 3, '0', STR_PAD_LEFT);
 <body
     class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
-    <main class="flex-1 flex flex-col h-full relative overflow-hidden">
+    <main class="flex-1 flex flex-col lg:h-full relative lg:overflow-hidden">
         <?php $page_title = "Input Transaksi Manual";
         include ROOT_PATH . "includes/admin/header.php"; ?>
 
-        <div class="flex-1 overflow-y-auto p-4 md:p-8 flex flex-col">
+        <div class="flex-1 lg:overflow-y-auto p-4 md:p-8 flex flex-col">
             <div class="max-w-full mx-auto flex flex-col gap-6 w-full flex-grow">
 
                 <div class="flex items-center gap-4 mb-2 md:mb-4">

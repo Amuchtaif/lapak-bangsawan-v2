@@ -295,10 +295,10 @@ $orders_result = $stmt_ord->get_result();
 <body
     class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display transition-colors duration-200 antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
-    <main class="flex-1 flex flex-col h-full relative overflow-hidden">
+    <main class="flex-1 flex flex-col lg:h-full relative lg:overflow-hidden">
         <?php $page_title = "Pesanan";
         include ROOT_PATH . "includes/admin/header.php"; ?>
-        <div class="flex-1 overflow-y-auto p-6 md:p-8 flex flex-col">
+        <div class="flex-1 lg:overflow-y-auto p-4 md:p-8 flex flex-col">
             <div class="max-w-full mx-auto w-full flex flex-col gap-6 flex-grow">
 
                 <?php if (isset($_GET['action']) && $_GET['action'] == 'view' && isset($_GET['id'])):

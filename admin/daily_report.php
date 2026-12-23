@@ -133,11 +133,11 @@ $stmt_ms->close();
 
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
 
-    <main class="flex-1 flex flex-col h-full relative overflow-hidden">
+    <main class="flex-1 flex flex-col lg:h-full relative lg:overflow-hidden">
         <?php $page_title = "Laporan Penjualan Harian";
         include ROOT_PATH . "includes/admin/header.php"; ?>
 
-        <div class="flex-1 overflow-y-auto p-6 md:p-8">
+        <div class="flex-1 lg:overflow-y-auto p-4 md:p-8">
             <div class="max-w-full mx-auto">
 
                 <!-- Filter Header -->

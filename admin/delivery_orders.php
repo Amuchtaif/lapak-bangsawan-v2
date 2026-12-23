@@ -34,10 +34,10 @@ if ($action === 'weigh') {
 
     <body class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
         <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
-        <main class="flex-1 flex flex-col h-full relative overflow-hidden">
+        <main class="flex-1 flex flex-col lg:h-full relative lg:overflow-hidden">
             <?php include ROOT_PATH . "includes/admin/header.php"; ?>
             <?php if (!$do): ?>
-                <div class="flex-1 overflow-y-auto p-6">
+                <div class="flex-1 lg:overflow-y-auto p-4 md:p-6">
                     <div class="max-w-xl mx-auto bg-surface-light dark:bg-surface-dark rounded-xl border border-slate-200 p-8 text-center">
                         <span class="material-icons-round text-5xl text-slate-300">search_off</span>
                         <p class="mt-3 font-bold text-slate-900 dark:text-white">DO tidak ditemukan</p>
@@ -67,7 +67,7 @@ if ($action === 'weigh') {
                 $backUrl = BASE_URL . 'admin/delivery_orders?date=' . $do['delivery_date'];
                 $baseTotal = (float) $do['original_total'] > 0 ? (float) $do['original_total'] : (float) $do['order_total'];
                 ?>
-                <div class="flex-1 overflow-y-auto p-4 md:p-8 pb-40 md:pb-40">
+                <div class="flex-1 lg:overflow-y-auto p-4 md:p-8 pb-40 md:pb-40">
                     <div class="w-full flex flex-col gap-4">
                         <a href="<?= po_e($backUrl) ?>" class="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-slate-800 min-h-[44px]"><span class="material-icons-round text-[18px]">arrow_back</span> Daftar DO <?= po_e(po_id_date($do['delivery_date'])) ?></a>
 
@@ -328,9 +328,9 @@ $cardDefs = [
 
 <body class="bg-background-light dark:bg-background-dark text-slate-600 dark:text-slate-300 font-display antialiased lg:overflow-hidden lg:h-screen flex flex-col lg:flex-row">
     <?php include ROOT_PATH . "includes/admin/sidebar.php"; ?>
-    <main class="flex-1 flex flex-col h-full relative overflow-hidden">
+    <main class="flex-1 flex flex-col lg:h-full relative lg:overflow-hidden">
         <?php include ROOT_PATH . "includes/admin/header.php"; ?>
-        <div class="flex-1 overflow-y-auto p-4 md:p-8">
+        <div class="flex-1 lg:overflow-y-auto p-4 md:p-8">
             <div class="w-full flex flex-col gap-5">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                     <div>
