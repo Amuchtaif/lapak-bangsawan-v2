@@ -77,7 +77,7 @@ $sidebar_sections = [
 ?>
 <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/scrollbars.css?v=2">
 <aside id="admin-sidebar"
-    class="fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-surface-light dark:bg-surface-dark border-r border-slate-200 dark:border-slate-800 flex flex-col h-full transform -translate-x-full lg:translate-x-0 lg:static lg:flex transition-transform duration-300 ease-in-out">
+    class="fixed inset-y-0 left-0 z-[120] w-64 shrink-0 bg-surface-light dark:bg-surface-dark border-r border-slate-200 dark:border-slate-800 flex flex-col h-full transform -translate-x-full lg:translate-x-0 lg:static lg:flex transition-transform duration-300 ease-in-out">
     <a href="<?= BASE_URL ?>admin/dashboard" class="h-16 shrink-0 flex items-center px-5 border-b border-slate-200/70 dark:border-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
         <div class="flex items-center gap-2.5 font-semibold tracking-tight text-lg text-slate-900 dark:text-white whitespace-nowrap">
             <div class="w-8 h-8 flex items-center justify-center shrink-0">

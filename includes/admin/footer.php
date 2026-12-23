@@ -21,55 +21,50 @@
         const sidebar = document.getElementById('admin-sidebar');
         const backdrop = document.createElement('div');
 
-        // Create backdrop
-        backdrop.className = 'fixed inset-0 bg-black/50 z-40 hidden lg:hidden transition-opacity duration-300 opacity-0';
+        // Create backdrop (di atas header z-[100], di bawah sidebar z-[120])
+        backdrop.className = 'fixed inset-0 bg-black/50 z-[110] hidden lg:hidden transition-opacity duration-300 opacity-0';
         document.body.appendChild(backdrop);
 
         if (toggle && sidebar) {
-            toggle.addEventListener('click', (e) => {
-                e.stopPropagation();
-                // Toggle sidebar
-                const isClosed = sidebar.classList.contains('-translate-x-full');
-                if (isClosed) {
-                    sidebar.classList.remove('-translate-x-full');
-                    sidebar.classList.add('translate-x-0');
-                    toggle.setAttribute('aria-expanded', 'true');
-                    // Show backdrop
-                    backdrop.classList.remove('hidden');
-                    // Small delay to allow display:block to apply before opacity transition
-                    setTimeout(() => {
-                        backdrop.classList.remove('opacity-0');
-                    }, 10);
-                } else {
-                    sidebar.classList.add('-translate-x-full');
-                    sidebar.classList.remove('translate-x-0');
-                    toggle.setAttribute('aria-expanded', 'false');
-                    // Hide backdrop
-                    backdrop.classList.add('opacity-0');
-                    setTimeout(() => {
-                        backdrop.classList.add('hidden');
-                    }, 300);
-                }
-            });
+            const openSidebar = () => {
+                sidebar.classList.remove('-translate-x-full');
+                sidebar.classList.add('translate-x-0');
+                toggle.setAttribute('aria-expanded', 'true');
+                document.body.classList.add('overflow-hidden', 'lg:overflow-auto');
+                backdrop.classList.remove('hidden');
+                setTimeout(() => backdrop.classList.remove('opacity-0'), 10);
+            };
 
-            // Close when clicking backdrop or outside
             const closeSidebar = () => {
-                if (window.innerWidth < 1024) { // Only on mobile
+                if (window.innerWidth < 1024) {
                     sidebar.classList.add('-translate-x-full');
                     sidebar.classList.remove('translate-x-0');
                     toggle.setAttribute('aria-expanded', 'false');
+                    document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
                     backdrop.classList.add('opacity-0');
-                    setTimeout(() => {
-                        backdrop.classList.add('hidden');
-                    }, 300);
+                    setTimeout(() => backdrop.classList.add('hidden'), 300);
                 }
             };
 
+            toggle.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (sidebar.classList.contains('-translate-x-full')) {
+                    openSidebar();
+                } else {
+                    closeSidebar();
+                }
+            });
+
             backdrop.addEventListener('click', closeSidebar);
 
-            // Also close on route change or link click (optional but good)
-            const links = sidebar.querySelectorAll('a');
-            links.forEach(link => {
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && !sidebar.classList.contains('-translate-x-full')) {
+                    closeSidebar();
+                    toggle.focus();
+                }
+            });
+
+            sidebar.querySelectorAll('a').forEach(link => {
                 link.addEventListener('click', closeSidebar);
             });
         }
